@@ -82,19 +82,22 @@ int seq_advance(seq_t *s, int n, seq_ev *out, int max)
     if (!s->running) return 0;
     u64 end = s->now + s->inc * (u64)n;
     while (s->start + ((u64)s->k << 40) < end + HALF) eval_step(s);
-    int got = 0;
+    int got = 0, keep = 0;
+    u64 t[SEQ_QMAX]; u32 ord[SEQ_QMAX];                 /* of the events written to out */
     float per = 1.0f / (float)(u32)(s->inc >> 8);
-    while (got < max) {                                 /* take the earliest due event until none is left */
-        int b = -1;
-        for (int i = 0; i < s->nq; i++)
-            if (s->q[i].t < end && (b < 0 || s->q[i].t < s->q[b].t || (s->q[i].t == s->q[b].t && s->q[i].ord < s->q[b].ord))) b = i;
-        if (b < 0) break;
-        int f = (int)((float)(u32)((s->q[b].t - s->now) >> 8) * per);
-        out[got].frame = f >= n ? n - 1 : f;
-        out[got].trk = s->q[b].trk; out[got].n = s->q[b].n; out[got].tr = s->q[b].tr; out[got].st = s->q[b].st;
-        got++;
-        s->q[b] = s->q[--s->nq];
+    if (max > SEQ_QMAX) max = SEQ_QMAX;
+    for (int i = 0; i < s->nq; i++) {                   /* due events go to out in time order, the others close up */
+        if (s->q[i].t >= end || got == max) { if (keep != i) s->q[keep] = s->q[i]; keep++; continue; }
+        int j = got++;
+        while (j > 0 && (t[j - 1] > s->q[i].t || (t[j - 1] == s->q[i].t && (s32)(ord[j - 1] - s->q[i].ord) > 0))) {
+            t[j] = t[j - 1]; ord[j] = ord[j - 1]; out[j] = out[j - 1]; j--;
+        }
+        int f = (int)((float)(u32)((s->q[i].t - s->now) >> 8) * per);
+        t[j] = s->q[i].t; ord[j] = s->q[i].ord;
+        out[j].frame = f >= n ? n - 1 : f;
+        out[j].trk = s->q[i].trk; out[j].n = s->q[i].n; out[j].tr = s->q[i].tr; out[j].st = s->q[i].st;
     }
+    s->nq = keep;
     s->now = end;
     return got;
 }

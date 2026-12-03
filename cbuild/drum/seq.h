@@ -35,7 +35,8 @@ void seq_tempo(seq_t *s, u32 bpm10);                    /* 300..3000: tenths of 
 void seq_play(seq_t *s, const pattern_t *p);            /* from step 1; the first step sounds on the next frame */
 void seq_stop(seq_t *s);
 void seq_queue(seq_t *s, const pattern_t *p);           /* change pattern at the next boundary */
-/* Advance by n frames (at most 4096). Writes the notes that start in them, in time order; returns how many. */
+/* Advance by n frames (at most 4096). Writes the notes that start in them, in time order; returns how many. Notes
+   beyond max wait for the next call. */
 int  seq_advance(seq_t *s, int n, seq_ev *out, int max);
 /* The step sounding now (0..len-1), for the display and LEDs */
 int  seq_step(const seq_t *s, int trk);

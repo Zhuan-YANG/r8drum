@@ -5,3 +5,7 @@ cd "$(dirname "$0")"
 mkdir -p out
 cc -std=c99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/test_seq test_seq.c seq.c pattern.c params.c -lm
 ./out/test_seq
+cc -std=c99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/test_engine test_engine.c engine.c kit.c seq.c pattern.c params.c -lm
+./out/test_engine
+cc -std=c99 -O2 -Wall -Wextra -o out/host host.c engine.c kit.c seq.c pattern.c params.c -lm
+./out/host out/main.wav out/phones.wav 16
