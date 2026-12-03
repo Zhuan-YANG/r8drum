@@ -63,7 +63,7 @@ out = {}
 def flow():
     while not u32('au_running') or u32('au_blocks') < 12: yield
     out['t_start'] = now_s()
-    while 'PDEC' not in lcd_rows()[4]: yield
+    while 'MIXER' not in lcd_rows()[5]: yield
     out['screen'] = lcd_rows()
     while not res.get('done') and not U.errors and now_s() < 1: yield
     yield from wait_s(0.004)
@@ -73,10 +73,10 @@ def flow():
     for i in range(n, len(B.samples)):
         if abs(s24(B.samples[i][1])) > 0.001: out['lat_ms'] = (B.samples[i][0] / B.cpu_hz - t0) * 1000; break
     out['pad'] = peaks(n, len(B.samples)); send([0xF0, 0, 1, 0])
-    # steps and LEDs: step 1, step 6; then a lock on step 1 (TUNE, fader 2)
+    # steps and LEDs: step 1, step 6; then a lock on step 1 (TUNE, fader 1)
     send([0x8F, 3]); yield from wait_s(0.004); send([0x8F, 4]); yield from wait_s(0.004); send([0x9A, 3]); yield from wait_s(0.004); send([0x9A, 4]); yield from wait_s(0.035)
     out['led1'] = (step_led(0), step_led(1), step_led(5))
-    send([0x8F, 3]); yield from wait_s(0.004); send([0xC4, 100]); yield from wait_s(0.045); out['lock_screen'] = lcd_rows(); send([0x8F, 4]); yield from wait_s(0.035)
+    send([0x8F, 3]); yield from wait_s(0.004); send([0xC3, 100]); yield from wait_s(0.045); out['lock_screen'] = lcd_rows(); send([0x8F, 4]); yield from wait_s(0.035)
     out['led2'] = step_led(0)
     # play at 300 BPM (a step is 50 ms)
     yield from forth('3000 BPM!'); U.midi_in.clear(); n = len(B.samples); send([0xA1, 3, 0xA1, 4]); yield from wait_s(0.03)
@@ -122,10 +122,10 @@ for k in ('screen', 'lock_screen', 'flt_screen'): print('  %s:' % k); [print('  
 print('  pad to sound %.2f ms; peaks (phones, line): pad %s play %s' % (g('lat_ms', -1), g('pad'), g('play')))
 print('  load: high level %.1f %%, low level %.1f %% of the CPU; %d timer interrupts/s; %s' % (100 * g('load', (0, 0))[0], 100 * g('load', (0, 0))[1], g('rate', 0), g('nums')))
 print('  worst case: %d notes in 0.125 s, the high level interrupted the low one %d times, longest block %.0f us of 726, %s' % (g('notes', 0), g('nest', 0), g('nums', {}).get('au_lo_max', 0) / 360, (g('stat') or '').strip().replace('\r\n', ' |')))
-check('start screen: pattern, tempo, the first parameter page', g('screen') and 'A01 120.0 STOP' in g('screen')[0] and 'SMPL' in g('screen')[1] and 'PDEC' in g('screen')[4])
+check('start screen: pattern, tempo, the mixer', g('screen') and 'A01 128.0 STOP' in g('screen')[0] and 'T1 KICK' in g('screen')[5] and 'MIXER' in g('screen')[5])
 check('a pad strike sounds on both outputs within 3 ms', 0 < g('lat_ms', 99) < 3 and g('pad')[0] > 0.1 and g('pad')[1] > 0.1)
 check('status keys: steps 1 and 6 green, step 2 dark', g('led1') == (2, 0, 2))
-check('held step 1 + fader 2: locked TUNE on the screen, step 1 orange', g('lock_screen') and '+1' in g('lock_screen')[1] and g('lock_screen')[5].startswith('S01') and g('led2') == 3)
+check('held step 1 + fader 1: locked TUNE on the screen, step 1 orange', g('lock_screen') and '+1' in g('lock_screen')[1] and g('lock_screen')[5].startswith('TUNE') and '+14' in g('lock_screen')[5] and g('led2') == 3)
 check('PLAY: the first step and the PLAY LED light, then the second step', g('play_led') and g('play_led')[2] & 4 and g('led_run') == (3, 1) and g('play')[0] > 0.1)
 check('USB: enumerates with five interfaces, no protocol errors', not U.errors and res.get('cfg', {}).get('data', b'')[4:5] == b'\x05' and len(res['cfg']['data']) == 198)
 mp = g('midi_play', [])

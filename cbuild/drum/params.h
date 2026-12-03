@@ -1,6 +1,6 @@
 #ifndef PARAMS_H
 #define PARAMS_H
-/* The 48 track parameters (SPEC.md section 2.2): six pages of eight, page * 8 + fader. A stored value is 0..PARAM_MAX
+/* The 48 track parameters (SPEC.md section 2.2): six groups of eight, as MIDI CC 16-63; ui.c says which control works which. A stored value is 0..PARAM_MAX
    whatever the parameter means, so faders (position * 129), locks and the LFO all work on the same scale. */
 #include "dm.h"
 #define PARAM_MAX 16383
@@ -31,5 +31,6 @@ float param_value(int engine, int id, int raw);    /* in the parameter's own uni
 int   param_enum(int engine, int id, int raw);     /* K_ENUM and K_INT */
 int   param_text(char *d, int engine, int id, int raw);    /* at most 6 characters and a 0; returns the length */
 u16   param_raw_enum(int n, int count);            /* the stored value that selects entry n of count */
+u16   param_raw_int(int engine, int id, int v);   /* K_INT: the stored value for v */
 void  params_default(u16 *p, int engine);
 #endif

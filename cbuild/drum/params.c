@@ -45,6 +45,13 @@ int param_enum(int engine, int id, int raw)
     return raw * (int)p->hi / (PARAM_MAX + 1);
 }
 u16 param_raw_enum(int n, int count) { return (u16)((2 * n + 1) * (PARAM_MAX + 1) / (2 * count)); }
+u16 param_raw_int(int engine, int id, int v)
+{
+    int hi = (int)param_info(engine, id)->hi, a = v < 0 ? -v : v;
+    if (!v) return MID;
+    a = 65 + (a * 8126 + hi / 2) / hi; a = v < 0 ? MID - a : MID + a;
+    return (u16)(a > PARAM_MAX ? PARAM_MAX : a < 0 ? 0 : a);
+}
 void params_default(u16 *p, int engine) { for (int i = 0; i < DM_PARAMS; i++) p[i] = param_info(engine, i)->def; }
 
 /* ---- text for the display */

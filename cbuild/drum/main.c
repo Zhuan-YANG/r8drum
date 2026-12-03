@@ -17,6 +17,8 @@
 /* DDR (SPEC.md 8.2): patterns at 0xC0400000, samples from 0xC1000000 */
 #define PATTERNS ((pattern_t *)0xC0400000u)
 #define SAMPLES  ((s16 *)0xC1000000u)
+#define WARM     ((volatile u32 *)0xC0FFFFE0u)       /* left by s_stop for the next start: magic, size, sum, tempo */
+#define WARM_MAGIC 0x444D5752u
 static engine_t E;
 static const char *names[SMP_SLOTS];
 static int up;                                      /* the instrument runs (else the console has the screen) */
@@ -64,9 +66,9 @@ static void panel(u32 ms)
     u32 ch = fader_changed; int wd = wheel_delta; fader_changed = 0; wheel_delta = 0;
     _restore_interrupts(cs);
     for (int f = 0; f < 8; f++) if (ch >> f & 1) ui_fader(f, fader[f]);
-    if (wd) ui_wheel(wd);
     if (panel_evq_w - ev_rd > 64) ev_rd = panel_evq_w - 64;
     while (ev_rd != panel_evq_w) { u32 e = panel_evq[ev_rd++ & 63]; ui_key((int)(e & 0xFF), (e & PANEL_PRESS) != 0, ms); }
+    if (wd) ui_wheel(wd);                           /* after the keys: one pressed for the wheel counts from its first click */
     if (pad_q_w - pad_rd2 > 32) pad_rd2 = pad_q_w - 32;
     while (pad_rd2 != pad_q_w) { u32 m = pad_q[pad_rd2++ & 31]; ui_pad((int)(m >> 8) - 1, (int)(m & 0x7F), ms); }
     int k = !(REG(GPIO_B67 + G_IN) & TEMPO_KEY);
@@ -100,7 +102,12 @@ static void s_poll(void)
     midi(); panel(ms); ui_service(ms); lights(ms); load();
     if (ms - draw_t > 33) { draw_t = ms; screen(); }
 }
-static void s_stop(void) { audio_stop(); up = 0; }
+static u32 pat_sum(void) { const u32 *p = (const u32 *)PATTERNS; u32 s = 0; for (u32 i = 0; i < sizeof(pattern_t) / 4; i++) s += p[i]; return s; }
+static void s_stop(void)                            /* RELOAD keeps the memory: the pattern survives an update of the app */
+{
+    audio_stop(); up = 0;
+    WARM[1] = sizeof(pattern_t); WARM[2] = pat_sum(); WARM[3] = ctl_bpm10; WARM[0] = WARM_MAGIC;
+}
 static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, 0, 0 };
 
 /* ---- Forth words: the instrument from a computer */
@@ -121,7 +128,7 @@ static void w_hit(void)                             /* ( velocity track -- ) as 
     int t = forth_pop(), v = forth_pop();
     if (forth_failed() || t < 1 || t > 8) return;
     ui_pad(t - 1, v, now_ms());
-    if (v > 0) ctl_on(t - 1, 127 + t, 0, v > 127 ? 127 : v); else ctl_off(t - 1, 127 + t);
+    if (v > 0) { if (!ui_held(KEY_REPEAT) && !ui_held(KEY_MASTER)) ctl_on(t - 1, 127 + t, 0, v > 127 ? 127 : v); } else ctl_off(t - 1, 127 + t);
 }
 static void w_fader(void) { int f = forth_pop(), v = forth_pop(); if (!forth_failed() && v >= 0 && v < 128) { if (f == 9) { fader[8] = (u8)v; fader_known |= 1u << 8; } else ui_fader(f - 1, v); } }    /* ( value fader -- ) 9 = MASTER */
 static void w_wheel(void) { int d = forth_pop(); if (!forth_failed()) ui_wheel(d); }
@@ -139,25 +146,30 @@ static void w_note(void)                            /* ( pitch velocity micro st
     step_add(&E.pat->trk[t - 1].step[s - 1], p, v, m, 0);
 }
 static void w_len(void) { int t = forth_pop(), n = forth_pop(); if (!forth_failed() && t >= 1 && t <= 8 && n >= 1 && n <= 64) E.pat->trk[t - 1].len = (u8)n; }    /* ( steps track -- ) */
-static void w_clear(void) { int r = E.seq.running; ctl_stop(); delay_us(5000); pattern_clear(E.pat); kit_tracks(E.pat); if (r) ctl_play(); }
-static void w_demo(void) { w_clear(); kit_demo(E.pat); }
+static void w_clear(void) { int r = E.seq.running; ctl_stop(); delay_us(5000); pattern_clear(E.pat); kit_tracks(E.pat); ui_pattern(); if (r) ctl_play(); }
+static void w_demo(void) { int r = E.seq.running; ctl_stop(); delay_us(5000); pattern_clear(E.pat); kit_demo(E.pat); ui_pattern(); ctl_tempo(KIT_DEMO_BPM); if (r) ctl_play(); }
 static void w_lcd(void)                             /* ( -- ) the screen as 8 lines of 256 hex digits */
 {
     for (int r = 0; r < 8; r++) { puts_("\r\n"); for (int c = 0; c < 128; c++) forth_hex(fb[r * 128 + c], 2); }
 }
 static void w_clkin(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.clk_in = v != 0; }                  /* ( flag -- ) follow MIDI clock */
+static void w_pad(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.pad = (u8)(v & 3); }                   /* ( 0-3 -- ) pad response: low, mid, high, fixed */
 static void w_noteout(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.note_out = (u8)v; }               /* ( mask -- ) tracks that send notes */
 
 static void start(void)
 {
+    u32 bpm = KIT_DEMO_BPM;
+    int kept = WARM[0] == WARM_MAGIC && WARM[1] == sizeof(pattern_t) && WARM[2] == pat_sum();
+    WARM[0] = 0;
     E.pat = PATTERNS;
-    pattern_clear(E.pat);
+    if (kept) bpm = WARM[3]; else pattern_clear(E.pat);
     u32 n = kit_make(SAMPLES, E.smp, clk_rate);
     (void)n;
-    kit_demo(E.pat);
+    if (!kept) kit_demo(E.pat);
     for (int i = 0; i < SMP_SLOTS; i++) names[i] = i < 8 ? kit_name[i] : 0;
-    ctl_init(&E, 1200);
+    ctl_init(&E, bpm);
     ui_init(&E, names);
+    if (kept) ui_message("PATTERN KEPT", now_ms());
     ev_rd = panel_evq_w; pad_rd2 = pad_q_w; sent_ok = 0;
     panel_request();                                /* fader positions, answered into the interrupt */
     up = audio_start(&E);
@@ -170,7 +182,7 @@ int main(void)
     forth_word("DM-STAT", w_stat); forth_word("DM-PLAY", w_play); forth_word("DM-STOP", w_stop); forth_word("BPM!", w_bpm);
     forth_word("KEY!", w_key); forth_word("PAD!", w_hit); forth_word("FADER!", w_fader); forth_word("WHEEL!", w_wheel); forth_word("BALANCE!", w_balance);
     forth_word("PARAM!", w_param); forth_word("NOTE!", w_note); forth_word("LEN!", w_len); forth_word("DM-CLEAR", w_clear); forth_word("DM-DEMO", w_demo);
-    forth_word("LCD-DUMP", w_lcd); forth_word("CLOCK-IN", w_clkin); forth_word("NOTE-OUT", w_noteout);
+    forth_word("LCD-DUMP", w_lcd); forth_word("CLOCK-IN", w_clkin); forth_word("NOTE-OUT", w_noteout); forth_word("PAD-RESPONSE", w_pad);
     start();
     core_run();
 }

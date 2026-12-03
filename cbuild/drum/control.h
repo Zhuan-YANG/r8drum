@@ -26,8 +26,11 @@ typedef struct {
     u8 clk_out;                                     /* 1: send them */
     u8 note_in, cc_in;
     u8 note_out;                                    /* bit per track: send its sequenced notes */
+    u8 pad;                                         /* pad response: PAD_LOW.. */
 } ctl_cfg_t;
+enum { PAD_LOW, PAD_MID, PAD_HIGH, PAD_FIXED };
 extern volatile ctl_cfg_t ctl_cfg;
+int  ctl_pad(int strike);                           /* the velocity for a pad strike as the panel reports it */
 extern volatile u32 ctl_bpm10;                      /* tempo now (followed or set) */
 extern volatile u32 ctl_lost;                       /* commands or packets dropped because a queue was full */
 extern volatile u32 ctl_in_n, ctl_out_n;            /* MIDI packets received and sent */

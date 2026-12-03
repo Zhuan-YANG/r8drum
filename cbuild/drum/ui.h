@@ -17,6 +17,7 @@ typedef struct {
 } ui_lights_t;
 
 void ui_init(engine_t *e, const char *const *sample_names);          /* e->pat must be set */
+void ui_pattern(void);                                                /* the pattern was replaced: nothing held, nothing muted, faders to pick up again */
 void ui_key(int id, int down, u32 ms);                                /* ms: any running millisecond count */
 void ui_pad(int pad, int vel, u32 ms);                                /* 0-7; vel 0 = release (the sound is started elsewhere) */
 void ui_fader(int f, int v);                                          /* 0-7, 0..127 (MASTER goes straight to the engine) */

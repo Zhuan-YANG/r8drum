@@ -1,7 +1,9 @@
-/* Renders the engine on a computer: host OUT_MAIN.wav OUT_PHONES.wav [seconds [bpm]]. Plays kit_demo; 16-bit stereo. */
+/* Renders the engine on a computer: host OUT_MAIN.wav OUT_PHONES.wav [seconds [bpm [tracks | perform]]]. Plays kit_demo; 16-bit stereo.
+   tracks: a hexadecimal mask of what to hear. perform: the mutes and FILL of GUIDE.md. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <string.h>
 #include "kit.h"
 static engine_t E; static pattern_t P; static s16 mem[KIT_WORDS];
 static void w32(FILE *f, unsigned v) { for (int i = 0; i < 4; i++) fputc(v >> 8 * i & 255, f); }
@@ -14,13 +16,16 @@ static FILE *wav(const char *p, u32 n)
 }
 int main(int argc, char **argv)
 {
-    if (argc < 3) { fprintf(stderr, "usage: host MAIN.wav PHONES.wav [seconds [bpm]]\n"); return 2; }
+    if (argc < 3) { fprintf(stderr, "usage: host MAIN.wav PHONES.wav [seconds [bpm [tracks | perform]]]\n"); return 2; }
     u32 n = (u32)((argc > 3 ? atof(argv[3]) : 16) * 44100) / DM_BLK * DM_BLK;
     eng_init(&E, 44100); pattern_clear(&P); u32 used = kit_make(mem, E.smp, 44100); kit_demo(&P);
-    E.pat = &P; E.cue = E.cue_t = 1.0f; seq_tempo(&E.seq, (u32)((argc > 4 ? atof(argv[4]) : 112) * 10)); seq_play(&E.seq, &P);
+    E.pat = &P; E.cue = E.cue_t = 1.0f; seq_tempo(&E.seq, (u32)((argc > 4 ? atof(argv[4]) : 0.1 * KIT_DEMO_BPM) * 10)); seq_play(&E.seq, &P);
     FILE *f[2] = { wav(argv[1], n), wav(argv[2], n) };
     float out[BUSES][DM_BLK], pk = 0; u32 vmax = 0;
+    int perform = argc > 5 && !strcmp(argv[5], "perform"); double bar = 4 * 60 / (argc > 4 ? atof(argv[4]) : 0.1 * KIT_DEMO_BPM);
+    if (argc > 5 && !perform) E.mute = ~(u32)strtoul(argv[5], 0, 16) & 255;
     for (u32 i = 0; i < n; i += DM_BLK) {
+        if (perform) { double b = fmod(i / 44100.0 + 0.03, 8 * bar) / bar; E.mute = b >= 4 ? 0x25 : 0; E.seq.fill = b >= 6; }       /* bars 5-8: kick, hat and bass out; 7-8: FILL */
         eng_render(&E, out);
         if (E.active > vmax) vmax = E.active;
         for (int j = 0; j < DM_BLK; j++) for (int b = 0; b < BUSES; b++) {

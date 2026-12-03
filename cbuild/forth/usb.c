@@ -77,8 +77,9 @@ int usb_putc(u8 c) { if (tx_w - tx_r >= TXN) return 0; txb[tx_w % TXN] = c; tx_w
 #ifdef R8_USB_MIDI
 #define MIDIN 256                                           /* packets each way */
 static u32 mi[MIDIN], mo[MIDIN]; static u32 mi_r, mi_w, mo_r, mo_w;
+static u32 mo_t; static int mo_idle;                        /* nobody reads: no program has the port open */
 int usb_midi_get(u32 *p) { if (mi_r == mi_w) return 0; *p = mi[mi_r % MIDIN]; mi_r++; return 1; }
-int usb_midi_put(u32 p) { if (!usb_configured) return 1; if (mo_w - mo_r >= MIDIN) return 0; mo[mo_w % MIDIN] = p; mo_w++; return 1; }
+int usb_midi_put(u32 p) { if (!usb_configured || mo_idle) return 1; if (mo_w - mo_r >= MIDIN) return 0; mo[mo_w % MIDIN] = p; mo_w++; return 1; }
 #endif
 
 /* ---- EP0 */
@@ -120,7 +121,7 @@ static void config_endpoints(void)
 #ifdef R8_USB_MIDI
     SET_INDEX(1); R16(RXMAXP) = 64; CSRW(RXCSR, RX_CLRDT | RX_FLUSH); CSRW(RXCSR, RX_CLRDT);
     SET_INDEX(2); R16(TXMAXP) = 64; CSRW(TXCSR, TX_MODE | TX_CLRDT | TX_FLUSH); CSRW(TXCSR, TX_MODE | TX_CLRDT);
-    mi_r = mi_w; mo_r = mo_w;
+    mi_r = mi_w; mo_r = mo_w; mo_idle = 0;
 #endif
     SET_INDEX(0);
     msc_reset();
@@ -253,12 +254,14 @@ static void bulk(void)
     SET_INDEX(2);                                                 /* MIDI to the host */
     tc = R16(TXCSR);
     if (tc & TX_SENTSTALL) CSRW(TXCSR, TX_MODE);
+    if (!(tc & TX_TXPKTRDY)) mo_idle = 0;
+    else if (TSCL - mo_t > CPU_HZ / 10) { mo_idle = 1; mo_r = mo_w; }       /* MIDI is worthless late: drop it, so that a program opening the port gets no old clock */
     if (!(tc & TX_TXPKTRDY) && mo_r != mo_w) {
         for (int k = 0; k < 15 && mo_r != mo_w; k++, mo_r++) {    /* 15 packets at most: always a short packet, no ZLP needed */
             u32 p = mo[mo_r % MIDIN];
             for (int i = 0; i < 32; i += 8) R8(FIFO(2)) = (u8)(p >> i);
         }
-        CSRW(TXCSR, TX_MODE | TX_TXPKTRDY);
+        CSRW(TXCSR, TX_MODE | TX_TXPKTRDY); mo_t = TSCL;
     }
 #endif
     SET_INDEX(0);

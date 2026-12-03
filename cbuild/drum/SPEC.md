@@ -28,11 +28,11 @@ R8DRUM is an app (`R8APPS/DRUM.BIN`) started by the launcher firmware. It is bui
 
 ### 2.2 Parameters
 
-Every track has six parameter pages of eight parameters, one per fader. All 48 can be locked, and any of them can be the LFO's destination, except the LFO page itself and those marked † (they select something, so modulation makes no sense).
+Every track has 48 parameters in six groups of eight. All of them can be locked, and any of them can be the LFO's destination, except the LFO group itself and those marked † (they select something, so modulation makes no sense). The numbers are the order in which MIDI CC 16–63 and the files have them. Section 7 says which control works which.
 
-**SRC 1 and SRC 2**
+**SRC 1 and SRC 2 (0–15)**
 
-| Fader | SAMPLE, SRC 1 | SAMPLE, SRC 2 | FM, SRC 1 | FM, SRC 2 |
+| | SAMPLE, SRC 1 | SAMPLE, SRC 2 | FM, SRC 1 | FM, SRC 2 |
 | --- | --- | --- | --- | --- |
 | 1 | Sample † (slot 1–128) | Fade in | Algorithm † (1–8) | A attack |
 | 2 | Tune (±24 semitones) | Loop point | Ratio C | A decay |
@@ -43,9 +43,9 @@ Every track has six parameter pages of eight parameters, one per fader. All 48 c
 | 7 | Pitch envelope amount | Stereo width | Level A | Pitch envelope amount |
 | 8 | Pitch envelope decay | (reserved) | Level B | Pitch envelope decay |
 
-**The shared pages**
+**The shared groups (16–47)**
 
-| Fader | FLT | AMP | FX | LFO |
+| | FLT | AMP | FX | LFO |
 | --- | --- | --- | --- | --- |
 | 1 | Type † (LP12, LP24, BP, HP, notch, off) | Attack | Drive | Speed |
 | 2 | Cutoff | Decay | Bit depth | Depth (bipolar) |
@@ -72,6 +72,7 @@ Each step of each track stores:
 
 - up to **four notes**: pitch, velocity, length, and **micro offset** (−127 to +127, in 1/256 of a step, so about half a step either way);
 - a condition and a probability;
+- a **repeat** *(M3)*: the step's notes sound 1–8 times, evenly spread over ½, 1, 2 or 4 steps, with the velocity rising, level or falling. It follows the tempo, and every strike starts the sound and its envelopes again;
 - one optional lock for each of the 48 parameters. There is no limit on the number of locks.
 
 A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings, swing and the lengths.
@@ -147,6 +148,7 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 - Defaults: notes and control changes received; clock sent; clock source internal; everything else off. *(Open: other defaults may suit better.)*
 - Notes received while live recording are recorded like pad hits.
 - Endpoints: bulk IN `0x82` and bulk OUT `0x01`, 64 bytes. They are the only halves of the controller's four endpoints that the serial port and the storage leave free. The main loop serves them, so an incoming note can wait while a file is being read or written.
+- When nothing has read the output port for 0.1 s, messages are dropped instead of queued, so that a program opening it later gets no old clock ticks.
 - **Test port.** The same MIDI input, with the Forth words over the serial port, lets a computer play the instrument while an audio interface records it (end of section 10).
 
 ## 6. Samples and files
@@ -165,14 +167,15 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | Status keys 1–8 | The eight steps of the current page. Press: add or remove a trig. Hold: edit that step |
 | Status LEDs | Green: trig. Orange: trig with locks. Red: the playing step. Off: empty |
 | Pads 1–8 | Play and select a track. The light flashes on every trigger |
-| Faders 1–8 | The current parameter page of the selected track, with pickup |
+| Faders 1–8 | In the mixer (TRACK, and at power-on): the eight track levels. Else the current parameter page of the selected track. Both with pickup |
 | MASTER fader | Line-out level |
 | **Hold step + fader** | Set a lock. The value is the fader position, without pickup |
-| Hold step + wheel | Pitch of the selected note. With FUNC: its velocity |
-| Wheel | Fine adjustment of the last parameter touched |
-| Hold step + LEFT/RIGHT | Micro offset of the selected note |
-| Hold step + UP/DOWN | Select one of the step's notes |
-| Hold step + ENTER | The step's details: notes, length, velocity, condition, probability |
+| **Hold step + wheel** | Lock the step's sample, or what the wheel chooses on this page. After a fader: refine that lock |
+| Hold step + UP/DOWN | Velocity of the selected note, the same way |
+| Wheel | Choose the track's sample, or the page's other lists. After a fader: refine its parameter. In the mixer: the selected track's level |
+| Cursor keys | Which list the wheel chooses from |
+| Hold step + LEFT/RIGHT | Micro offset of the selected note: LEFT earlier, RIGHT later. A tap moves it 4/256 of a step; with the wheel it moves 1/256 per click, faster when turned fast, but only in that key's direction. The display also shows it in ms |
+| Hold step + ENTER | The next of the step's notes. *(M3: the step's details: notes, length, velocity, condition, probability, repeat)* |
 | Keys under the display | SRC (again: SRC 2), FLT, AMP, FX (again: LFO) |
 | F3, F4 | Previous, next step page |
 | MASTER status key | **FUNC**, held |
@@ -183,18 +186,39 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | PLAY, STOP, REC | Play from step 1 (also while playing), stop (again: silence all voices and tails), live recording |
 | REPEAT/STOP + pad | Mute or unmute the track. Pad lights show the unmuted tracks while held |
 | F1 (held) | FILL |
-| F2 | KEYS mode: the pads play the selected track in the chosen scale. Holding a step and playing pads records a chord on it |
+| F2 | KEYS mode *(M3)*: the pads play the selected track in the chosen scale or chromatically, UP/DOWN shift the octave. Holding a step and playing pads records a chord on it |
 | F5 | Remove all locks from the held step |
 | RHYTHM + pad, + status key | Select a pattern, a bank |
 | REW, FF | Queue the previous, next pattern |
-| TRACK | MIX: the faders are the eight track levels |
+| TRACK | The mixer, and back to the parameter page. Holding a step in the mixer shows the parameter page, so that locks always work |
 | PAN/EQ | Pan and route of every track |
 | EFFECT | Reverb, delay, chorus and compressor pages |
-| PROJECT, TOOL | Load and save; settings |
+| PROJECT | Load and save |
+| TOOL | Settings. Until that page exists *(M6)*, each press selects the next pad response |
 | ON/OFF 1, 2 | Sample recording page; input monitoring |
 | TEMPO | Tap tempo. Held, with the wheel: BPM |
 | Footswitch | Play/stop |
 | USB | Show the card to the computer |
+
+**Faders and wheel.** Faders set quantities; the wheel chooses from lists. Both lock when a step is held.
+
+| Page | Wheel | Faders 1–8 |
+| --- | --- | --- |
+| SRC, SAMPLE | Sample (loaded slots only), play mode | Tune, start, end, loop point, pitch envelope amount and decay, fade in, velocity to start |
+| SRC 2, SAMPLE | The same | Loop crossfade, velocity to tune, start jitter, stereo width, –, –, –, – |
+| SRC, FM | Algorithm | Ratio C, ratio A, ratio B, detune, feedback, level A, level B, – |
+| SRC 2, FM | Algorithm | A attack, decay, end; B attack, decay, end; pitch envelope amount, decay |
+| FLT | Type | Cutoff, resonance, envelope amount, –, attack, decay, sustain, release |
+| AMP | Voice mode | Attack, decay, sustain, release, level, pan, velocity amount, – |
+| FX | Route, choke group | Drive, bit depth, rate reduction, chorus, delay, reverb sends, –, – |
+| LFO | Destination, wave, trigger mode, tempo sync | Speed, depth, start phase, fade in, –, –, –, – |
+
+- Tune and fine are one control. The fader sets semitones, the wheel then moves in cents and carries into the semitones. The display shows the sum, as in +12.25.
+- After a fader has moved, the wheel refines its parameter (underlined). It goes back to the list with a cursor key, another track's pad, a page key, or by pressing or releasing a step. So the first thing the wheel does on a held step is always the list.
+- A cursor key on a held step gives the wheel to that note's time or velocity until the step is released. Keys are never released at exactly the moment the wheel stops, so clicks that belong to a turn already ended (a step or TEMPO released) are dropped, for at most 0.4 s.
+- A note's own pitch has no direct control: a step's tuning is the TUNE lock. KEYS mode *(M3)* plays and records pitches, chromatic or in a scale.
+- No gesture needs a step, FUNC and a fader at once: two hands cannot hold status 1 and MASTER and still move a control.
+- FUNC before a step sets the length; a step before FUNC edits the step.
 
 **Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Three held keys on the corners of a matrix rectangle report the fourth as well: status 1 + 2 + 5 gives 6, MASTER status + status 5 + REC gives REW, RHYTHM + status 3 + 4 gives TRACK. The phantom often arrives first, and nothing tells it from the real key (appendix A of the writeup). So:
 
@@ -204,13 +228,16 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 
 Pads that strike in the same scan arrive as one message with one shared velocity (**hardware**).
 
+**Pad response.** The pads report about 8–40 for soft, 65 for normal and at most 108 for hard strikes (**hardware**). Used directly (LOW), a normal strike is 10 dB below full level. MID, the default, and HIGH bend the curve up, to 3 dB and less than 1 dB below it. FIXED always gives 127. Live recording stores the velocity after the curve.
+
 ### Display
 
 | Rows | Content |
 | --- | --- |
 | 0 | Pattern, BPM, transport, CPU load |
-| 1–5 | The eight parameters of the current page: name and value, with a pickup arrow. While a step is held, its locked values are inverted |
-| 6 | Track number, engine, sample or algorithm name |
+| 1–4 | The eight parameters of the current page: name and value, with a pickup arrow. While a step is held, its locked values are inverted. In the mixer: a bar per track, dotted while muted, with a line across it where the fader stands until it has picked the level up |
+| 5 | Track number and the page's lists, the one the wheel turns inverted, `*` after a locked one. While a control moves: its full name and value |
+| 6 | The keys under the display, the current page inverted. While a step is held: its selected note's number, pitch, velocity and micro offset |
 | 7 | The selected track's 64 steps, two pixels each, with the current page, the length and the play position |
 
 ## 8. Architecture
@@ -235,6 +262,8 @@ The path from a pad message to the sound is about 2 ms by design (one to two blo
 | `0xC0000000`, 1 MB (`.ddrtext`, `.ddrdata`, `.ddrbss`) | User interface, files, parameter names, Forth |
 | `0xC0400000`, 12 MB | Project (about 4 MB), save snapshot, effect delay lines |
 | `0xC1000000`, 48 MB | Samples |
+
+`RELOAD` keeps the memory. Until projects can be saved *(M6)*, stopping the app leaves a checksum and the tempo at `0xC0FFFFE0`, and the next start keeps the pattern if they match. A power-off still loses it.
 
 ### 8.3 CPU budget
 
@@ -270,7 +299,7 @@ Shared files that change, each with its existing tests run again:
 
 ## 9. Not in version 1
 
-DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, retrig, undo, time-stretching, and streaming samples from the card. The project format carries a version number so these can be added.
+DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, undo, time-stretching, and streaming samples from the card. The project format carries a version number so these can be added.
 
 ## 10. Milestones
 

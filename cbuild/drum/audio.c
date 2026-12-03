@@ -144,7 +144,7 @@ static void pads(void)                              /* strikes straight to the e
         u32 m = pad_q[pad_rd++ & 31]; int p = (int)(m >> 8) - 1, v = (int)(m & 0x7F);
         if (p < 0 || p >= DM_TRACKS) continue;
         if (!v) eng_off(E, p, 128 + p);
-        else if (!(panel_held[1] >> (0x27 - 32) & 1) && !(panel_held[0] >> 0x1D & 1)) eng_on(E, p, 128 + p, 0, v, 0);      /* not with REPEAT (mute) or FUNC (select) */
+        else if (!(panel_held[1] >> (0x27 - 32) & 1) && !(panel_held[0] >> 0x1D & 1)) eng_on(E, p, 128 + p, 0, ctl_pad(v), 0);      /* not with REPEAT (mute) or FUNC (select) */
     }
 }
 static void render(void)

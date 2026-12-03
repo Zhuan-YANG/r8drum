@@ -8,7 +8,7 @@ static volatile u32 qw, qr;
 #define ON 128
 static volatile u32 oq[ON], ow, or_;                /* MIDI out: written by the audio side, read by the main loop */
 static engine_t *E;
-volatile ctl_cfg_t ctl_cfg = { 0, 1, 1, 1, 0 };
+volatile ctl_cfg_t ctl_cfg = { 0, 1, 1, 1, 0, PAD_MID };
 volatile u32 ctl_bpm10, ctl_lost, ctl_in_n, ctl_out_n;
 static volatile u32 blocks;                         /* audio time, in blocks */
 
@@ -25,6 +25,18 @@ void ctl_stop(void) { put(C_STOP, 0, 0, 0, 0); }
 void ctl_continue(void) { put(C_CONT, 0, 0, 0, 0); }
 void ctl_tempo(u32 bpm10) { put(C_TEMPO, 0, 0, 0, bpm10 < 300 ? 300 : bpm10 > 3000 ? 3000 : bpm10); }
 void ctl_silence(int trk) { put(C_SILENCE, trk, 0, 0, 0); }
+
+/* The pads report 8-40 for soft, about 65 for normal and at most 108 for hard strikes (hardware). LOW uses that as it is, MID and
+   HIGH bend it up: normal strikes come out at 106 and 124. Full velocity needs 108. */
+int ctl_pad(int v)
+{
+    int y = v <= 4 ? 104 : v >= 108 ? 0 : 108 - v, c = ctl_cfg.pad;
+    if (c == PAD_LOW || v <= 0) return v;
+    if (c == PAD_FIXED) return 127;
+    y *= y;
+    if (c == PAD_HIGH) y = y * y / 10816;
+    return 127 - 126 * y / 10816;
+}
 
 /* ---- MIDI in (main loop) */
 void ctl_midi_in(u32 p)
