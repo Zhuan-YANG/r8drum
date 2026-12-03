@@ -81,6 +81,8 @@ Code running inside the stock firmware (section 7) can play and record without t
   | Output | `0x11F028A8 + 16 × (8h + f)` | 4: words 0 and 2 = headphones (serializer 2), words 1 and 3 = line out (serializer 4) |
 
   That word 0 and 1 are the left channel and 2 and 3 the right follows from the slot order; we tested each pair with the same tone on both, so the left/right order of the outputs is inferred.
+
+  Our own transmit code says otherwise for both outputs (hardware, 2026-12-04, drum app with an audio interface; the cable of the left jack checked by hand): after the alignment in section 6, the words written for the first slot came out of the **right** jacks and those for the second slot out of the left, on the line out and the headphones alike. Whether the stock buffers are the other way round too has not been checked.
 - **Per-block pointers** at `0x11F02E68` and `0x11F02E6C` are called before the frames are processed, and `0x11F02E70` and `0x11F02E74` after. A chain of further pointers from `0x11F02E78` does the per-frame processing. The pointers are set up per sample rate. In the mode we saw, `0x11F02E74` holds a bare return.
 - **Hooking it:** save the pointer at `0x11F02E74`, store your own function there, and in it call the original, then read this block's input frames and overwrite its output frames. Put the pointer back before you return to the menu. Nothing in the firmware is patched.
 - **Latency:** 47.3 samples (1.07 ms) from an output frame written in one call to the same sound appearing in the input frames read by the same hook, line out looped into the inputs. A re-amp recording aligned by 47 frames lined up with its source within 0.8 sample.

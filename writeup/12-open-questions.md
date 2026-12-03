@@ -26,7 +26,7 @@ What we don't know yet, roughly in order of how much it matters to a firmware wr
 ## Stock firmware internals used by utilities
 
 - **The stock audio chain.** The per-frame pointer chain in the audio interrupt (what each entry does), its set-up at 48 kHz, and how the stock mixer routes the inputs to the outputs.
-- **The left/right order of the output words.** Words 0/2 are the headphones and 1/3 the line out (confirmed); that 0 and 1 are left is inferred.
+- **The left/right order of the output words.** Words 0/2 are the headphones and 1/3 the line out (confirmed); that 0 and 1 are left is inferred. The drum app measured the opposite order for its own transmit words (section 5).
 - **Stock dialogs we haven't traced:** the yes/no confirmation and the name-entry screen, which file utilities such as delete, copy and rename would need.
 - **How deep stock menus can nest.** Four levels work (TOOL, SD CARD, R8 UTILS, a utility's menus, plus a file picker's folder levels); we have not found the limit.
 

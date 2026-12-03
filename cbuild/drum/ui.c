@@ -6,7 +6,7 @@ static const char *const *names;
 static u32 held[2], ignored[2], nghost;
 static u32 ui_ms;                                       /* the time, from the last call that had it */
 static pattern_t *pats; static int npat, cur, queued = -1;                /* all patterns; the one shown; waiting for its turn, or -1 */
-static int trk, pgsel, page, mode_mix;                  /* selected track; parameter page; step page; mixer chosen */
+static int trk, pgsel, page, mode_mix;                  /* selected track; parameter page; step page; 1 the mixer, 2 the pan view (the mixer with positions) */
 static int step_key = -1, note_sel;                     /* held step (absolute 0-63) and the selected note on it */
 static int step_new, step_edit;                         /* this press added the trig; something was edited while held */
 static u8 fpos[8], fknown, picked;                      /* faders: position, known, controlling their parameter */
@@ -15,7 +15,7 @@ static int lsel[PG_N];                                     /* per page: which of
 static u32 wheel_t;
 /* A cursor key on a held step gives the wheel to the note's time (LEFT, RIGHT) or velocity (UP, DOWN), in that key's direction only,
    until the step is released: releasing the cursor key a moment before the wheel stops must not change anything else. */
-static int pg_from;                                      /* the page ENTER and TOOL go back to; -1 the mixer */
+static int pg_from;                                      /* the page ENTER and TOOL go back to; -1 the mixer, -2 the pan view */
 static int keys, oct, shift, scale, f2_used;             /* KEYS: on; octaves and scale steps up; which scale */
 static int bank; static u32 bank_used;                   /* RHYTHM held: the bank shown, its patterns with something in them */
 static u32 fmove_t[8]; static u8 fmoved; static int rec_step;             /* live recording of faders */
@@ -73,7 +73,8 @@ static int is_fm(void) { return T()->engine == ENG_FM; }
 static int page_param(int f) { return pgsel < PG_FLT ? fsrc[is_fm()][pgsel][f] : fpage[pgsel - PG_FLT][f]; }
 static int list_param(int i) { return i < 0 || i > 4 ? -1 : pgsel < PG_FLT ? lsrc[is_fm()][i] : lpage[pgsel - PG_FLT][i]; }
 static int shown(int f) { return pgsel == PG_SET && f >= 2 ? list_param(f - 2) : page_param(f); }        /* in the cells: SETUP has its lists there too */
-static int cur_param(int f) { return mix() ? P_LEVEL : page_param(f); }     /* -1: this fader has none */
+static int mix_param(void) { return mode_mix == 2 ? P_PAN : P_LEVEL; }
+static int cur_param(int f) { return mix() ? mix_param() : page_param(f); }     /* -1: this fader has none */
 static int list_now(void) { int i = lsel[pgsel]; if (list_param(i) < 0) i = lsel[pgsel] = 0; return i; }
 static int of_step(int id) { return id >= V_PROB && id <= V_SPAN; }
 
@@ -311,8 +312,8 @@ static void set_page(int a, int b)                       /* a key under the disp
 }
 static void side_page(int p)                             /* ENTER: STEP, TOOL: SETUP; again: back */
 {
-    if (pgsel == p && !mix()) { if (pg_from >= 0) pgsel = pg_from; else { pgsel = PG_SRC1; if (step_key < 0) mode_mix = 1; } }
-    else { if (pgsel < PG_STEP || mix()) pg_from = mix() ? -1 : pgsel; pgsel = p; if (step_key < 0) mode_mix = 0; }
+    if (pgsel == p && !mix()) { if (pg_from >= 0) pgsel = pg_from; else { pgsel = PG_SRC1; if (step_key < 0) mode_mix = -pg_from; } }
+    else { if (pgsel < PG_STEP || mix()) pg_from = mix() ? -mode_mix : pgsel; pgsel = p; if (step_key < 0) mode_mix = 0; }
     inf_on = 0; wf = wk = -1; pickup();
 }
 static void edit_note(int id, int v)                     /* the selected note of the held step: LEFT, RIGHT its time, UP, DOWN its velocity */
@@ -403,7 +404,7 @@ void ui_key(int id, int down, u32 ms)
         } else if (pgsel == PG_SET && !mix()) quantize(ms);
         break;
     case KEY_ENTER: if (step_key >= 0) step_edit = 1; side_page(PG_STEP); break;
-    case KEY_TRACK: if (step_key < 0) { mode_mix = !mode_mix; if (pgsel >= PG_STEP) pgsel = PG_SRC1; inf_on = 0; wf = -1; pickup(); } break;
+    case KEY_TRACK: case KEY_PAN: if (step_key < 0) { int v = id == KEY_PAN ? 2 : 1; mode_mix = mode_mix == v ? 0 : v; if (pgsel >= PG_STEP) pgsel = PG_SRC1; inf_on = 0; wf = -1; pickup(); } break;
     case KEY_TOOL: side_page(PG_SET); break;
     case KEY_SOFT1: set_page(PG_SRC1, PG_SRC2); break;
     case KEY_SOFT1 + 1: set_page(PG_FLT, PG_FLT); break;
@@ -454,6 +455,11 @@ void ui_wheel(int d)
         int up = wk == KEY_RIGHT || wk == KEY_UP, v = note_value(wk) + d * fast;
         cur_used = 1;
         edit_note(wk, up == (v < wk_from) ? wk_from : v);    /* back as far as where it began, not beyond */
+        return;
+    }
+    if (mix() && mode_mix == 2) {                        /* where the selected track goes */
+        int n = param_enum(T()->engine, P_ROUTE, T()->param[P_ROUTE]) + d;
+        set_raw(P_ROUTE, param_raw_enum(n < 0 ? 0 : n > 2 ? 2 : n, 3)); info(-1, trk, P_ROUTE);
         return;
     }
     if (mix()) {                                         /* the selected track's level */
@@ -566,7 +572,7 @@ static void info_text(char *t)
     const track_t *tr = &E->pat->trk[inf_trk]; const step_t *st = step_key >= 0 && inf_trk == trk ? &tr->step[step_key] : 0;
     char v[24], *e = t; const char *s = v;
     int n = item_text(v, tr, st, inf_id, 1), par = inf_id < DM_PARAMS;
-    if (mix()) { *e++ = 'T'; *e++ = (char)('1' + inf_trk); *e++ = ' '; e = cat(e, tr->engine == ENG_FM ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 11) e = t + 11; *e++ = ' '; e = cat(e, "LEVEL"); }
+    if (mix()) { *e++ = 'T'; *e++ = (char)('1' + inf_trk); *e++ = ' '; e = cat(e, tr->engine == ENG_FM ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 11) e = t + 11; *e++ = ' '; e = cat(e, inf_id == P_PAN ? "PAN" : inf_id == P_ROUTE ? "TO" : "LEVEL"); }
     else e = cat(e, !par ? vt[inf_id - V_PROB].full : inf_id < 16 ? lname[tr->engine == ENG_FM][inf_id] : lboth[inf_id - 16]);
     if (par && !live(tr->engine, inf_id)) { s = "NOT YET"; n = 7; }
     else if (par && inf_f >= 0 && recording()) { s = "REC LOCK"; n = 8; }
@@ -580,7 +586,7 @@ static void list_row(u8 *fb, const u8 (*font)[6])
     char t[48], v[24], *e = t; int x0 = 0, x1 = 0, now = list_now();
     const track_t *tr = T(); const step_t *st = step_key >= 0 ? &tr->step[step_key] : 0;
     e = num(cat(t, "T"), trk + 1); *e++ = ' ';
-    if (mix()) { e = cat(e, is_fm() ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 13) e = t + 13; while (e < t + 14) *e++ = ' '; cat(e, "MIXER"); }
+    if (mix()) { e = cat(e, is_fm() ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 13) e = t + 13; while (e < t + 14) *e++ = ' '; cat(e, mode_mix == 2 ? "PAN" : "MIXER"); }
     else if (pgsel == PG_SET) cat(e, "SETUP");
     else if (pgsel == PG_STEP && !st) cat(e, "STEP: HOLD ONE");
     else for (int i = 0; list_param(i) >= 0; i++) {
@@ -626,6 +632,23 @@ static void draw_mix(u8 *fb, const u8 (*font)[6])
         if (off) glyph(fb, font, 3, x + 9, 'M', 0);
     }
 }
+/* The pan view: each track's place between left and right, the fader's position below it until it has picked it up, and where the track
+   goes: M main, P phones, both letters for both. */
+static void draw_pan(u8 *fb, const u8 (*font)[6])
+{
+    for (int i = 128; i < 5 * 128; i++) fb[i] = 0;
+    for (int t = 0; t < 8; t++) {
+        int x = 16 * t, c = x + 1 + E->pat->trk[t].param[P_PAN] * 11 / PARAM_MAX, rt = param_enum(E->pat->trk[t].engine, P_ROUTE, E->pat->trk[t].param[P_ROUTE]);
+        for (int i = 1; i < 14; i++) dot(fb, x + i, 27, 0);
+        for (int y = 24; y < 31; y++) { dot(fb, x + 1, y, 0); dot(fb, x + 13, y, 0); }
+        dot(fb, x + 7, 25, 0); dot(fb, x + 7, 26, 0);
+        for (int y = 17; y < 27; y++) for (int i = 0; i < 2; i++) dot(fb, c + i, y, 0);
+        if ((fknown >> t & 1) && !(picked >> t & 1)) for (int y = 28; y < 32; y++) dot(fb, x + 1 + fpos[t] * 12 / 127, y, 0);
+        if (rt != ROUTE_PHONES) glyph(fb, font, 1, x + 1, 'M', 0);
+        if (rt != ROUTE_MAIN) glyph(fb, font, 1, x + 8, 'P', 0);
+        glyph(fb, font, 4, x + 5, '1' + t, t == trk);
+    }
+}
 void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
 {
     static u8 fb[1024];
@@ -637,7 +660,7 @@ void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
     while (e < t + 17) *e++ = ' ';
     if (cpu > 99) cpu = 99; if (cpu < 10) *e++ = ' '; e = num(e, cpu); cat(e, "%");
     row(fb, font, 0, t, 1);
-    if (mix()) draw_mix(fb, font);
+    if (mix()) { if (mode_mix == 2) draw_pan(fb, font); else draw_mix(fb, font); }
     else for (int r = 0; r < 4; r++) {
         for (int i = 0; i < 21; i++) t[i] = ' ';
         t[21] = 0; cell(t, 2 * r); cell(t + 11, 2 * r + 1);

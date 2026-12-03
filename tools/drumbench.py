@@ -5,7 +5,7 @@
     python3 tools/drumbench.py setup "<device>" 1,2 3,4          remember the interface, the inputs wired to the R8's line out
                                                                  (left, right) and to its headphone out
     python3 tools/drumbench.py levels                            record a steady pattern and show the four levels
-    python3 tools/drumbench.py run [timing isolation midi clock load]  the tests, all by default
+    python3 tools/drumbench.py run [stereo timing isolation midi clock load]  the tests, all by default
 
 The R8 must be running R8DRUM, connected by USB. Build the two helpers first:
     for t in multirec midiio; do swiftc -O -o tools/out/$t tools/$t.swift; done
@@ -109,6 +109,13 @@ def t_isolation(r):
     fresh(r); r('8191 38 1 PARAM!'); r('0 100 0 1 1 NOTE!'); r('0 100 0 9 1 NOTE!'); r('127 BALANCE!'); e = Ear(3); r('DM-PLAY'); rate, x = e.done(); r('DM-STOP')
     a, b = max(peak(x[0]), peak(x[1])), max(peak(x[2]), peak(x[3])); print('  PHONES track: line %.1f dBFS, phones %.1f dBFS' % (db(a), db(b)))
     check('a PHONES track is at least 50 dB lower on the line out', db(b) - db(a) > 50)
+def t_stereo(r):
+    """a track panned hard left, then hard right, on both outputs"""
+    ok = 1
+    for pan, side in ((0, 0), (16383, 1)):
+        fresh(r); r('0 100 0 1 2 NOTE!'); r('%d 29 2 PARAM!' % pan); e = Ear(1.6); r('DM-PLAY'); rate, x = e.done(); r('DM-STOP'); v = [db(peak(c)) for c in x]
+        print('  panned %-5s  line L %.1f R %.1f, phones L %.1f R %.1f dBFS' % (('left', 'right')[side], *v)); ok &= v[side] - v[1 - side] > 50 and v[2 + side] - v[3 - side] > 50
+    check('left is left and right is right on both outputs, 50 dB apart', ok)
 def t_midi(r):
     fresh(r); n = 24; q = r.stat(); e = Ear(6); t = os.path.join(HERE, 'out', 'midiio')
     subprocess.run([t, 'send', 'R8DRUM', '150'] + ['963C64'] * n, check=True); rate, x = e.done(); on = onsets(x[0], rate); w = r.stat()
@@ -157,6 +164,6 @@ if __name__ == '__main__':
         with R8() as r: t_levels(r)
     elif a[:1] == ['run']:
         with R8() as r:
-            for t in a[1:] or ['timing', 'isolation', 'midi', 'clock', 'load']: print(t); globals()['t_' + t](r)
+            for t in a[1:] or ['stereo', 'timing', 'isolation', 'midi', 'clock', 'load']: print(t); globals()['t_' + t](r)
     else: sys.exit(__doc__)
     if a[0] in ('selftest', 'run'): print('FAILURES:', fails or 'none'); sys.exit(1 if fails else 0)

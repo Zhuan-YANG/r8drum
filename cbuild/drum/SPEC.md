@@ -194,7 +194,7 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | RHYTHM + pad, + status key | Select a pattern, a bank. At once when stopped; while playing, at the end of the pattern. Asking for the one that plays takes the request back |
 | RHYTHM + REW, FF | The previous, next pattern, like RHYTHM + pad. Alone REW and FF do nothing |
 | TRACK | The mixer, and back to the parameter page. Holding a step in the mixer shows the parameter page, so that locks always work |
-| PAN/EQ | Pan and route of every track |
+| PAN/EQ | The pan view, like the mixer: the faders are the eight positions, the wheel chooses where the selected track goes. Again: back to the parameter page |
 | EFFECT | Reverb, delay, chorus and compressor pages |
 | PROJECT | Load and save |
 | TOOL | The SETUP page, and back: swing, quantize strength, master length, pad response, clock in and out, the track's notes to MIDI |
