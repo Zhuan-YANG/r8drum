@@ -83,7 +83,7 @@ Not traced: the timing of the queue drain (the manual says pad starts and stops 
 | --- | --- | --- |
 | `C3`–`CA vv` | faders 1–8, 0–127; sent about every 32 ms while moving | hardware |
 | `CB vv` | MASTER fader | hardware |
-| `C2 vv` | an analog value, 101 in every snapshot so far | firmware |
+| `C2 vv` | the BALANCE knob next to the METRONOME switch, 0–127; sent about every 32 ms while it turns | hardware |
 | `C1 hh ll` | supply voltage, 14-bit (hh × 128 + ll), sent when it changes. Stock converts it as mV = C1 × 19800 / 1024 + 457. Seen: about 249 on USB (≈5.27 V), 327 on fresh batteries (≈6.78 V). Battery thresholds: section 5 | hardware values; conversion from firmware |
 | `C0 hh ll` | CONTROL IN footswitch, 14-bit analog, sent on change: pressed ≈ 0x1E, released 0x0A–0x15 (noisy) | hardware |
 | `D0 dd` | wheel, relative 7-bit two's complement: `01` = one click clockwise, `7F` = one click back | hardware |
@@ -101,7 +101,7 @@ The eight velocity pads send `F0 aa bb vv`, with one bit per pad (hardware, 2026
 
 - **Velocity:** soft taps gave 0x08–0x0C, hard taps 0x36–0x69.
 - **Release:** `vv = 00`. Every press had a release, 35–90 ms after a quick tap.
-- **Two pads at once:** one message per pad (for example `F0 01 00 08`, then `F0 02 00 08` 16 ms later), and separate releases. We have not seen two bits set in one message.
+- **Two pads at once:** one message per pad (for example `F0 01 00 08`, then `F0 02 00 08` 16 ms later), and separate releases. Pads that strike within the same scan share one message, with both bits set and one velocity (for example `F0 00 03 16` for pads 1 and 2; hardware, 2026-12-03). Their releases still came separately.
 - **No pressure or aftertouch.** Nothing is sent while a pad is held. Pressing a held pad harder sends nothing; easing off sends a release, and pressing again sends a new soft hit (velocity about 0x08). The pads behave as switches with a strike velocity.
 
 **Pad lights** are a separate command, not part of `88` (hardware, 2026-11-13):
@@ -123,7 +123,7 @@ Send `9E 01 00 F7`. Within about 10 ms the panel replies `E0` + 22 data bytes:
 | 1–8 | 0 (unknown) |
 | 9 | 127 (unknown) |
 | 10 | 0 (unknown) |
-| 11 | the `C2` value |
+| 11 | the `C2` value (BALANCE knob) |
 | 12–19 | faders 1–8 |
 | 20 | MASTER |
 | 21–22 | the `C1` value |

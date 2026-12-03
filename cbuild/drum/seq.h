@@ -1,0 +1,45 @@
+#ifndef SEQ_H
+#define SEQ_H
+/* The sequencer clock (SPEC.md section 3). Musical time is a 64-bit count of steps with 40 fraction bits, so tempo
+   changes need no bookkeeping and an hour of play drifts by less than a hundredth of a step. Every step is evaluated half a
+   step before its time: conditions are decided then and the notes queued, which is why a note may come early. */
+#include "pattern.h"
+
+#define SEQ_ONE  (1ull << 40)           /* one step */
+#define SEQ_QMAX 128                    /* 3 steps can overlap (swing + offset + half a step ahead): 3 * 8 * 4 = 96 */
+
+typedef struct {                        /* a note to start in this block */
+    int frame;                          /* 0..frames-1 */
+    int trk;
+    note_t n;
+    const track_t *tr;                  /* the pattern's track and step it came from (parameters, locks) */
+    const step_t *st;
+} seq_ev;
+
+typedef struct {
+    const pattern_t *pat, *next;        /* playing; queued (or 0) */
+    u64 now, inc;                       /* musical time of the next frame; step fraction per frame */
+    u64 start;                          /* when step 0 of this round of the pattern begins */
+    u32 k;                              /* the next step to evaluate, counted from start */
+    int running, fill;                  /* fill: the FILL key is held */
+    u32 fs, rng;
+    u32 pass[DM_TRACKS];                /* passes of each track since PLAY or the pattern change (from 0) */
+    u8 res[DM_TRACKS];                  /* did the last conditional step play? */
+    int nq;
+    u32 ord, dropped;                   /* dropped: events lost to a full queue (a bug if not 0) */
+    struct { u64 t; u32 ord; const track_t *tr; const step_t *st; note_t n; int trk; } q[SEQ_QMAX];
+} seq_t;
+
+void seq_init(seq_t *s, u32 fs, u32 seed);
+void seq_tempo(seq_t *s, u32 bpm10);                    /* 300..3000: tenths of a BPM */
+void seq_play(seq_t *s, const pattern_t *p);            /* from step 1; the first step sounds on the next frame */
+void seq_stop(seq_t *s);
+void seq_queue(seq_t *s, const pattern_t *p);           /* change pattern at the next boundary */
+/* Advance by n frames (at most 4096). Writes the notes that start in them, in time order; returns how many. */
+int  seq_advance(seq_t *s, int n, seq_ev *out, int max);
+/* The step sounding now (0..len-1), for the display and LEDs */
+int  seq_step(const seq_t *s, int trk);
+/* Live recording: where a hit `frame` frames from now belongs. Returns the step of track trk and its micro offset;
+   quant 0..100 pulls it to the grid. That step has already been evaluated, so the note is not heard twice. */
+int  seq_locate(const seq_t *s, int trk, int frame, int quant, int *micro);
+#endif

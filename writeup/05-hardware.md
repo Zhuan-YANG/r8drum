@@ -39,7 +39,7 @@ What the panel reports (all hardware):
 
 For firmware: parse the link from an interrupt or a fast loop, so bytes are not lost while the main loop is busy (the sampler and Blippoo read it from their audio timer interrupt; the plain Forth app, which has no audio running, polls it from its main loop). Send LED messages from the main loop, not an interrupt: one 12-byte message occupies the UART for about 0.7 ms.
 
-Unknown: what the panel processor's other commands do, the meaning of `C2`, `E2` and `E3`, and key ID 86.
+Unknown: what the panel processor's other commands do, the meaning of `E2` and `E3`, and key ID 86.
 
 ## LCD
 

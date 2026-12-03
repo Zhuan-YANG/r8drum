@@ -30,6 +30,8 @@ STALE = [   # (regex, what is true now)
     (r'(?i)license is (still )?to be determined', 'MIT, see LICENSE'),
     (r'(?i)apps take the LCD font from', 'the apps use our own font (cbuild/forth/font.txt); FONT=stock is opt-in'),
     (r'R8 Forth - WORDS', 'the banner is built from the app title'),
+    (r'(?i)an analog value, 101 in every', 'C2 is the BALANCE knob (appendix A)'),
+    (r'(?i)not seen two bits set in one message', 'pads struck together share one message (appendix A)'),
 ]
 PRIVATE = [
     (r'r8-workspace', 'a local folder outside the repository'),

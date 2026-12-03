@@ -18,7 +18,7 @@ What we don't know yet, roughly in order of how much it matters to a firmware wr
 ## Panel processor
 
 - What the commands `89`, `AC` and `AD` do. `89` with every bit on or off showed no visible effect. (`A6` turned out to be the pad lights; appendix A.)
-- The analog value `C2` (always 101 so far), and the unknown bytes in the `E0` snapshot.
+- The unknown bytes in the `E0` snapshot. (`C2` turned out to be the BALANCE knob; appendix A.)
 - The start-up replies `E2 03 00 03 03 06 01 03 00` and `E3` (8 bytes that differ between boots): which command each answers, and what they mean.
 - Key ID 86: the only panel key ID with no known control. No message with it has been seen.
 - Its firmware and how R8SUB.BIN updates it. We have deliberately not touched this.

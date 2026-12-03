@@ -1,0 +1,34 @@
+#ifndef PARAMS_H
+#define PARAMS_H
+/* The 48 track parameters (SPEC.md section 2.2): six pages of eight, page * 8 + fader. A stored value is 0..PARAM_MAX
+   whatever the parameter means, so faders (position * 129), locks and the LFO all work on the same scale. */
+#include "dm.h"
+#define PARAM_MAX 16383
+#define FADER_RAW(v) ((v) * 129)         /* 0..127 -> 0..16383 */
+
+enum { PG_SRC1, PG_SRC2, PG_FLT, PG_AMP, PG_FX, PG_LFO };
+enum {
+    S_SAMPLE, S_TUNE, S_FINE, S_START, S_END, S_MODE, S_PENV, S_PDEC,
+    S_FADEIN, S_LOOP, S_XFADE, S_VSTART, S_VTUNE, S_JITTER, S_WIDTH, S_RSV,
+    P_FTYPE, P_CUTOFF, P_RESO, P_FENV, P_FATK, P_FDEC, P_FSUS, P_FREL,
+    P_ATK, P_DEC, P_SUS, P_REL, P_LEVEL, P_PAN, P_VEL, P_VOICE,
+    P_DRIVE, P_BITS, P_SRR, P_CHO, P_DLY, P_REV, P_ROUTE, P_CHOKE,
+    P_LSPEED, P_LDEPTH, P_LDEST, P_LWAVE, P_LTRIG, P_LPHASE, P_LSYNC, P_LFADE
+};
+enum {                                  /* the first two pages of an FM track */
+    F_ALGO, F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB,
+    F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC
+};
+enum { MODE_ONE, MODE_GATE, MODE_LOOP, MODE_ONE_R, MODE_GATE_R, MODE_LOOP_R };
+enum { ROUTE_MAIN, ROUTE_PHONES, ROUTE_BOTH };
+enum { VOICE_MONO, VOICE_POLY };
+
+enum { K_LIN, K_EXP, K_BIP, K_INT, K_ENUM };       /* lo..hi even; lo * 2^(0..hi), so hi is in octaves; -hi..hi with a centre detent;
+                                                      K_BIP rounded to whole numbers; 0..hi-1 */
+typedef struct { const char *name; u8 kind; float lo, hi; u16 def; } param_t;
+const param_t *param_info(int engine, int id);
+float param_value(int engine, int id, int raw);    /* in the parameter's own unit */
+int   param_enum(int engine, int id, int raw);     /* K_ENUM and K_INT */
+u16   param_raw_enum(int n, int count);            /* the stored value that selects entry n of count */
+void  params_default(u16 *p, int engine);
+#endif

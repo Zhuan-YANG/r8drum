@@ -1,0 +1,48 @@
+#include "params.h"
+#include "pattern.h"
+#include "dmath.h"
+#define F(v) FADER_RAW(v)
+#define MID  8192
+static const param_t samp[16] = {
+    { "SMPL",  K_ENUM, 0, 128, 0 },        { "TUNE",  K_INT, 0, 24, MID },     { "FINE",  K_INT, 0, 100, MID },      { "START", K_LIN, 0, 1, 0 },
+    { "END",   K_LIN, 0, 1, PARAM_MAX },   { "MODE",  K_ENUM, 0, 6, 0 },       { "PENV",  K_BIP, 0, 48, MID },       { "PDEC",  K_EXP, 0.002f, 10.96578f, F(40) },
+    { "FADE",  K_LIN, 0, 0.05f, 0 },       { "LOOP",  K_LIN, 0, 1, 0 },        { "XFADE", K_LIN, 0, 1, 0 },          { "V>ST",  K_BIP, 0, 1, MID },
+    { "V>TUN", K_BIP, 0, 24, MID },        { "JITTR", K_LIN, 0, 1, 0 },        { "WIDTH", K_LIN, 0, 1, PARAM_MAX },  { "-",     K_LIN, 0, 1, 0 } };
+static const param_t fm[16] = {
+    { "ALGO",  K_ENUM, 0, 8, 0 },          { "RAT C", K_ENUM, 0, 32, 1536 },   { "RAT A", K_ENUM, 0, 32, 1536 },     { "RAT B", K_ENUM, 0, 32, 1536 },
+    { "DETUN", K_LIN, 0, 1, 0 },           { "FDBK",  K_LIN, 0, 1, 0 },        { "LEV A", K_LIN, 0, 1, F(40) },      { "LEV B", K_LIN, 0, 1, 0 },
+    { "A.ATK", K_EXP, 0.0005f, 12.96578f, 0 },     { "A.DEC", K_EXP, 0.002f, 12.28771f, F(60) }, { "A.END", K_LIN, 0, 1, 0 },       { "B.ATK", K_EXP, 0.0005f, 12.96578f, 0 },
+    { "B.DEC", K_EXP, 0.002f, 12.28771f, F(60) }, { "B.END", K_LIN, 0, 1, 0 },        { "PENV",  K_BIP, 0, 48, MID },       { "PDEC",  K_EXP, 0.002f, 10.96578f, F(40) } };
+static const param_t both[32] = {
+    { "TYPE",  K_ENUM, 0, 6, 0 },          { "CUTOF", K_EXP, 20, 9.96578f, PARAM_MAX }, { "RESO", K_LIN, 0, 1, 0 },     { "ENV",   K_BIP, 0, 8, MID },
+    { "F.ATK", K_EXP, 0.0005f, 14.28771f, 0 },    { "F.DEC", K_EXP, 0.002f, 13.28771f, F(64) },    { "F.SUS", K_LIN, 0, 1, 0 },    { "F.REL", K_EXP, 0.002f, 13.28771f, F(64) },
+    { "ATK",   K_EXP, 0.0005f, 14.28771f, 0 },    { "DEC",   K_EXP, 0.002f, 13.28771f, F(100) },   { "SUS",   K_LIN, 0, 1, PARAM_MAX }, { "REL", K_EXP, 0.002f, 13.28771f, F(30) },
+    { "LEVEL", K_LIN, 0, 1, F(100) },      { "PAN",   K_BIP, 0, 1, MID },            { "VEL",   K_LIN, 0, 1, PARAM_MAX }, { "VOICE", K_ENUM, 0, 2, 0 },
+    { "DRIVE", K_LIN, 0, 1, 0 },           { "BITS",  K_LIN, 0, 1, 0 },              { "SRR",   K_LIN, 0, 1, 0 },    { "CHORS", K_LIN, 0, 1, 0 },
+    { "DELAY", K_LIN, 0, 1, 0 },           { "REVRB", K_LIN, 0, 1, 0 },              { "ROUTE", K_ENUM, 0, 3, 13653 }, { "CHOKE", K_ENUM, 0, 5, 0 },
+    { "SPEED", K_EXP, 0.02f, 12.28771f, F(64) }, { "DEPTH", K_BIP, 0, 1, MID },            { "DEST",  K_ENUM, 0, 40, 0 },  { "WAVE",  K_ENUM, 0, 7, 0 },
+    { "TRIG",  K_ENUM, 0, 4, 0 },          { "PHASE", K_LIN, 0, 1, 0 },              { "SYNC",  K_ENUM, 0, 2, 0 },   { "FADE",  K_EXP, 0.001f, 13.28771f, 0 } };
+
+const param_t *param_info(int engine, int id) { return id >= 16 ? &both[id - 16] : engine == ENG_FM ? &fm[id] : &samp[id]; }
+float param_value(int engine, int id, int raw)
+{
+    const param_t *p = param_info(engine, id);
+    if (raw < 0) raw = 0; else if (raw > PARAM_MAX) raw = PARAM_MAX;
+    float x = (float)raw * (1.0f / PARAM_MAX);
+    if (p->kind == K_LIN) return p->lo + (p->hi - p->lo) * x;
+    if (p->kind == K_EXP) return p->lo * dm_exp2(p->hi * x);
+    if (p->kind == K_ENUM) return (float)param_enum(engine, id, raw);
+    int d = raw - MID;                                  /* bipolar: both fader positions next to the middle are 0 */
+    if (d >= -65 && d <= 65) return 0.0f;
+    float v = dm_clamp((float)(d < 0 ? d + 65 : d - 65) * (1.0f / 8126.0f), -1.0f, 1.0f) * p->hi;
+    if (p->kind == K_INT) v = (float)(int)(v + (v < 0 ? -0.5f : 0.5f));
+    return v;
+}
+int param_enum(int engine, int id, int raw)
+{
+    const param_t *p = param_info(engine, id);
+    if (p->kind == K_INT) return (int)param_value(engine, id, raw);
+    return raw * (int)p->hi / (PARAM_MAX + 1);
+}
+u16 param_raw_enum(int n, int count) { return (u16)((2 * n + 1) * (PARAM_MAX + 1) / (2 * count)); }
+void params_default(u16 *p, int engine) { for (int i = 0; i < DM_PARAMS; i++) p[i] = param_info(engine, i)->def; }

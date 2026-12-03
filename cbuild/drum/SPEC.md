@@ -1,0 +1,281 @@
+# R8DRUM specification
+
+A drum machine for the Zoom R8: eight tracks, each a sample player or an FM voice, with parameter locks, per-note micro timing, polymetre, send effects, a sidechain compressor and separate line-out and headphone mixes.
+
+R8DRUM is an app (`R8APPS/R8DRUM.BIN`) started by the launcher firmware. It is built on the Forth core (`cbuild/forth`), so `RELOAD`, USB storage and the Forth prompt keep working. It never writes the flash.
+
+**Status of this document.** This is the design for version 1. Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
+
+## 1. Terms
+
+| Term | Meaning |
+| --- | --- |
+| Step | One sixteenth note |
+| Trig | A step that holds at least one note |
+| Lock | A parameter value stored on a step, replacing the track's value for that step's notes |
+| Track | One of eight parts. A pad, a fader and a status key belong to each track position |
+| Page | Eight consecutive steps, shown on the status keys; or eight parameters, shown on the faders ("parameter page") |
+| Project | 64 patterns, 8 songs, the sample list and the global settings |
+
+## 2. Sound
+
+### 2.1 Voices
+
+- Eight tracks. Each uses the **SAMPLE** or the **FM** engine.
+- All tracks share **16 voices** *(M2: confirm against the measured CPU load; the fallback is 12)*. When none is free, the oldest voice in its release phase is taken, else the oldest voice. A stolen voice fades out over about 1 ms.
+- A track is **MONO** (a new note replaces the previous one) or **POLY** (up to four notes at once).
+- Tracks with the same choke group (1–4) cut each other off.
+
+### 2.2 Parameters
+
+Every track has six parameter pages of eight parameters, one per fader. All 48 can be locked, and any of them can be the LFO's destination, except the LFO page itself and those marked † (they select something, so modulation makes no sense).
+
+**SRC 1 and SRC 2**
+
+| Fader | SAMPLE, SRC 1 | SAMPLE, SRC 2 | FM, SRC 1 | FM, SRC 2 |
+| --- | --- | --- | --- | --- |
+| 1 | Sample † (slot 1–128) | Fade in | Algorithm † (1–8) | A attack |
+| 2 | Tune (±24 semitones) | Loop point | Ratio C | A decay |
+| 3 | Fine (±100 cents) | Loop crossfade | Ratio A | A end level |
+| 4 | Start | Velocity to start | Ratio B | B attack |
+| 5 | End | Velocity to tune | Detune | B decay |
+| 6 | Play mode † (one-shot, gate, loop, and each reversed) | Start jitter | Feedback | B end level |
+| 7 | Pitch envelope amount | Stereo width | Level A | Pitch envelope amount |
+| 8 | Pitch envelope decay | (reserved) | Level B | Pitch envelope decay |
+
+**The shared pages**
+
+| Fader | FLT | AMP | FX | LFO |
+| --- | --- | --- | --- | --- |
+| 1 | Type † (LP12, LP24, BP, HP, notch, off) | Attack | Drive | Speed |
+| 2 | Cutoff | Decay | Bit depth | Depth (bipolar) |
+| 3 | Resonance | Sustain | Sample-rate reduction | Destination |
+| 4 | Envelope amount (bipolar) | Release | Chorus send | Wave |
+| 5 | Attack | Level | Delay send | Trigger mode |
+| 6 | Decay | Pan | Reverb send | Start phase |
+| 7 | Sustain | Velocity amount | Route † (MAIN, PHONES, BOTH) | Tempo sync |
+| 8 | Release | Voice mode † (MONO, POLY) | Choke group † | Fade in |
+
+### 2.3 Engines
+
+**SAMPLE.** 16-bit mono or stereo, any rate from 8 to 96 kHz, 4-point Hermite interpolation. Samples play from RAM.
+
+**FM.** Four sine operators: carrier(s) C and modulators A, B1 and B2, in eight algorithms. A and B each have an attack/decay/end-level envelope that scales their level. One operator has feedback. Notes are phase-coherent from the trigger, so a kick sounds the same on every hit.
+
+Each voice then passes through drive, bit and rate reduction, filter, amplifier and pan.
+
+## 3. Sequencer
+
+### 3.1 Data
+
+Each step of each track stores:
+
+- up to **four notes**: pitch, velocity, length, and **micro offset** (−127 to +127, in 1/256 of a step, so about half a step either way);
+- a condition and a probability;
+- one optional lock for each of the 48 parameters. There is no limit on the number of locks.
+
+A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings, swing and the lengths.
+
+### 3.2 Timing
+
+- One step lasts `fs × 60 / (4 × BPM)` frames. Positions are kept as fixed-point fractions of a frame, so the tempo does not drift. Notes start on an exact frame, not on a render block boundary.
+- A note's time is `step start + swing delay + micro offset × step / 256`.
+- A track evaluates each step half a step before its nominal time. Conditions are decided at that moment and the notes are queued at their final times. Early notes (negative offsets) therefore work everywhere, including the first step of a pattern that follows another.
+- On the first step after PLAY there is no earlier time, so a negative offset there plays at zero.
+- Swing (50–80%) delays every second step: at `s` percent by `(s − 50) / 50` of a step.
+- Tempo: 30.0–300.0 BPM from the internal clock, or USB MIDI clock (section 5).
+
+### 3.3 Polymetre
+
+- Each track has its own length, 1–64 steps, and repeats independently.
+- The pattern has a **master length**: 1–1024 steps, or INF. At its end every track returns to step 1. With INF, tracks never realign.
+- A queued pattern change happens at the end of the master length. With INF it happens at the next multiple of 16 steps.
+
+### 3.4 Conditions and probability
+
+A step plays when its condition is true **and** its probability (1–100%) succeeds.
+
+| Condition | True when |
+| --- | --- |
+| `A:B` (B = 2–8, A ≤ B) | this is pass A of every B passes of this track's own length |
+| `1ST` | this is the track's first pass since PLAY or the pattern change |
+| `FILL` | FILL is held |
+| `PRE` | the previous conditional step on this track played |
+| `NEI` | the most recent conditional step on the track before this one played (track 1 looks at track 8) |
+
+Each except `A:B` has an inverse (`!1ST`, `!FILL`, `!PRE`, `!NEI`). A step with only a probability counts as conditional for `PRE` and `NEI`. Steps that use `PRE` or `NEI` themselves don't count, so several of them in a row follow the same step.
+
+### 3.5 Recording
+
+- **Step entry** works at any time, playing or stopped.
+- **Live recording** (REC while playing) writes pad hits to the nearest step and the remainder to the micro offset. Quantize strength is 0–100%: 0 keeps the timing as played, 100 snaps to the step.
+- Fader moves while recording write locks on the steps that pass.
+
+### 3.6 Songs
+
+Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a mute mask.
+
+## 4. Effects and routing
+
+```
+ track ─ route ─┬─> MAIN bus ───> compressor ──> soft limit ─> MASTER fader ─> line out
+   │            └─> PHONES bus ─> same gain* ──> soft limit ───────────────> headphones
+   └─ sends ──> chorus, delay, reverb ─ return route ─> MAIN and/or PHONES bus
+```
+
+- **Reverb:** input diffusion into an eight-line modulated feedback delay network. Pre-delay, size, decay, damping, modulation, low cut, level, return route.
+- **Delay:** tempo-synchronised stereo or ping-pong. Time, feedback, width, low cut, high cut, send to reverb, level, return route.
+- **Chorus:** stereo. Rate, depth, width, feedback, low cut, send to reverb, level, return route.
+- **Compressor:** threshold, ratio, attack, release, knee, make-up, dry/wet mix, sidechain source (MAIN or one track). Second page: sidechain high-pass, headphone link, limiter.
+- **\* Headphone link.** One detector listens to the MAIN bus or the sidechain track, and its gain is applied to both buses. With every track on BOTH, the two outputs are identical before the MASTER fader. With the link off, the headphones are not compressed.
+- **Sends respect the route.** A track reaches an effect only if its route and the effect's return route share an output. With returns on MAIN (the default), a PHONES-only cue track stays out of the main mix entirely. With a return on BOTH, a cue track's effect sound is heard on both outputs.
+- **Metronome.** Its output follows the METRONOME switch: OUTPUT+PHONES or PHONES ONLY, as printed on the unit.
+- **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end). A setting turns this off, so that the headphone jack carries the PHONES bus alone as a second output.
+
+## 5. USB MIDI
+
+The app is a class-compliant USB MIDI device with one input and one output port, next to the serial port and the USB storage. It needs no driver on macOS, Windows, Linux or iOS. There is no DIN MIDI: the R8 has no such jack.
+
+| Message | Received | Sent |
+| --- | --- | --- |
+| Notes | Channels 1–8 play tracks 1–8; note 60 is the track's own pitch, the velocity is used as it is. Channel 10 plays tracks 1–8 from notes 36–43 | Each track can send its notes on its channel instead of, or as well as, sounding |
+| Control change | CC 16–63 on channels 1–8 set the track's 48 parameters, in the order of section 2.2 | Fader moves, when turned on |
+| Program change | On channel 16: queue pattern 1–64 | When a pattern starts, when turned on |
+| Clock, Start, Stop, Continue, Song Position | Followed when the clock source is USB | When turned on |
+| All Notes Off, All Sound Off | Releases, silences the track | – |
+
+- Defaults: notes and control changes received; clock sent; clock source internal; everything else off. *(Open: other defaults may suit better.)*
+- Notes received while live recording are recorded like pad hits.
+- Endpoints: bulk IN `0x82` and bulk OUT `0x01`, 64 bytes. They are the only halves of the controller's four endpoints that the serial port and the storage leave free. The main loop serves them, so an incoming note can wait while a file is being read or written.
+- **Test port.** The same MIDI input, with the Forth words over the serial port, lets a computer play the instrument while an audio interface records it (end of section 10).
+
+## 6. Samples and files
+
+- Card folders: `R8DRUM/SAMPLES/` (WAV files, one level of subfolders) and `R8DRUM/PROJECTS/`.
+- WAV files load as in the sampler app: 16, 24 or 32-bit integer or 32-bit float, converted to 16 bits.
+- A project uses up to 128 samples. Sample memory is 48 MB: about 9 minutes of mono at 44.1 kHz.
+- **Recording:** from inputs 1 and 2, or from the internal MAIN mix. Trim, normalise, assign to a track, save as a new WAV.
+- **Projects** are saved in place. A project file is created once at full size with two complete copies (A and B). Saving overwrites the older copy and writes its header, with a generation number and a CRC, last. Loading takes the newest copy whose CRC is correct. A power cut during a save loses that save only, and the FAT and the directory are not touched.
+- The USB key shows the card to the computer, as in the other apps. Loading and saving are refused while the computer holds the card.
+
+## 7. Panel
+
+| Control | Function |
+| --- | --- |
+| Status keys 1–8 | The eight steps of the current page. Press: add or remove a trig. Hold: edit that step |
+| Status LEDs | Green: trig. Orange: trig with locks. Red: the playing step. Off: empty |
+| Pads 1–8 | Play and select a track. The light flashes on every trigger |
+| Faders 1–8 | The current parameter page of the selected track, with pickup |
+| MASTER fader | Line-out level |
+| **Hold step + fader** | Set a lock. The value is the fader position, without pickup |
+| Hold step + wheel | Pitch of the selected note |
+| Hold step + LEFT/RIGHT | Micro offset of the selected note |
+| Hold step + UP/DOWN | Select one of the step's notes |
+| Hold step + ENTER | The step's details: notes, length, velocity, condition, probability |
+| Keys under the display | SRC (again: SRC 2), FLT, AMP, FX (again: LFO) |
+| F3, F4 | Previous, next step page |
+| MASTER status key | **FUNC**, held |
+| FUNC + step | Make that step the track's last |
+| FUNC + pad | Select a track without playing it |
+| FUNC + REC, PLAY, STOP | Copy, clear, paste. Applies to the held step, else the track. With RHYTHM held, the pattern |
+| PLAY, STOP, REC | Play/continue, stop (twice: silence all voices and tails), live recording |
+| REPEAT/STOP + pad | Mute or unmute the track. Pad lights show the unmuted tracks while held |
+| F1 (held) | FILL |
+| F2 | KEYS mode: the pads play the selected track in the chosen scale. Holding a step and playing pads records a chord on it |
+| F5 | Remove all locks from the held step |
+| RHYTHM + pad, + status key | Select a pattern, a bank |
+| REW, FF | Queue the previous, next pattern |
+| TRACK | MIX: the faders are the eight track levels |
+| PAN/EQ | Pan and route of every track |
+| EFFECT | Reverb, delay, chorus and compressor pages |
+| PROJECT, TOOL | Load and save; settings |
+| ON/OFF 1, 2 | Sample recording page; input monitoring |
+| TEMPO | Tap tempo. Held, with the wheel: BPM |
+| Footswitch | Play/stop |
+| USB | Show the card to the computer |
+
+**Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Whether three keys on the corners of a matrix rectangle produce a fourth, phantom press is open *(M1)*. The rows and columns are in section 2 of the writeup (byte r, bit b = key ID 5r + b). If it happens, the app ignores a press that completes such a rectangle.
+
+Pads that strike in the same scan arrive as one message with one shared velocity (**hardware**).
+
+### Display
+
+| Rows | Content |
+| --- | --- |
+| 0 | Pattern, BPM, transport, CPU load |
+| 1–5 | The eight parameters of the current page: name and value, with a pickup arrow. While a step is held, its locked values are inverted |
+| 6 | Track number, engine, sample or algorithm name |
+| 7 | The selected track's 64 steps, two pixels each, with the current page, the length and the play position |
+
+## 8. Architecture
+
+### 8.1 Interrupts
+
+| Level | Trigger | Work |
+| --- | --- | --- |
+| High | Timer 1, 8 kHz | Refill the McASP write FIFO from the output ring, drain the read FIFO, poll the panel UART, request a render when the ring has room |
+| Low | Raised by software | Render one 32-frame block: sequencer, voices, effects, buses. The high level can interrupt it |
+| Main loop | – | Display, LEDs, keys, files, USB, Forth |
+
+The McASP start-up, channel alignment and underrun recovery are the sampler app's (`cbuild/sampler/looper.c`), unchanged. The LED messages go out from the main loop without blocking.
+
+The path from a pad message to the sound is about 2 ms by design (one to two blocks plus the FIFO), without the panel processor's own scan time.
+
+### 8.2 Memory
+
+| Region | Use |
+| --- | --- |
+| L2, 176 KB | Interrupt code, per-sample loops, voice and effect state, sine table |
+| `0xC0000000`, 1 MB (`.ddrtext`, `.ddrdata`, `.ddrbss`) | User interface, files, parameter names, Forth |
+| `0xC0400000`, 12 MB | Project (about 4 MB), save snapshot, effect delay lines |
+| `0xC1000000`, 48 MB | Samples |
+
+### 8.3 CPU budget
+
+8163 cycles per frame at 44.1 kHz and 360 MHz. **Estimates**, to be replaced by measurements *(M2)*: 16 voices 2400, effects 1200, everything else 400, so about 50%. Acceptance: at most 75% in the worst case, with no underruns.
+
+### 8.4 Source files
+
+The engine is portable C with no R8 code, so the same files build for the R8 and for a computer, as `cbuild/blippoo/bp.c` does.
+
+| File | Content |
+| --- | --- |
+| `params.[ch]` | The 48 parameters: names, ranges, curves, display |
+| `pattern.h`, `seq.[ch]` | Data structures; clock, polymetre, conditions, event queue, songs |
+| `voice_smp.c`, `voice_fm.c`, `strip.c` | The engines; envelopes, filter, drive, LFO, voice allocation |
+| `fx_*.c` | Reverb, delay, chorus, compressor |
+| `engine.[ch]` | Renders 32 frames into the MAIN and PHONES buses |
+| `audio.c`, `vectors.asm`, `nest.asm` | McASP and the two interrupt levels |
+| `ui.c`, `leds.c`, `project.c`, `samples.c`, `main.c` | Interface, files, core hooks, Forth words for diagnosis |
+| `host.c`, `test_*.c` | Rendering and unit tests on a computer |
+
+Shared files that change, each with its existing tests run again:
+
+- `cbuild/forth/usb.c`: the MIDI interfaces and endpoints, compiled only for apps that ask for them.
+- `cbuild/synth/panel.[ch]`: a held state and release events for every key. Today only presses are queued.
+- `cbuild/forth/fat.[ch]`: `fat_write_at()`, which overwrites data blocks of a mapped file and nothing else.
+
+## 9. Not in version 1
+
+DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, retrig, undo, time-stretching, and streaming samples from the card. The project format carries a version number so these can be added.
+
+## 10. Milestones
+
+| | Content | Accepted when |
+| --- | --- | --- |
+| M0 | The repository's own firmware and apps run on this unit | Done, 2026-12-03 |
+| M1 | This document; panel tests | Done except the phantom-key combinations and pads 4–8 |
+| M2 | First playable version: eight sample tracks, steps, pads, LEDs, **USB MIDI**; cycle benchmarks for FM and reverb | It plays in time on the R8 without underruns, notes and clock work over USB MIDI, and the voice count is fixed |
+| M3 | The complete sequencer | Section 3 works on the R8 |
+| M4 | FM and the complete voice strip | Section 2 works on the R8 |
+| M5 | Effects and routing | Section 4 works, and a PHONES-only track is absent from the line out |
+| M6 | Projects, sample browser, recording, songs | Section 6 works, and the card passes `fsck_msdos` after interrupted saves |
+| M7 | Optimisation, battery behaviour, user guide | One hour at full load with no underruns |
+
+### Testing with an audio interface
+
+Once the panel mapping is settled, a computer can run and measure the instrument without anyone at the panel:
+
+- The R8's line out, and its headphone out on a second pair of inputs, go to an audio interface (here an Arturia AudioFuse Studio). One pair of the interface's outputs goes to the R8's inputs for sampling tests.
+- A script loads a build over USB, plays it over USB MIDI or Forth, records both outputs and checks them: onset times against the pattern (to about 0.1 ms), levels, distortion and noise, left and right, isolation between the two outputs, reverb decay, compressor curves.
+- Cables are connected and gains set by the person. The script never changes the interface's settings or its place as the computer's default device, and it starts at a low level.

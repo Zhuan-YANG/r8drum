@@ -1,0 +1,49 @@
+#ifndef PATTERN_H
+#define PATTERN_H
+/* What a pattern stores (SPEC.md section 3.1). These structures are also the file format: keep their layout, and change
+   the project version when it has to change. All of them are multiples of 8 bytes with no padding. */
+#include "dm.h"
+
+typedef struct {
+    s8 pitch;                           /* semitones from the track's own pitch */
+    u8 vel;                             /* 1-127; 0 = this slot is empty */
+    s8 micro;                           /* -127..127, in 1/256 step */
+    u8 len;                             /* quarter steps; 0 = until the sound ends by itself */
+} note_t;
+
+/* Conditions: COND_AB + 8 * (B - 1) + (A - 1) is "pass A of every B" */
+enum { COND_NONE, COND_1ST, COND_N1ST, COND_FILL, COND_NFILL, COND_PRE, COND_NPRE, COND_NEI, COND_NNEI, COND_AB = 64 };
+#define COND_RATIO(a, b) (COND_AB + 8 * ((b) - 1) + (a) - 1)
+
+#define LOCK_NONE 0xFFFFu
+typedef struct {
+    note_t n[DM_NOTES];
+    u8 cond, prob;                      /* prob: 1-100 % */
+    u8 rsv[6];
+    u16 lock[DM_PARAMS];                /* parameter value (0..PARAM_MAX) or LOCK_NONE */
+} step_t;
+
+enum { ENG_SAMPLE, ENG_FM };
+typedef struct {
+    u8 len;                             /* 1-64 steps */
+    u8 engine;
+    u8 rsv[6];
+    u16 param[DM_PARAMS];               /* 0..PARAM_MAX (params.h) */
+    step_t step[DM_STEPS];
+} track_t;
+
+typedef struct {
+    u16 master;                         /* steps until every track restarts, 1-1024; 0 = never (INF) */
+    u8 swing;                           /* 50-80 % */
+    u8 rsv[5];
+    u16 fx[64];                         /* effect parameters */
+    track_t trk[DM_TRACKS];
+} pattern_t;
+
+void pattern_clear(pattern_t *p);       /* empty steps, default sounds, all lengths 16 */
+void step_clear(step_t *s);
+/* Put a note on a step: replaces a note of the same pitch, else takes a free slot, else the last one. Returns the slot. */
+int  step_add(step_t *s, int pitch, int vel, int micro, int len);
+static inline int step_on(const step_t *s) { return (s->n[0].vel | s->n[1].vel | s->n[2].vel | s->n[3].vel) != 0; }
+int  step_locks(const step_t *s);       /* how many parameters are locked */
+#endif
