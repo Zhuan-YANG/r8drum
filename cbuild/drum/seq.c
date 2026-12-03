@@ -46,6 +46,13 @@ static u64 swing_of(const pattern_t *p, u32 k)          /* delay of step k */
 {
     return (k & 1) && p->swing > 50 ? SEQ_ONE * (p->swing - 50u) / 50u : 0;
 }
+static const u8 half_steps[4] = { 2, 1, 4, 8 };         /* of SPAN_.. */
+static u8 ramp(int vel, int r, int i, int n)            /* the velocity of strike i of n */
+{
+    if (n < 2 || !r) return (u8)vel;
+    int v = vel * (100 * (n - 1) + (r > 0 ? -r * (n - 1 - i) : r * i)) / (100 * (n - 1));
+    return (u8)(v < 1 ? 1 : v);
+}
 static void eval_step(seq_t *s)                         /* step k of every track; moves on to the next round or pattern */
 {
     u32 m = s->pat->master;
@@ -65,13 +72,20 @@ static void eval_step(seq_t *s)                         /* step k of every track
         if (st->prob < 100) play = (rnd(s) >> 8) % 100u < st->prob && play;
         if ((c != COND_NONE || st->prob < 100) && !(c >= COND_PRE && c <= COND_NNEI)) s->res[t] = (u8)play;
         if (!play) continue;
+        u64 first = ~0ull;                              /* this step ends the repeats of the ones before it */
+        for (int n = 0; n < DM_NOTES; n++) if (st->n[n].vel) { u64 te = t0 + (u64)((s64)st->n[n].micro * (s64)(SEQ_ONE / 256)); if (te < first) first = te; }
+        for (int i = 0; i < s->nq; i++) if (s->q[i].trk == t && s->q[i].reps > 1 && first < s->q[i].until) s->q[i].until = first;
+        u32 reps = st->rep > 1 ? st->rep : 1;
+        u64 iv = reps > 1 ? (SEQ_ONE / 2 * half_steps[st->span & 3]) / reps : 0;
         for (int n = 0; n < DM_NOTES; n++) {
             if (!st->n[n].vel) continue;
             if (s->nq == SEQ_QMAX) { s->dropped++; continue; }
             u64 te = t0 + (u64)((s64)st->n[n].micro * (s64)(SEQ_ONE / 256));
             if (te < s->now) te = s->now;               /* only the first step after PLAY has no time before it */
             s->q[s->nq].t = te; s->q[s->nq].ord = s->ord++;
-            s->q[s->nq].tr = tr; s->q[s->nq].st = st; s->q[s->nq].n = st->n[n]; s->q[s->nq].trk = t;
+            s->q[s->nq].tr = tr; s->q[s->nq].st = st; s->q[s->nq].n = st->n[n]; s->q[s->nq].trk = (u8)t;
+            s->q[s->nq].iv = iv; s->q[s->nq].until = ~0ull;
+            s->q[s->nq].vel = st->n[n].vel; s->q[s->nq].i = 0; s->q[s->nq].reps = (u8)reps; s->q[s->nq].n.vel = ramp(st->n[n].vel, st->ramp, 0, reps);
             s->nq++;
         }
     }
@@ -87,15 +101,22 @@ int seq_advance(seq_t *s, int n, seq_ev *out, int max)
     float per = 1.0f / (float)(u32)(s->inc >> 8);
     if (max > SEQ_QMAX) max = SEQ_QMAX;
     for (int i = 0; i < s->nq; i++) {                   /* due events go to out in time order, the others close up */
-        if (s->q[i].t >= end || got == max) { if (keep != i) s->q[keep] = s->q[i]; keep++; continue; }
-        int j = got++;
-        while (j > 0 && (t[j - 1] > s->q[i].t || (t[j - 1] == s->q[i].t && (s32)(ord[j - 1] - s->q[i].ord) > 0))) {
-            t[j] = t[j - 1]; ord[j] = ord[j - 1]; out[j] = out[j - 1]; j--;
+        int live = 1;
+        while (s->q[i].t < end && got < max) {
+            int j = got++;
+            while (j > 0 && (t[j - 1] > s->q[i].t || (t[j - 1] == s->q[i].t && (s32)(ord[j - 1] - s->q[i].ord) > 0))) {
+                t[j] = t[j - 1]; ord[j] = ord[j - 1]; out[j] = out[j - 1]; j--;
+            }
+            int f = (int)((float)(u32)((s->q[i].t - s->now) >> 8) * per);
+            t[j] = s->q[i].t; ord[j] = s->q[i].ord;
+            out[j].frame = f >= n ? n - 1 : f;
+            out[j].trk = s->q[i].trk; out[j].n = s->q[i].n; out[j].tr = s->q[i].tr; out[j].st = s->q[i].st;
+            s->q[i].t += s->q[i].iv; s->q[i].i++;       /* the next repeat */
+            if (s->q[i].i >= s->q[i].reps || s->q[i].t >= s->q[i].until) { live = 0; break; }
+            s->q[i].n.vel = ramp(s->q[i].vel, s->q[i].st->ramp, s->q[i].i, s->q[i].reps);
         }
-        int f = (int)((float)(u32)((s->q[i].t - s->now) >> 8) * per);
-        t[j] = s->q[i].t; ord[j] = s->q[i].ord;
-        out[j].frame = f >= n ? n - 1 : f;
-        out[j].trk = s->q[i].trk; out[j].n = s->q[i].n; out[j].tr = s->q[i].tr; out[j].st = s->q[i].st;
+        if (live && s->q[i].i && s->q[i].t >= s->q[i].until) live = 0;
+        if (live) { if (keep != i) s->q[keep] = s->q[i]; keep++; }
     }
     s->nq = keep;
     s->now = end;

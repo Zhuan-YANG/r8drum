@@ -15,11 +15,16 @@ typedef struct {
 enum { COND_NONE, COND_1ST, COND_N1ST, COND_FILL, COND_NFILL, COND_PRE, COND_NPRE, COND_NEI, COND_NNEI, COND_AB = 64 };
 #define COND_RATIO(a, b) (COND_AB + 8 * ((b) - 1) + (a) - 1)
 
+enum { SPAN_1, SPAN_HALF, SPAN_2, SPAN_4 };      /* steps */
+
 #define LOCK_NONE 0xFFFFu
 typedef struct {
     note_t n[DM_NOTES];
     u8 cond, prob;                      /* prob: 1-100 % */
-    u8 rsv[6];
+    u8 rep;                             /* repeat: the notes sound 2-8 times; 0, 1 = once */
+    u8 span;                            /* spread over SPAN_1.. */
+    s8 ramp;                            /* -100..100 %: velocity falling to the last strike, rising to it */
+    u8 rsv[3];
     u16 lock[DM_PARAMS];                /* parameter value (0..PARAM_MAX) or LOCK_NONE */
 } step_t;
 

@@ -119,6 +119,20 @@ int main(void)
     nh = 0; T = 0; seq_play(&S, &P); run(FS * 4, 7); ok = na == nh; for (int i = 0; i < nh; i++) ok &= labs(A[i].f - H[i].f) <= 1 && A[i].pitch == H[i].pitch;
     CHECK("the result does not depend on the block size", ok);
 
+    /* repeats */
+    fresh(); P.trk[0].len = 8; put(&P, 0, 2); P.trk[0].step[2].rep = 4; seq_play(&S, &P); run((long)(s * 16), DM_BLK);
+    ok = nh == 8; for (int i = 0; i < nh; i++) ok &= near_(H[i].f, s * (2 + 8 * (i / 4) + (i % 4) / 4.0)) && H[i].vel == 100; CHECK("repeat: four strikes in one step, evenly, to the frame", ok);
+    ok = 1; for (int sp = 0; sp < 4; sp++) for (int r = 2; r <= 8; r++) for (int b = 32; b <= 4096; b *= 128) { static const double w[4] = { 1, 0.5, 2, 4 };
+        fresh(); P.trk[0].len = 16; step_add(&P.trk[0].step[3], 0, 100, -60, 0); step_add(&P.trk[0].step[3], 7, 90, 20, 0); P.trk[0].step[3].rep = (u8)r; P.trk[0].step[3].span = (u8)sp; P.swing = 60; seq_play(&S, &P); run((long)(s * 15), b);
+        ok &= nh == 2 * r; int n0 = 0, n7 = 0; for (int i = 0; i < nh; i++) { int k = H[i].pitch ? n7++ : n0++; ok &= near_(H[i].f, s * (3.2 + (H[i].pitch ? 20 : -60) / 256.0 + k * w[sp] / r)) && (!i || H[i].f >= H[i - 1].f); } }
+    CHECK("2 to 8 strikes over 1/2, 1, 2 and 4 steps, two notes with their own times, swing, small and large blocks", ok);
+    fresh(); P.trk[0].len = 16; put(&P, 0, 0); P.trk[0].step[0].rep = 8; P.trk[0].step[0].span = SPAN_4; put(&P, 0, 2); seq_play(&S, &P); run((long)(s * 15), DM_BLK);
+    ok = nh == 5; for (int i = 0; i < nh; i++) ok &= near_(H[i].f, s * i / 2.0); CHECK("the next step on the track ends the repeats", ok);
+    fresh(); P.trk[0].len = 16; put(&P, 0, 0); P.trk[0].step[0].rep = 8; P.trk[0].step[0].span = SPAN_4; put(&P, 0, 2); P.trk[0].step[2].cond = COND_FILL; put(&P, 1, 2); seq_play(&S, &P); run((long)(s * 15), DM_BLK); CHECK("but not one that does not play, nor another track's", count(0) == 8 && count(1) == 1);
+    fresh(); P.trk[0].len = 16; put(&P, 0, 0); P.trk[0].step[0].rep = 5; P.trk[0].step[0].ramp = 100; seq_play(&S, &P); run((long)(s * 8), DM_BLK); ok = nh == 5 && H[0].vel == 1 && H[1].vel == 25 && H[2].vel == 50 && H[4].vel == 100;
+    fresh(); P.trk[0].len = 16; put(&P, 0, 0); P.trk[0].step[0].rep = 3; P.trk[0].step[0].ramp = -50; seq_play(&S, &P); run((long)(s * 8), DM_BLK); CHECK("the velocity rises to the step's, or falls from it", ok && nh == 3 && H[0].vel == 100 && H[1].vel == 75 && H[2].vel == 50);
+    fresh(); for (int t = 0; t < 8; t++) for (int i = 0; i < 16; i++) { for (int n = 0; n < 4; n++) step_add(&P.trk[t].step[i], n, 100, 40 * n - 127, 0); P.trk[t].step[i].rep = 8; P.trk[t].step[i].span = SPAN_4; }
+    seq_tempo(&S, 3000); seq_play(&S, &P); run(FS * 4, DM_BLK); printf("  densest repeats: %d notes in 4 s, %u lost\n", nh, S.dropped); CHECK("the queue holds the densest pattern of repeats", S.dropped == 0 && nh > 2500);
     srand(1); ok = 1; double worst = 0;                     /* record hits at random times, play them back */
     for (int swing = 50; swing <= 66; swing += 16) for (int r = 0; r < 1500; r++) {
         fresh(); P.swing = (u8)swing; P.master = 16; seq_play(&S, &P);

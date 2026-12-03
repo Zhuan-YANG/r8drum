@@ -8,13 +8,15 @@
 #include "../forth/font.h"
 static int fails;
 #define CHECK(name, c) do { int ok_ = (c); printf("%s %s\n", ok_ ? "PASS" : "FAIL", name); if (!ok_) fails++; } while (0)
-static engine_t E; static pattern_t P; static s16 kit[KIT_WORDS]; static u8 fb[1024]; static u32 ms = 10000; static ui_lights_t L;
+static engine_t E; static pattern_t PS[64];
+#define P PS[0]
+static s16 kit[KIT_WORDS]; static u8 fb[1024]; static u32 ms = 10000; static ui_lights_t L;
 static const char *nm[SMP_SLOTS];
 static void run(int blocks) { float o[BUSES][DM_BLK]; while (blocks--) { ctl_block(); eng_render(&E, o); } }
 static void fresh(void)
 {
     pattern_clear(&P); eng_init(&E, 44100); kit_make(kit, E.smp, 44100); kit_tracks(&P); E.pat = &P; ctl_init(&E, 1200); memset(nm, 0, sizeof nm); for (int i = 0; i < 8; i++) nm[i] = kit_name[i];
-    ui_init(&E, nm); ms += 5000; ui_service(ms); ui_key(KEY_TRACK, 1, ms); ui_key(KEY_TRACK, 0, ms);          /* from the mixer to SRC 1 */
+    ui_init(&E, nm, PS, 64, 0); ms += 5000; ui_service(ms); ui_key(KEY_TRACK, 1, ms); ui_key(KEY_TRACK, 0, ms);          /* from the mixer to SRC 1 */
 }
 static void dn(int k) { ui_key(k, 1, ms += 20); } static void up(int k) { ui_key(k, 0, ms += 20); } static void press(int k) { dn(k); up(k); }
 static int lcd(const char *file)
@@ -24,6 +26,7 @@ static int lcd(const char *file)
         for (int y = 0; y < 256; y++) for (int x = 0; x < 512; x++) fputc(fb[y / 32 * 128 + x / 4] >> (y / 4 & 7) & 1 ? 20 : 200, f); fclose(f); }
     return d;
 }
+static u32 pk(u32 cin, u32 st_, u32 d) { return cin | st_ << 8 | d << 16; }
 static int on(int t, int s) { return step_on(&P.trk[t].step[s]); }
 static int led(int k) { ui_lights(&L, ms); return (L.leds[2 * (k & 3)] >> (k >> 2) & 1) | (L.leds[2 * (k & 3) + 1] >> (k >> 2) & 1) << 1; }      /* 1 red, 2 green, 3 orange */
 static int st(int k) { return k < 4 ? KEY_ST1 + k : KEY_ST5 + k - 4; }
@@ -46,7 +49,7 @@ int main(void)
 
     fresh(); press(st(0)); dn(st(0)); press(KEY_RIGHT); press(KEY_RIGHT); press(KEY_UP); dn(KEY_DOWN); turn(-34, 100); up(KEY_DOWN); up(st(0));
     CHECK("held step: LEFT/RIGHT its time, UP/DOWN its velocity, a tap by 4, held with the wheel by 1", P.trk[0].step[0].n[0].micro == 8 && P.trk[0].step[0].n[0].pitch == 0 && P.trk[0].step[0].n[0].vel == 70 && on(0, 0));
-    step_add(&P.trk[0].step[0], 12, 50, -9, 0); dn(st(0)); press(KEY_ENTER); press(KEY_UP); up(st(0)); CHECK("ENTER selects the step's other notes", P.trk[0].step[0].n[1].vel == 54 && P.trk[0].step[0].n[0].vel == 70);
+    step_add(&P.trk[0].step[0], 12, 50, -9, 0); dn(st(0)); press(KEY_ENTER); ui_pad(1, 90, ms); press(KEY_UP); up(st(0)); CHECK("ENTER, then pads 1-4 select the step's other notes", P.trk[0].step[0].n[1].vel == 54 && P.trk[0].step[0].n[0].vel == 70);
     fresh(); press(st(2)); note_t *nn = &P.trk[0].step[2].n[0]; dn(st(2)); dn(KEY_RIGHT); turn(5, 100); a = nn->micro == 5; lcd("micro"); turn(-12, 100); a &= nn->micro == 0; turn(7, 100); up(KEY_RIGHT); a &= nn->micro == 7;
     dn(KEY_LEFT); turn(5, 100); a &= nn->micro == 7; turn(-12, 100); up(KEY_LEFT); a &= nn->micro == -5; press(KEY_LEFT); a &= nn->micro == -9; press(KEY_RIGHT); a &= nn->micro == -5; up(st(2));
     CHECK("RIGHT held: the wheel only makes the note later, LEFT held: only earlier, than when the key went down; taps move by 4", a && on(0, 2) && !step_locks(&P.trk[0].step[2]));
@@ -64,7 +67,7 @@ int main(void)
     press(KEY_TRACK); ui_fader(2, 0); ui_fader(2, 127); ui_fader(2, 90); CHECK("TRACK: the faders are the eight levels", P.trk[2].param[P_LEVEL] == FADER_RAW(90)); lcd("mix");
 
     /* the mixer, as at power-on */
-    fresh(); ui_init(&E, nm); for (int t = 0; t < 8; t++) P.trk[t].param[P_LEVEL] = FADER_RAW(100); for (int f = 0; f < 8; f++) ui_fader(f, 15 * f); a = P.trk[7].param[P_LEVEL] == FADER_RAW(100) && P.trk[0].param[P_LEVEL] == FADER_RAW(100); lcd("mix_start");
+    fresh(); ui_init(&E, nm, PS, 64, 0); for (int t = 0; t < 8; t++) P.trk[t].param[P_LEVEL] = FADER_RAW(100); for (int f = 0; f < 8; f++) ui_fader(f, 15 * f); a = P.trk[7].param[P_LEVEL] == FADER_RAW(100) && P.trk[0].param[P_LEVEL] == FADER_RAW(100); lcd("mix_start");
     for (int v = 105; v >= 60; v--) ui_fader(7, v); ui_fader(0, 30); CHECK("power-on shows the mixer: a fader moves its track's level once it has reached it", a && P.trk[7].param[P_LEVEL] == FADER_RAW(60) && P.trk[0].param[P_LEVEL] == FADER_RAW(100));
     lcd("mix_move"); b = fb[5 * 128 + 127] == 0xFF; ms += 2000; ui_service(ms); lcd(0); CHECK("the moved level is shown by name for a while", b && fb[5 * 128 + 127] == 0);
     ui_wheel(-10); CHECK("the wheel moves the selected track's level", P.trk[0].param[P_LEVEL] == FADER_RAW(90)); dn(KEY_REPEAT); ui_pad(3, 90, ms); up(KEY_REPEAT); ms += 2000; ui_service(ms); lcd("mix_mute");
@@ -107,8 +110,9 @@ int main(void)
 
     fresh(); dn(KEY_TEMPO); ui_wheel(5); up(KEY_TEMPO); run(1); a = ctl_bpm10 == 1250; for (int i = 0; i < 5; i++) { ui_key(KEY_TEMPO, 1, ms); ui_key(KEY_TEMPO, 0, ms + 30); ms += 400; } run(1);
     CHECK("TEMPO + wheel, and tapping at 150 BPM", a && abs((int)ctl_bpm10 - 1500) <= 2);
-    fresh(); a = ctl_cfg.pad == PAD_MID && ctl_pad(8) == 11 && ctl_pad(65) > 100 && ctl_pad(65) < 112; b = 1; for (int c = 0; c < 4; c++) { for (int v = 2; v < 128; v++) b &= ctl_pad(v) >= ctl_pad(v - 1) && ctl_pad(v) >= 1 && ctl_pad(v) <= 127; b &= ctl_pad(120) >= 120; press(KEY_TOOL); }
-    CHECK("pad response: four curves, rising, full velocity within reach; TOOL steps through them", a && b && ctl_cfg.pad == PAD_MID); press(KEY_TOOL); a = ctl_pad(30) > 80; press(KEY_TOOL); a &= ctl_pad(9) == 127; press(KEY_TOOL); CHECK("HIGH, FIXED, LOW", a && ctl_pad(30) == 30); press(KEY_TOOL);
+    fresh(); a = ctl_cfg.pad == PAD_MID && ctl_pad(8) == 11 && ctl_pad(65) > 100 && ctl_pad(65) < 112; press(KEY_TOOL); lcd("setup"); press(KEY_RIGHT); turn(-5, 200); b = 1;
+    for (int c = 0; c < 4; c++) { b &= ctl_cfg.pad == c; for (int v = 2; v < 128; v++) b &= ctl_pad(v) >= ctl_pad(v - 1) && ctl_pad(v) >= 1 && ctl_pad(v) <= 127; b &= ctl_pad(120) >= 120; turn(1, 200); }
+    CHECK("pad response on the SETUP page: four curves, rising, full velocity within reach", a && b && ctl_cfg.pad == PAD_FIXED && ctl_pad(9) == 127); turn(-1, 200); a = ctl_pad(30) > 80; turn(-2, 200); CHECK("HIGH, LOW", a && ctl_pad(30) == 30); turn(1, 200);
     fresh(); dn(KEY_F1); a = E.seq.fill; up(KEY_F1); CHECK("F1 is FILL while held", a == 1 && !E.seq.fill);
 
     fresh(); dn(st(0)); ui_wheel(5); ui_fader(1, 99); press(KEY_UP); up(st(0)); dn(st(0)); press(KEY_REC); up(st(0)); dn(st(3)); press(KEY_STOP); up(st(3));
@@ -120,14 +124,51 @@ int main(void)
     fresh(); dn(KEY_ST1); dn(KEY_ST1 + 1); dn(KEY_ST5); dn(KEY_ST5 + 1); a = (int)ui_ghosts(); up(KEY_ST5); up(KEY_ST5 + 1); up(KEY_ST1); up(KEY_ST1 + 1);
     CHECK("STATUS 1 + 2, then 5: 5 and 6 arrive and neither does anything", a == 2 && on(0, 0) && on(0, 1) && !on(0, 4) && !on(0, 5)); press(KEY_ST5 + 1); press(KEY_ST5); CHECK("and both work again afterwards", on(0, 4) && on(0, 5));
     fresh(); press(st(4)); dn(st(4)); dn(KEY_MASTER); dn(KEY_REW); dn(KEY_REC); a = (int)ui_ghosts(); up(KEY_REW); up(KEY_REC); up(st(4)); up(KEY_MASTER); CHECK("STATUS 5 + FUNC, then REC: REW arrives first; both ignored", a == 2 && !E.rec);
-    fresh(); dn(KEY_RHYTHM); dn(KEY_ST1 + 2); dn(KEY_TRACK); dn(KEY_ST1 + 3); a = (int)ui_ghosts(); up(KEY_RHYTHM); up(KEY_TRACK); up(KEY_ST1 + 2); up(KEY_ST1 + 3); CHECK("RHYTHM + STATUS 3, then 4: TRACK arrives first; both ignored", a == 2 && on(0, 2) && !on(0, 3));
+    fresh(); dn(KEY_RHYTHM); dn(KEY_ST1 + 2); dn(KEY_TRACK); dn(KEY_ST1 + 3); a = (int)ui_ghosts(); up(KEY_RHYTHM); up(KEY_TRACK); up(KEY_ST1 + 2); up(KEY_ST1 + 3); CHECK("RHYTHM + STATUS 3, then 4: TRACK arrives first; both ignored", a == 2 && !on(0, 2) && !on(0, 3) && ui_pattern_now() == 0);
     fresh(); press(st(7)); dn(st(7)); dn(KEY_MASTER); dn(KEY_PLAY); dn(KEY_REC); up(KEY_PLAY); up(KEY_REC); up(KEY_MASTER); up(st(7)); run(1); CHECK("STATUS 8 + FUNC, then REC or PLAY (the same to the panel): the step is not cleared", !E.seq.running && ui_ghosts() == 2);
     a = 1; for (int k = 0; k < 8; k++) { fresh(); dn(st(k)); for (int i = 0; i < 3; i++) press(KEY_UP); press(KEY_REC); up(st(k)); dn(st(k)); press(KEY_PLAY); up(st(k)); b = !on(0, k); dn(st(k)); press(KEY_STOP); up(st(k)); run(1); a &= b && on(0, k) && P.trk[0].step[k].n[0].vel == 112 && !ui_ghosts() && !E.seq.running && !E.rec; }
     CHECK("every step can be copied, cleared and pasted with two keys", a);
+    /* ---- the STEP page */
+    step_t *sp = &P.trk[0].step[2]; fresh(); press(KEY_ENTER); lcd("step_none"); ui_fader(0, 10); ui_fader(0, 20); turn(1, 200); a = !on(0, 2) && sp->prob == 100; press(st(2)); dn(st(2)); ui_fader(0, 63); ui_fader(1, 6); ui_fader(2, 127); ui_fader(3, 0); ui_fader(4, 99); lcd("step"); up(st(2));
+    CHECK("STEP page: faders set probability, length, repeat, ramp and velocity of the held step", a && on(0, 2) && sp->prob == 50 && sp->n[0].len == 6 && sp->rep == 8 && sp->ramp == -100 && sp->n[0].vel == 99 && led(2) == 3 && !step_locks(sp));
+    ms += 900; ui_service(ms); dn(st(2)); turn(1, 200); a = sp->cond == COND_FILL; turn(8, 200); a &= sp->cond == COND_RATIO(1, 2); turn(1, 200); a &= sp->cond == COND_RATIO(2, 2); lcd("step_cond"); turn(99, 200); a &= sp->cond == COND_RATIO(8, 8); turn(-99, 200); a &= sp->cond == COND_NONE; turn(11, 200); a &= sp->cond == COND_RATIO(1, 3);
+    ui_fader(2, 50); turn(1, 200); a &= sp->span == SPAN_2 && sp->cond == COND_RATIO(1, 3); lcd("step_rep"); turn(9, 200); a &= sp->span == SPAN_4; turn(-9, 200); a &= sp->span == SPAN_HALF; up(st(2)); CHECK("the wheel chooses the condition; after the repeat fader, over how many steps", a && sp->rep == 4);
+    { int seen[256] = { 0 }, k = 0; dn(st(2)); turn(-99, 200); for (int i = 0; i < 44; i++) { seen[sp->cond]++; turn(1, 200); } up(st(2)); for (int i = 0; i < 256; i++) k += seen[i] == 1; CHECK("44 conditions, each once", k == 44); }
+    dn(st(2)); ui_fader(1, 127); ui_fader(1, 0); ui_fader(5, 0); a = sp->n[0].pitch == -24; ui_fader(5, 127); a &= sp->n[0].pitch == 24; ui_fader(5, 64); a &= sp->n[0].pitch == 0 && sp->n[0].len == 0; press(KEY_F5); up(st(2)); CHECK("note pitch; F5 on this page resets condition, probability and repeat", a && sp->cond == COND_NONE && sp->prob == 100 && sp->rep == 0 && on(0, 2) && led(2) == 2);
+    press(KEY_ENTER); dn(st(2)); ui_fader(0, 100); up(st(2)); CHECK("ENTER again goes back to the parameters", sp->lock[S_TUNE] == FADER_RAW(100)); press(KEY_TRACK); press(KEY_ENTER); press(KEY_ENTER); lcd("back_mix");
+    { int d; ui_fader(0, 0); ui_fader(0, 127); ui_fader(0, 40); ui_draw(fb, FONT6, 0, &d); CHECK("from the mixer back to the mixer", P.trk[0].param[P_LEVEL] == FADER_RAW(40)); }
+    /* ---- SETUP */
+    fresh(); press(KEY_TOOL); ui_fader(0, 0); ui_fader(0, 64); a = P.swing == 65; ui_fader(1, 5); ui_fader(1, 0); ui_fader(1, 127); a &= E.quant == 100; ui_fader(1, 0); turn(3, 200); a &= E.quant == 3; E.quant = 0; press(KEY_RIGHT); turn(1, 200); a &= P.master == 1; turn(3, 10); b = P.master; turn(-99, 10); a &= P.master == 0 && b == 48; lcd("setup2"); turn(5, 10);
+    CHECK("SETUP: swing and quantise on faders with pickup, master length on the wheel, in bars when turned fast", a && P.master == 80); press(KEY_RIGHT); press(KEY_RIGHT); turn(1, 200); a = ctl_cfg.clk_in == 1; turn(-1, 200); press(KEY_RIGHT); turn(-1, 200); a &= ctl_cfg.clk_out == 0; turn(1, 200); press(KEY_RIGHT); turn(1, 200); a &= ctl_cfg.note_out == 1; turn(-1, 200); press(KEY_TOOL);
+    ui_wheel(0); dn(st(1)); ui_fader(1, 77); up(st(1)); CHECK("clocks and notes to MIDI; TOOL again goes back", a && ctl_cfg.clk_out == 1 && !ctl_cfg.clk_in && !ctl_cfg.note_out && P.trk[0].step[1].lock[S_START] == FADER_RAW(77));
+    fresh(); step_add(&P.trk[0].step[3], 0, 100, -80, 0); step_add(&P.trk[0].step[3], 5, 100, 41, 0); step_add(&P.trk[1].step[3], 0, 100, 50, 0); press(KEY_F5); press(KEY_F5); press(KEY_TOOL); press(KEY_F5); press(KEY_F5); a = P.trk[0].step[3].n[0].micro == -80; E.quant = 75; press(KEY_F5); a &= P.trk[0].step[3].n[0].micro == -80; press(KEY_F5); a &= P.trk[0].step[3].n[0].micro == -20 && P.trk[0].step[3].n[1].micro == 10;
+    ms += 3000; press(KEY_F5); a &= P.trk[0].step[3].n[0].micro == -20; E.quant = 0; CHECK("SETUP: F5 twice moves the track's recorded notes towards their steps by the QUANT strength, no other track's", a && P.trk[1].step[3].n[0].micro == 50);
+    /* ---- KEYS */
+    fresh(); ui_pad(4, 90, ms); press(KEY_F1 + 1); ui_service(ms); a = ctl_keys.mode == PADS_KEYS && ctl_keys.trk == 4; for (int i = 0; i < 8; i++) a &= ctl_keys.pitch[i] == i; lcd("keys"); ui_lights(&L, ms); a &= L.pads == 1; ui_pad(2, 90, ms); a &= ui_track() == 4;
+    dn(KEY_F1 + 1); turn(1, 200); up(KEY_F1 + 1); ui_service(ms); static const int mn[8] = { 0, 2, 3, 5, 7, 8, 10, 12 }; b = 1; for (int i = 0; i < 8; i++) b &= ctl_keys.pitch[i] == mn[i]; press(KEY_UP); press(KEY_LEFT); ui_service(ms); for (int i = 0; i < 8; i++) b &= ctl_keys.pitch[i] == 12 + (i ? mn[i - 1] : -2);
+    CHECK("KEYS: pads play the selected track, chromatic or in a scale; cursor keys move the keyboard", a && b); dn(KEY_MASTER); ui_pad(0, 90, ms); up(KEY_MASTER); CHECK("FUNC + pad still selects a track", ui_track() == 0);
+    press(KEY_DOWN); press(KEY_RIGHT); dn(st(4)); ui_pad(0, 108, ms); ui_pad(2, 108, ms); ui_pad(4, 20, ms); lcd("keys_chord"); ui_lights(&L, ms); a = L.pads == 0x15; up(st(4)); step_t *kc = &P.trk[0].step[4];
+    CHECK("a held step and pads make a chord, and the track is POLY", a && kc->n[0].pitch == 0 && kc->n[1].pitch == 3 && kc->n[2].pitch == 7 && !kc->n[3].vel && kc->n[0].vel == 127 && kc->n[2].vel < 60 && param_enum(0, P_VOICE, P.trk[0].param[P_VOICE]) == VOICE_POLY);
+    dn(st(4)); ui_pad(2, 90, ms); ui_pad(5, 90, ms); ui_pad(6, 90, ms); ui_pad(7, 90, ms); up(st(4)); a = 0; for (int i = 0; i < 4; i++) a += kc->n[i].vel ? 1 << i : 0; b = 0; for (int i = 0; i < 4; i++) b += kc->n[i].vel ? kc->n[i].pitch : 0; CHECK("the same pad again takes its note out; four at most", a == 15 && b == 0 + 7 + 8 + 10 && on(0, 4));
+    dn(st(6)); ui_pad(3, 100, ms); up(st(6)); CHECK("on an empty step the first pad sets the note", P.trk[0].step[6].n[0].pitch == 5 && !P.trk[0].step[6].n[1].vel); press(KEY_F1 + 1); ui_service(ms); CHECK("F2 again: the pads are tracks", ctl_keys.mode == PADS_TRACKS);
+    /* what the audio side does with pads */
+    fresh(); P.trk[3].param[S_MODE] = P.trk[5].param[S_MODE] = param_raw_enum(MODE_LOOP, 6); ctl_pads(3, 90, 0); run(2); a = E.v[0].stage != V_OFF && E.v[0].trk == 3; ctl_keys.mode = PADS_KEYS; ctl_keys.trk = 5; ctl_keys.pitch[3] = 7; ctl_pads(3, 0, 0); run(1); a &= E.v[0].stage == V_REL; ctl_pads(3, 90, 0); run(2); b = 0; for (int i = 0; i < 16; i++) if (E.v[i].stage != V_OFF && E.v[i].trk == 5 && E.v[i].pitch == 7) b = 1;
+    ctl_keys.trk = 1; ctl_pads(3, 0, 1); run(1); for (int i = 0; i < 16; i++) if (E.v[i].stage != V_OFF && E.v[i].trk == 5 && E.v[i].stage != V_REL) b = 0; u32 tr0 = E.trigs[1]; ctl_pads(1, 90, 1); ctl_keys.mode = PADS_SILENT; ctl_pads(1, 90, 0); run(2); CHECK("a pad's release ends what its strike began, whatever the pads mean by then; quiet and silent pads play nothing", a && b && E.trigs[1] == tr0);
+    /* ---- patterns */
+    fresh(); for (int i = 1; i < 64; i++) { pattern_clear(&PS[i]); kit_tracks(&PS[i]); } press(st(0)); dn(KEY_RHYTHM); ui_pad(1, 90, ms); lcd("pattern"); up(KEY_RHYTHM); a = ui_pattern_now() == 1 && E.pat == &PS[1] && on(0, 0) && ui_track() == 0; press(st(3)); a &= step_on(&PS[1].trk[0].step[3]);
+    dn(KEY_RHYTHM); press(st(2)); ui_lights(&L, ms); b = (L.leds[0] & 1) && (L.leds[5] & 1); ui_pad(4, 90, ms); up(KEY_RHYTHM); CHECK("RHYTHM + status key and pad: bank and pattern, at once while stopped", a && b && ui_pattern_now() == 20 && E.pat == &PS[20] && !step_on(&PS[20].trk[0].step[2])); press(KEY_REW); press(KEY_FF); press(KEY_FF); a = ui_pattern_now() == 20; dn(KEY_RHYTHM); press(KEY_REW); press(KEY_REW); a &= ui_pattern_now() == 18; press(KEY_FF); up(KEY_RHYTHM); CHECK("RHYTHM + REW and FF: the one before, the one after; alone they do nothing", a && ui_pattern_now() == 19);
+    dn(KEY_RHYTHM); press(st(0)); ui_pad(0, 90, ms); up(KEY_RHYTHM); P.master = 16; press(KEY_PLAY); run(300); ui_service(ms); dn(KEY_RHYTHM); press(KEY_FF); up(KEY_RHYTHM); a = ui_pattern_now() == 0; lcd("queue"); ms += 2000; ui_service(ms); lcd("queue2"); run(2000); ui_service(ms); a &= ui_pattern_now() == 0; run(1000); ui_service(ms); b = ui_pattern_now() == 1 && E.pat == &PS[1];
+    CHECK("while playing it waits for the end of the pattern (16 steps are 2756 blocks)", a && b); dn(KEY_RHYTHM); press(KEY_REW); press(KEY_FF); up(KEY_RHYTHM); run(6000); ui_service(ms); a = ui_pattern_now() == 1; ctl_midi_in(pk(0xC, 0xCF, 5)); ui_service(ms); run(6000); ui_service(ms); CHECK("asking for the one that plays takes the request back; a MIDI program change on channel 16 asks too", a && ui_pattern_now() == 5); press(KEY_STOP); run(2);
+    dn(KEY_RHYTHM); ui_pad(1, 90, ms); press(KEY_REC); ui_pad(6, 90, ms); press(KEY_STOP); up(KEY_RHYTHM); a = ui_pattern_now() == 6 && !memcmp(&PS[1], &PS[6], sizeof(pattern_t)) && step_on(&PS[6].trk[0].step[3]); dn(KEY_RHYTHM); press(KEY_PLAY); up(KEY_RHYTHM); run(1); CHECK("RHYTHM + REC, STOP, PLAY copy, paste and clear a pattern", a && !step_on(&PS[6].trk[0].step[3]) && PS[6].trk[2].param[S_SAMPLE] == PS[1].trk[2].param[S_SAMPLE] && !E.seq.running && !E.rec);
+    dn(KEY_RHYTHM); press(KEY_F5); a = !step_on(&PS[6].trk[0].step[0]); press(KEY_F5); up(KEY_RHYTHM); run(1); pattern_clear(&PS[9]); kit_demo(&PS[9]); CHECK("RHYTHM + F5 twice loads the demo", a && !memcmp(&PS[6], &PS[9], sizeof(pattern_t)) && ctl_bpm10 == KIT_DEMO_BPM);
+    /* ---- live recording of faders */
+    fresh(); for (int i = 0; i < 16; i += 2) press(st(i & 7)), i == 6 ? press(KEY_F4) : (void)0; press(KEY_F3); u16 t0 = P.trk[0].param[S_START]; ui_fader(1, 10); press(KEY_REC); press(KEY_PLAY); for (int i = 0; i < 2756 + 60; i++) { run(1); if (i % 14 == 0) { ms += 10; ui_service(ms); if (i > 600 && i < 1500) ui_fader(1, 10 + i / 20); } } press(KEY_STOP); run(1);
+    a = 0; for (int i = 0; i < 16; i++) a |= (P.trk[0].step[i].lock[S_START] != LOCK_NONE) << i; CHECK("REC while playing: a moving fader locks the trigs that pass, up to 0.3 s after it stops, not the empty steps, and not the track", a == 0x0550 && P.trk[0].param[S_START] == t0);
+
     fresh(); lcd(0); a = lcd(0); press(st(1)); b = lcd(0); CHECK("only changed rows are sent to the display", a == 0 && b == 0x80);
 
     srand(5); fresh(); for (int i = 0; i < 300000; i++) {                  /* anything, in any order */
-        int r = rand() % 10; if (r < 5) ui_key(rand() % 0x29, rand() & 1, ms); else if (r < 7) ui_fader(rand() % 8, rand() % 128); else if (r < 8) ui_wheel(rand() % 9 - 4); else if (r < 9) ui_pad(rand() % 8, rand() % 128, ms); else { int d; ui_draw(fb, FONT6, rand() % 120, &d); ui_lights(&L, ms); run(1); }
+        int r = rand() % 10; if (r < 5) { int k = rand() % 0x29; ui_key(k, rand() & 1, ms); } else if (r < 7) ui_fader(rand() % 8, rand() % 128); else if (r < 8) ui_wheel(rand() % 9 - 4); else if (r < 9) ui_pad(rand() % 8, rand() % 128, ms); else { int d; ui_draw(fb, FONT6, rand() % 120, &d); ui_lights(&L, ms); run(1); }
         ms += (u32)(rand() % 50); ui_service(ms);
         for (int t = 0; t < 8 && i % 100 == 0; t++) if (P.trk[t].len < 1 || P.trk[t].len > 64) { CHECK("lengths stay valid", 0); i = 1 << 30; break; }
     }

@@ -141,10 +141,8 @@ static void pads(void)                              /* strikes straight to the e
 {
     while (pad_rd != pad_q_w) {
         if (pad_q_w - pad_rd > 32) pad_rd = pad_q_w - 32;
-        u32 m = pad_q[pad_rd++ & 31]; int p = (int)(m >> 8) - 1, v = (int)(m & 0x7F);
-        if (p < 0 || p >= DM_TRACKS) continue;
-        if (!v) eng_off(E, p, 128 + p);
-        else if (!(panel_held[1] >> (0x27 - 32) & 1) && !(panel_held[0] >> 0x1D & 1)) eng_on(E, p, 128 + p, 0, ctl_pad(v), 0);      /* not with REPEAT (mute) or FUNC (select) */
+        u32 m = pad_q[pad_rd++ & 31];
+        ctl_pads((int)(m >> 8) - 1, (int)(m & 0x7F), (panel_held[1] >> (0x27 - 32) & 1) || (panel_held[0] & (1u << 0x1D | 1u << 0x07)));       /* REPEAT: mute, FUNC: select, RHYTHM: pattern */
     }
 }
 static void render(void)

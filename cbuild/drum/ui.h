@@ -16,13 +16,15 @@ typedef struct {
     u8 tempo;                           /* the TEMPO LED */
 } ui_lights_t;
 
-void ui_init(engine_t *e, const char *const *sample_names);          /* e->pat must be set */
+enum { PG_STEP = PG_LFO + 1, PG_SET, PG_N };                          /* pages beside the six of parameters: the held step, and settings */
+void ui_init(engine_t *e, const char *const *sample_names, pattern_t *patterns, int count, int now);       /* sets e->pat to patterns[now] */
+int  ui_pattern_now(void);                                            /* 0-63 */
 void ui_pattern(void);                                                /* the pattern was replaced: nothing held, nothing muted, faders to pick up again */
 void ui_key(int id, int down, u32 ms);                                /* ms: any running millisecond count */
 void ui_pad(int pad, int vel, u32 ms);                                /* 0-7; vel 0 = release (the sound is started elsewhere) */
 void ui_fader(int f, int v);                                          /* 0-7, 0..127 (MASTER goes straight to the engine) */
 void ui_wheel(int d);
-void ui_service(u32 ms);                                              /* often: message timeouts */
+void ui_service(u32 ms);                                              /* often: messages that time out, the pattern that has changed, what the pads play */
 void ui_draw(u8 *fb, const u8 (*font)[6], int cpu, int *dirty);       /* 1024 bytes, 8 rows of 128 columns, bit 0 = top; dirty: bit per changed row */
 void ui_lights(ui_lights_t *l, u32 ms);
 void ui_message(const char *s, u32 ms);                               /* on the bottom rows for 1.5 s */

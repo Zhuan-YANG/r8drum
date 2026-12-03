@@ -5,7 +5,7 @@ void step_clear(step_t *s)
 {
     for (int i = 0; i < DM_NOTES; i++) { s->n[i].pitch = 0; s->n[i].vel = 0; s->n[i].micro = 0; s->n[i].len = 0; }
     s->cond = COND_NONE; s->prob = 100;
-    for (int i = 0; i < 6; i++) s->rsv[i] = 0;
+    s->rep = s->span = 0; s->ramp = 0; s->rsv[0] = s->rsv[1] = s->rsv[2] = 0;
     for (int i = 0; i < DM_PARAMS; i++) s->lock[i] = LOCK_NONE;
 }
 int step_add(step_t *s, int pitch, int vel, int micro, int len)

@@ -6,7 +6,8 @@
 #include "pattern.h"
 
 #define SEQ_ONE  (1ull << 40)           /* one step */
-#define SEQ_QMAX 128                    /* 3 steps can overlap (swing + offset + half a step ahead): 3 * 8 * 4 = 96 */
+#define SEQ_QMAX 160                    /* 3 steps can overlap (swing + offset + half a step ahead): 3 * 8 * 4 = 96; a step that
+                                           repeats over 4 steps keeps its notes until a later step on its track ends it: 32 more */
 
 typedef struct {                        /* a note to start in this block */
     int frame;                          /* 0..frames-1 */
@@ -27,7 +28,8 @@ typedef struct {
     u8 res[DM_TRACKS];                  /* did the last conditional step play? */
     int nq;
     u32 ord, dropped;                   /* dropped: events lost to a full queue (a bug if not 0) */
-    struct { u64 t; u32 ord; const track_t *tr; const step_t *st; note_t n; int trk; } q[SEQ_QMAX];
+    struct { u64 t, iv, until; u32 ord; const track_t *tr; const step_t *st; note_t n; u8 trk, vel, i, reps; } q[SEQ_QMAX];
+                                        /* iv: time between repeats; until: no repeats from here on; vel: the step's; i: of reps, the one t is for */
 } seq_t;
 
 void seq_init(seq_t *s, u32 fs, u32 seed);

@@ -16,6 +16,7 @@
 
 /* DDR (SPEC.md 8.2): patterns at 0xC0400000, samples from 0xC1000000 */
 #define PATTERNS ((pattern_t *)0xC0400000u)
+#define NPAT     64
 #define SAMPLES  ((s16 *)0xC1000000u)
 #define WARM     ((volatile u32 *)0xC0FFFFE0u)       /* left by s_stop for the next start: magic, size, sum, tempo */
 #define WARM_MAGIC 0x444D5752u
@@ -102,11 +103,11 @@ static void s_poll(void)
     midi(); panel(ms); ui_service(ms); lights(ms); load();
     if (ms - draw_t > 33) { draw_t = ms; screen(); }
 }
-static u32 pat_sum(void) { const u32 *p = (const u32 *)PATTERNS; u32 s = 0; for (u32 i = 0; i < sizeof(pattern_t) / 4; i++) s += p[i]; return s; }
-static void s_stop(void)                            /* RELOAD keeps the memory: the pattern survives an update of the app */
+static u32 pat_sum(u32 bytes) { const u32 *p = (const u32 *)PATTERNS; u32 s = 0; for (u32 i = 0; i < bytes / 4; i++) s += p[i]; return s; }
+static void s_stop(void)                            /* RELOAD keeps the memory: the patterns survive an update of the app */
 {
     audio_stop(); up = 0;
-    WARM[1] = sizeof(pattern_t); WARM[2] = pat_sum(); WARM[3] = ctl_bpm10; WARM[0] = WARM_MAGIC;
+    WARM[1] = NPAT * sizeof(pattern_t); WARM[4] = (u32)ui_pattern_now(); WARM[2] = pat_sum(WARM[1]); WARM[3] = ctl_bpm10; WARM[0] = WARM_MAGIC;
 }
 static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, 0, 0 };
 
@@ -128,7 +129,8 @@ static void w_hit(void)                             /* ( velocity track -- ) as 
     int t = forth_pop(), v = forth_pop();
     if (forth_failed() || t < 1 || t > 8) return;
     ui_pad(t - 1, v, now_ms());
-    if (v > 0) { if (!ui_held(KEY_REPEAT) && !ui_held(KEY_MASTER)) ctl_on(t - 1, 127 + t, 0, v > 127 ? 127 : v); } else ctl_off(t - 1, 127 + t);
+    int k = ctl_keys.mode == PADS_KEYS, tr = k ? ctl_keys.trk : t - 1;
+    if (v > 0) { if (!ui_held(KEY_REPEAT) && !ui_held(KEY_MASTER) && !ui_held(KEY_RHYTHM) && ctl_keys.mode != PADS_SILENT) ctl_on(tr, 127 + t, k ? ctl_keys.pitch[t - 1] : 0, v > 127 ? 127 : v); } else ctl_off(tr, 127 + t);
 }
 static void w_fader(void) { int f = forth_pop(), v = forth_pop(); if (!forth_failed() && v >= 0 && v < 128) { if (f == 9) { fader[8] = (u8)v; fader_known |= 1u << 8; } else ui_fader(f - 1, v); } }    /* ( value fader -- ) 9 = MASTER */
 static void w_wheel(void) { int d = forth_pop(); if (!forth_failed()) ui_wheel(d); }
@@ -159,17 +161,26 @@ static void w_noteout(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.
 static void start(void)
 {
     u32 bpm = KIT_DEMO_BPM;
-    int kept = WARM[0] == WARM_MAGIC && WARM[1] == sizeof(pattern_t) && WARM[2] == pat_sum();
+    int same = WARM[0] == WARM_MAGIC && (WARM[1] == NPAT * sizeof(pattern_t) || WARM[1] == sizeof(pattern_t)) && WARM[2] == pat_sum(WARM[1]);
+    int kept = same && WARM[1] != sizeof(pattern_t), one = same && !kept;       /* one: from a version with a single pattern */
     WARM[0] = 0;
-    E.pat = PATTERNS;
-    if (kept) bpm = WARM[3]; else pattern_clear(E.pat);
+    if (kept || one) bpm = WARM[3];
+    if (!kept) {
+        pattern_t *p = PATTERNS;
+        pattern_clear(p + 1); kit_tracks(p + 1);    /* every pattern starts with the kit on its tracks */
+        for (int i = 2; i < NPAT; i++) {            /* by words: the library's copy goes by bytes, a quarter of a second for all of them */
+            const u32 *restrict a = (const u32 *)(p + 1); u32 *restrict b = (u32 *)(p + i);
+            for (u32 k = 0; k < sizeof(pattern_t) / 4; k++) b[k] = a[k];
+            core_service();
+        }
+        if (!one) { pattern_clear(p); kit_demo(p); }
+    }
     u32 n = kit_make(SAMPLES, E.smp, clk_rate);
     (void)n;
-    if (!kept) kit_demo(E.pat);
     for (int i = 0; i < SMP_SLOTS; i++) names[i] = i < 8 ? kit_name[i] : 0;
     ctl_init(&E, bpm);
-    ui_init(&E, names);
-    if (kept) ui_message("PATTERN KEPT", now_ms());
+    ui_init(&E, names, PATTERNS, NPAT, kept && WARM[4] < NPAT ? (int)WARM[4] : 0);
+    if (kept || one) ui_message("PATTERNS KEPT", now_ms());
     ev_rd = panel_evq_w; pad_rd2 = pad_q_w; sent_ok = 0;
     panel_request();                                /* fader positions, answered into the interrupt */
     up = audio_start(&E);

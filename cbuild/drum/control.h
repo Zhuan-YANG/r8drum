@@ -19,6 +19,12 @@ int  ctl_midi_out(u32 *pkt);                        /* the next packet for the c
 /* ---- audio side: call before eng_render, once per block */
 void ctl_init(engine_t *e, u32 bpm10);
 void ctl_block(void);
+void ctl_pads(int pad, int strike, int quiet);      /* a pad as the panel reports it, 0 = released; quiet: a held key gives the pads another meaning */
+
+/* What the pads play (written by the main loop) */
+enum { PADS_TRACKS, PADS_KEYS, PADS_SILENT };
+typedef struct { u8 mode, trk; s8 pitch[8]; } ctl_keys_t;
+extern volatile ctl_keys_t ctl_keys;
 
 /* ---- settings (written by the main loop) and state (for the display) */
 typedef struct {
@@ -33,5 +39,6 @@ extern volatile ctl_cfg_t ctl_cfg;
 int  ctl_pad(int strike);                           /* the velocity for a pad strike as the panel reports it */
 extern volatile u32 ctl_bpm10;                      /* tempo now (followed or set) */
 extern volatile u32 ctl_lost;                       /* commands or packets dropped because a queue was full */
+extern volatile int ctl_pc;                          /* pattern asked for by a MIDI program change, or -1 (the main loop takes it) */
 extern volatile u32 ctl_in_n, ctl_out_n;            /* MIDI packets received and sent */
 #endif

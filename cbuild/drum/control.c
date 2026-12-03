@@ -9,6 +9,8 @@ static volatile u32 qw, qr;
 static volatile u32 oq[ON], ow, or_;                /* MIDI out: written by the audio side, read by the main loop */
 static engine_t *E;
 volatile ctl_cfg_t ctl_cfg = { 0, 1, 1, 1, 0, PAD_MID };
+volatile ctl_keys_t ctl_keys;
+volatile int ctl_pc = -1;
 volatile u32 ctl_bpm10, ctl_lost, ctl_in_n, ctl_out_n;
 static volatile u32 blocks;                         /* audio time, in blocks */
 
@@ -54,6 +56,7 @@ void ctl_midi_in(u32 p)
         else if (st == 0xF2) put(C_SPP, 0, 0, 0, (u32)(d1 | d2 << 7));
         return;
     }
+    if (ch == 15 && (st & 0xF0) == 0xC0) { ctl_pc = d1; return; }
     int trk = ch < DM_TRACKS ? ch : -1, pitch = d1 - 60;
     if (ch == 9 && d1 >= 36 && d1 < 36 + DM_TRACKS) { trk = d1 - 36; pitch = 0; }
     if (trk < 0) return;
@@ -75,6 +78,16 @@ int ctl_midi_out(u32 *p)
 }
 
 /* ---- audio side */
+static s8 pad_trk[8];                               /* the track each held pad sounds on, or -1: its release goes there */
+void ctl_pads(int p, int strike, int quiet)
+{
+    if (p < 0 || p > 7) return;
+    if (pad_trk[p] >= 0 && (!strike || !quiet)) { eng_off(E, pad_trk[p], 128 + p); pad_trk[p] = -1; }
+    if (!strike || quiet || ctl_keys.mode == PADS_SILENT) return;
+    int k = ctl_keys.mode == PADS_KEYS, t = k ? ctl_keys.trk : p;
+    eng_on(E, t, 128 + p, k ? ctl_keys.pitch[p] : 0, ctl_pad(strike), 0);
+    pad_trk[p] = (s8)t;
+}
 static void out(u32 cin, u32 st, u32 d1, u32 d2)
 {
     if (ow - or_ >= ON) { ctl_lost++; return; }
@@ -164,7 +177,8 @@ static void clock_out(void)
 }
 void ctl_init(engine_t *e, u32 bpm10)
 {
-    E = e; e->note_out = note_out;
+    E = e; e->note_out = note_out; ctl_keys.mode = PADS_TRACKS; ctl_pc = -1;
+    for (int i = 0; i < 8; i++) pad_trk[i] = -1;
     qw = qr = ow = or_ = 0; noffs = 0; blocks = 0; idle_frac = 0; last_tick = 0; s.armed = 0; s.n = 0; s.per = 0.0f;
     ctl_bpm10 = bpm10; ctl_lost = ctl_in_n = ctl_out_n = 0;
     seq_tempo(&e->seq, bpm10);
