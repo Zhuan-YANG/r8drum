@@ -27,6 +27,7 @@ if a[1] == "mon" {
 guard let d = dst.first(where: { name($0).contains(a[2]) }) else { fail("no destination named \(a[2])") }
 var out = MIDIPortRef(); MIDIOutputPortCreate(client, "out" as CFString, &out)
 func send(_ b: [UInt8], _ at: UInt64) { var l = MIDIPacketList(); let p = MIDIPacketListInit(&l); _ = MIDIPacketListAdd(&l, 1024, p, at, b.count, b); MIDISend(out, d, &l) }
+send([0xFE], mach_absolute_time()); usleep(300000)                      // macOS sends the first message of a newly opened port up to 50 ms late: let it be one that does nothing
 let t0 = mach_absolute_time() + ticks(0.05)
 if a[1] == "send" {
     let gap = (Double(a[3]) ?? 0) / 1000; var i = 0

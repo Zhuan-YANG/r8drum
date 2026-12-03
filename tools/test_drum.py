@@ -26,7 +26,7 @@ kn = struct.unpack_from('<I', kit)[0]; kd = [struct.unpack_from('<II', kit, 4 + 
 
 sim = S.Sim()
 base, img, syms, top = S.load_elf(sim, os.path.join(D, 'out', 'drum.out'))
-B = r8board.Board(sim, clock=True)
+B = r8board.Board(sim, fs=48000, clock=True)                        # as the stock firmware may leave it: the app has to set 44.1 kHz
 B.ext[0x88] = 1                                                     # TEMPO key (GP6[0]) up
 U = r8usb.Musb(sim, B, vbus_sensed=False)
 sim.mocks[syms['delay_us']] = lambda s: None
@@ -123,6 +123,7 @@ print('  pad to sound %.2f ms; peaks (phones, line): pad %s play %s' % (g('lat_m
 print('  load: high level %.1f %%, low level %.1f %% of the CPU; %d timer interrupts/s; %s' % (100 * g('load', (0, 0))[0], 100 * g('load', (0, 0))[1], g('rate', 0), g('nums')))
 print('  worst case: %d notes in 0.125 s, the high level interrupted the low one %d times, longest block %.0f us of 726, %s' % (g('notes', 0), g('nest', 0), g('nums', {}).get('au_lo_max', 0) / 360, (g('stat') or '').strip().replace('\r\n', ' |')))
 check('start screen: pattern, tempo, the mixer', g('screen') and 'A1  128.0 STOP' in g('screen')[0] and 'T1 KICK' in g('screen')[5] and 'MIXER' in g('screen')[5])
+check('the audio clock is set to 44.1 kHz', B.fs == 44100)
 check('a pad strike sounds on both outputs within 3 ms', 0 < g('lat_ms', 99) < 3 and g('pad')[0] > 0.1 and g('pad')[1] > 0.1)
 check('status keys: steps 1 and 6 green, step 2 dark', g('led1') == (2, 0, 2))
 check('held step 1 + fader 1: locked TUNE on the screen, step 1 orange', g('lock_screen') and '+1' in g('lock_screen')[1] and g('lock_screen')[5].startswith('TUNE') and '+14' in g('lock_screen')[5] and g('led2') == 3)

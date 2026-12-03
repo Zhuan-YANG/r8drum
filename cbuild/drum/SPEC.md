@@ -22,7 +22,7 @@ R8DRUM is an app (`R8APPS/DRUM.BIN`) started by the launcher firmware. It is bui
 ### 2.1 Voices
 
 - Eight tracks. Each uses the **SAMPLE** or the **FM** engine.
-- All tracks share **16 voices** *(M2: confirm against the measured CPU load; the fallback is 12)*. When none is free, the oldest voice in its release phase is taken, else the oldest voice. A stolen voice fades out over about 1 ms.
+- All tracks share **16 voices** (**hardware**, 2026-12-04: 32 notes on every step at 300 BPM take at most 438 µs of a 726 µs block; to be checked again with the filter and effects of M4 and M5, the fallback is 12). When none is free, the oldest voice in its release phase is taken, else the oldest voice. A stolen voice fades out over about 1 ms.
 - A track is **MONO** (a new note replaces the previous one) or **POLY** (up to four notes at once).
 - Tracks with the same choke group (1–4) cut each other off.
 
@@ -148,6 +148,7 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 - Defaults: notes and control changes received; clock sent; clock source internal; everything else off. *(Open: other defaults may suit better.)*
 - Notes received while live recording are recorded like pad hits.
 - Endpoints: bulk IN `0x82` and bulk OUT `0x01`, 64 bytes. They are the only halves of the controller's four endpoints that the serial port and the storage leave free. The main loop serves them, so an incoming note can wait while a file is being read or written.
+- A clock that starts at another tempo than the last one is followed from its second step. Measured on the R8 (2026-12-04, `tools/drumbench.py`): notes received sound within ±0.4 ms of even, clock ticks go out within 0.6 ms, steps following a clock stay within 1.2 ms.
 - When nothing has read the output port for 0.1 s, messages are dropped instead of queued, so that a program opening it later gets no old clock ticks.
 - **Test port.** The same MIDI input, with the Forth words over the serial port, lets a computer play the instrument while an audio interface records it (end of section 10).
 
@@ -257,6 +258,8 @@ Pads that strike in the same scan arrive as one message with one shared velocity
 The McASP start-up, channel alignment and underrun recovery are the sampler app's (`cbuild/sampler/looper.c`), unchanged. The LED messages go out from the main loop without blocking.
 
 The path from a pad message to the sound is about 2 ms by design (one to two blocks plus the FIFO), without the panel processor's own scan time.
+
+The app sets the audio clock to 44.1 kHz when it starts: the stock firmware leaves it at the rate of its last project, and nothing else tells the app which one that was (**hardware**, 2026-12-04: it was 48 kHz, and everything had played 8.8% fast). While it runs it measures the real rate against the CPU's clock and sets it again if it is off by more than 1%.
 
 ### 8.2 Memory
 

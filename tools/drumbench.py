@@ -5,10 +5,11 @@
     python3 tools/drumbench.py setup "<device>" 1,2 3,4          remember the interface, the inputs wired to the R8's line out
                                                                  (left, right) and to its headphone out
     python3 tools/drumbench.py levels                            record a steady pattern and show the four levels
-    python3 tools/drumbench.py run [timing isolation midi load]  the tests, all by default
+    python3 tools/drumbench.py run [timing isolation midi clock load]  the tests, all by default
 
 The R8 must be running R8DRUM, connected by USB. Build the two helpers first:
     for t in multirec midiio; do swiftc -O -o tools/out/$t tools/$t.swift; done
+The tests use pattern H8 and empty it; the pattern, the tempo and the MASTER fader they found are put back at the end.
 Only the cables, the gains and the headphone volume are set by a person. Nothing here changes the interface's settings, and no test
 plays sound out of the interface. macOS asks once for permission to use the microphone for the terminal this runs in.
 The setup is kept in data/drumbench.json (git ignores data/). Standard library only."""
@@ -60,6 +61,22 @@ class R8:
         fd = fs.open_port(self.port)
         try: fs.read_reply(fd, 0.05); os.write(fd, line.encode() + b'\r'); return fs.read_reply(fd, wait)
         finally: os.close(fd)
+    def header(self):
+        """the top line of the display, e.g. 'A1  128.0 STOP    2% '"""
+        src = open(os.path.join(HERE, '..', 'cbuild', 'forth', 'font.h')).read().split('FONT6', 1)[1]
+        g = [bytes(int(v, 0) for v in m.group(1).split(',')) for m in re.finditer(r'\{([^{}]*)\}', src)]
+        inv = {bytes(v ^ 0xFF for v in b): chr(32 + i) for i, b in enumerate(g) if len(b) == 6}
+        row = bytes.fromhex(re.findall(r'[0-9A-F]{256}', self('LCD-DUMP').upper())[0]); return ''.join(inv.get(row[c:c + 6], '?') for c in range(0, 126, 6))
+    def pattern(self, n):
+        subprocess.run([os.path.join(HERE, 'out', 'midiio'), 'send', 'R8DRUM', '10', 'CF%02X' % n], check=True); time.sleep(0.3); h = self.header()
+        if h[:3] != 'ABCDEFGH'[n // 8] + str(n % 8 + 1) + ' ': sys.exit('the R8 did not change to that pattern: ' + h)
+    def __enter__(self):
+        h = self.header(); self.was = ('ABCDEFGH'.index(h[0]) * 8 + int(h[1]) - 1, h[3:9].split()[0])
+        if 'STOP' not in h: sys.exit('the R8 is playing: stop it first (%s)' % h)
+        m = re.search(r'FADERS\D*((?:\d+\s+){8}(\d+))', self('FADERS')); self.master = int(m.group(2)) if m else 100
+        self.pattern(63); return self
+    def __exit__(self, *e):
+        self('DM-STOP'); self('DM-STOP'); self('DM-CLEAR'); self('%d 9 FADER!' % self.master); self('%d BPM!' % round(float(self.was[1]) * 10)); self.pattern(self.was[0]); print('back on', self.header())
     def stat(self): return {k: int(v) for k, v in re.findall(r'([a-z%-]+) (-?\d+)', self('DM-STAT'))}
 class Ear:
     """a recording running while the R8 plays"""
@@ -93,12 +110,25 @@ def t_isolation(r):
     a, b = max(peak(x[0]), peak(x[1])), max(peak(x[2]), peak(x[3])); print('  PHONES track: line %.1f dBFS, phones %.1f dBFS' % (db(a), db(b)))
     check('a PHONES track is at least 50 dB lower on the line out', db(b) - db(a) > 50)
 def t_midi(r):
-    fresh(r); n = 24; e = Ear(5); t = os.path.join(HERE, 'out', 'midiio')
-    subprocess.run([t, 'send', 'R8DRUM', '150'] + ['963C64'] * n, check=True); rate, x = e.done(); on = onsets(x[0], rate)
-    f = fit(on, [0.15 * i for i in range(n)]); print('  %d notes sent, %d heard; jitter %s' % (n, len(on), '+-%.2f ms' % (f[0] * 1000) if f else '-'))
+    fresh(r); n = 24; q = r.stat(); e = Ear(6); t = os.path.join(HERE, 'out', 'midiio')
+    subprocess.run([t, 'send', 'R8DRUM', '150'] + ['963C64'] * n, check=True); rate, x = e.done(); on = onsets(x[0], rate); w = r.stat()
+    f = fit(on, [0.15 * i for i in range(n)]); print('  %d notes sent, %d started on the R8, %d heard; jitter %s' % (n, w['notes'] - q['notes'], len(on), '+-%.2f ms' % (f[0] * 1000) if f else '-'))
+    if not f: print('  onsets (s): ' + ' '.join('%.3f' % v for v in on))
     check('USB MIDI: every note sounds, within 2 ms of even', bool(f) and f[0] < 0.002)
+def t_clock(r):
+    """MIDI clock: what the R8 sends while it plays, then how it follows a clock from here"""
+    t = os.path.join(HERE, 'out', 'midiio'); fresh(r); r('1280 BPM!'); r('DM-PLAY'); time.sleep(0.5)
+    o = subprocess.run([t, 'mon', 'R8DRUM', '6'], capture_output=True, text=True).stdout; r('DM-STOP')
+    k = [float(l.split()[0]) for l in o.splitlines() if l.split()[1:2] == ['F8']][12:]; f = fit(k, [i * 60000 / 128 / 24 for i in range(len(k))])
+    print('  clock out at 128 BPM: %d ticks, worst %s' % (len(k), '%.2f ms from even' % f[0] if f else '-')); check('clock out: the right tempo, ticks within 1.5 ms of even', bool(f) and len(k) > 200 and f[0] < 1.5)
+    for bpm in (93, 140, 71):
+        fresh(r); r('1 CLOCK-IN')
+        for st in range(1, 17): r('0 100 0 %d 7 NOTE!' % st)
+        e = Ear(11); subprocess.run([t, 'clock', 'R8DRUM', str(bpm), '8'], check=True); rate, x = e.done(); r('0 CLOCK-IN'); on = onsets(x[0], rate)[1:]
+        f = fit(on, [i * 15 / bpm for i in range(len(on))]); print('  following %d BPM: %d steps after the first, worst %s' % (bpm, len(on), '%.2f ms from even' % (f[0] * 1000) if f else '-'))
+        check('clock in at %d BPM: steps within 3 ms of even, from the second on' % bpm, bool(f) and len(on) >= int(8 * bpm / 15) - 3 and f[0] < 0.003)
 def t_load(r):
-    fresh(r); r(': V 9 1 DO 16383 31 I PARAM! LOOP ; V'); r(': D 9 1 DO 17 1 DO 0 60 0 I J NOTE! 3 60 0 I J NOTE! 7 60 0 I J NOTE! 12 60 0 I J NOTE! LOOP LOOP ; D'); r('40 9 FADER!')
+    fresh(r); r(': V 9 1 DO 16383 31 I PARAM! LOOP ; V'); r(': D 9 1 DO 17 1 DO 0 60 0 I J NOTE! 3 60 0 I J NOTE! 7 60 0 I J NOTE! 12 60 0 I J NOTE! LOOP LOOP ; D'); r(': L 9 1 DO 5160 28 I PARAM! LOOP ; L'); r('40 9 FADER!')
     r('3000 BPM!'); a = r.stat(); r('DM-PLAY'); time.sleep(10); b = r.stat(); r('DM-STOP'); print('  %d notes in 10 s, CPU %d %%, longest block %d us of 726' % (b['notes'] - a['notes'], b['cpu%'], b['lo-max-us']))
     check('32 notes on every step at 300 BPM for 10 s: no underrun, nothing late or lost', all(a[k] == b[k] for k in ('underruns', 'late', 'lost', 'dropped')) and b['lo-max-us'] < 726)
     fresh(r)
@@ -123,9 +153,10 @@ if __name__ == '__main__':
         os.makedirs(os.path.dirname(CFG), exist_ok=True); c = dict(device=a[1], line=[int(v) for v in a[2].split(',')], phones=[int(v) for v in a[3].split(',')])
         if len(c['line']) != 2 or len(c['phones']) != 2: sys.exit('two inputs each')
         json.dump(c, open(CFG, 'w')); print('saved', c)
-    elif a[:1] == ['levels']: t_levels(R8())
+    elif a[:1] == ['levels']:
+        with R8() as r: t_levels(r)
     elif a[:1] == ['run']:
-        r = R8()
-        for t in a[1:] or ['timing', 'isolation', 'midi', 'load']: print(t); globals()['t_' + t](r)
+        with R8() as r:
+            for t in a[1:] or ['timing', 'isolation', 'midi', 'clock', 'load']: print(t); globals()['t_' + t](r)
     else: sys.exit(__doc__)
     if a[0] in ('selftest', 'run'): print('FAILURES:', fails or 'none'); sys.exit(1 if fails else 0)

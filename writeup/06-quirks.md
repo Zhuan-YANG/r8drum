@@ -21,6 +21,8 @@ Read the status register before and after the FIFO level, and retry if a slot bo
 
 ## Audio clock
 
+**An app inherits the sample rate of the last stock project.** The stock firmware leaves the clock chip at the rate it last used, and launching an app does not change that. On one unit it was 48 kHz (hardware, 2026-12-04: 1499.9 blocks of 32 frames per second), while `clk_rate` in `cbuild/forth/clock.c` starts at 44100, so everything an app played was 8.8% fast and 1.5 semitones high. Call `clk_set_rate` at start-up, and check by counting frames against TSCL.
+
 **The master clock hardware depends on the board revision.** The stock firmware reads three strap pins at boot (GP0[7], GP1[5], GP1[4]) into a board ID. Our unit reads 7. On board 7, the audio master clock comes from a fractional-N PLL on I2C0 at address 0x54. On other boards it comes from one of two oscillators, enabled by GP1[15] (44.1 kHz family) or GP0[9] (48 kHz family). Code that sets the sample rate must check the ID. Details in [Hardware](05-hardware.md).
 
 **I2C: wait for STOP to finish, not just the stop flag.** After an I2C0 write, ICSTR.SCD (stop detected) sets before ICMDR.STP clears. Starting the next transfer in between loses its START: the controller drops out of master mode, ICMDR reads `0x6220` (STT still set, MST clear), and the next byte times out. Wait for ICMDR.STP to clear after every transfer, as the stock driver does. ICSTR.BB (bus busy) is already clear by then, so waiting for BB is not enough. If a transfer times out, reset the controller (ICMDR = 0, then the idle value `0x4220`).

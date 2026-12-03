@@ -48,6 +48,28 @@ static double follow(double bpm, double jit, double secs, double from, double *m
     *max_late = mean; if (no < (secs - 2) * bpm * 4 / 60) worst = 1e9;
     return worst;
 }
+/* Two clocks one after the other, each with Start directly before its first tick (as many programs do it). pause: seconds between Stop
+   and the second Start, or < 0: no Stop, the tempo changes while playing. Worst distance of the second part's steps from its grid, in
+   frames, after the first `skip` steps. */
+static double change(double bpm1, double bpm2, double pause, double jit, int skip)
+{
+    fresh(); ctl_cfg.clk_in = 1; for (int i = 0; i < 16; i++) step_add(&P.trk[0].step[i], 0, 100, 0, 0);
+    static s16 click[200 + 2 * SMP_GUARD]; memset(click, 0, sizeof click); click[SMP_GUARD] = 30000; click[SMP_GUARD + 1] = 20000; E.smp[0].data = click + SMP_GUARD; E.smp[0].frames = 200;
+    double t = 1000, start2 = 0, worst = 0; int first = 0, step0 = 0;
+    for (int part = 0; part < 2; part++) {
+        double per = FS * 60.0 / (part ? bpm2 : bpm1) / 24; int ticks = 24 * 16;
+        if (part) { if (pause >= 0) { ctl_midi_in(pk(15, 0xFC, 0, 0)); t += pause * FS; } else step0 = 64; start2 = t; first = pause >= 0 ? no : 0; }
+        for (int k = 0; k < ticks; k++, t += per) {
+            double at_ = t + rand() / (double)RAND_MAX * jit; while (T + DM_BLK <= at_) block();
+            if (!k && (!part || pause >= 0)) { if (part) first = no; ctl_midi_in(pk(15, 0xFA, 0, 0)); }
+            ctl_midi_in(pk(15, 0xF8, 0, 0));
+        }
+    }
+    double per2 = FS * 60.0 / bpm2 / 4, mean = 0; int c = 0, n0 = first + step0;
+    for (int i = n0 + 24; i < no; i++) { mean += onset[i] - (start2 + (i - n0) * per2); c++; } mean /= c ? c : 1;         /* the constant delay, from the settled end */
+    for (int i = n0 + skip; i < no; i++) { double d = fabs(onset[i] - (start2 + (i - n0) * per2) - mean); if (d > worst) worst = d; }
+    return c < 24 ? 1e9 : worst;
+}
 int main(void)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
@@ -79,6 +101,12 @@ int main(void)
         ok &= w < 44.1 * (j ? 1.0 : 0.5) && fabs(mean) < 100 && fabs(ctl_bpm10 / 10.0 - bpms[i]) < 0.6;
     }
     CHECK("clock in: notes stay within 1 ms of an even grid although the ticks jitter by 2 ms", ok);
+    static const double ch[5][2] = { { 93, 140 }, { 140, 93 }, { 60, 174 }, { 120, 124 }, { 120, 120 } }; ok = 1; double wa = 0, wb = 0;
+    for (int i = 0; i < 5; i++) for (int j = 0; j < 2; j++) { double a = change(ch[i][0], ch[i][1], 0.8, j ? 44 : 0, 1), b = change(ch[i][0], ch[i][1], 0.8, j ? 44 : 0, 8); if (a > wa) wa = a; if (b > wb) wb = b;
+        printf("  %.0f, Stop, then %.0f BPM, jitter %d ms: worst step %.1f ms, after two beats %.1f ms\n", ch[i][0], ch[i][1], j, a / 44.1, b / 44.1); }
+    CHECK("clock in: a new clock at another tempo is followed at once (5 ms in the first beats, then 2 ms)", wa < 5 * 44.1 && wb < 2 * 44.1);
+    wa = 0; for (int i = 0; i < 4; i++) { double a = change(ch[i][0], ch[i][1], -1, 22, 12); if (a > wa) wa = a; printf("  %.0f to %.0f BPM while playing: worst step after three beats %.1f ms\n", ch[i][0], ch[i][1], a / 44.1); }
+    CHECK("a jump of the tempo while playing is caught up within three beats", wa < 3 * 44.1);
     fresh(); ctl_cfg.clk_in = 1; ctl_tempo(900); run(64); CHECK("the tempo cannot be set while following", ctl_bpm10 == 1200);
     fresh(); for (int i = 0; i < 300; i++) ctl_on(0, 60, 0, 1); CHECK("a full queue drops commands and counts them", ctl_lost == 44); run(64);
     printf("FAILURES: %d\n", fails);

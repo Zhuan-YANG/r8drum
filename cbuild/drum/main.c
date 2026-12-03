@@ -41,6 +41,20 @@ static void load(void)                              /* interrupt load over the l
     cpu = (int)((c - cpu_c) / ((t - cpu_t) / 100)); cpu_t = t; cpu_c = c;
 }
 
+/* The audio clock keeps whatever rate the stock firmware left it at (48 kHz on the unit this was found on, where everything played
+   8.8 % fast), so start() sets it, and this measures what it really is against the CPU's clock. */
+static u32 hz_t, hz_b, hz, hz_bad;
+static void clock_check(u32 ms)
+{
+    u32 t = TSCL, b = au_blocks;
+    if (hz_t && t - hz_t < 2 * CPU_HZ) return;
+    if (hz_t) {
+        hz = (u32)(s32)((float)(b - hz_b) * (float)DM_BLK * (float)CPU_HZ / (float)(t - hz_t) + 0.5f);
+        if (hz > 40000 && hz < 52000 && (hz * 100 < clk_rate * 99 || hz * 100 > clk_rate * 101)) {      /* outside that the loop was held up, not the clock wrong */ hz_bad++; clk_set_rate(clk_rate); ui_message("AUDIO CLOCK WAS WRONG", ms); }
+    }
+    hz_t = t | 1; hz_b = b;
+}
+
 /* ---- the panel */
 #define TEMPO_KEY (1u << 0)                         /* GP6[0], active low (bank pair 6/7) */
 #define TEMPO_LED (1u << 25)                        /* GP7[9] */
@@ -100,7 +114,7 @@ static void s_poll(void)
 {
     if (!up) return;
     u32 ms = now_ms();
-    midi(); panel(ms); ui_service(ms); lights(ms); load();
+    midi(); panel(ms); ui_service(ms); lights(ms); load(); clock_check(ms);
     if (ms - draw_t > 33) { draw_t = ms; screen(); }
 }
 static u32 pat_sum(u32 bytes) { const u32 *p = (const u32 *)PATTERNS; u32 s = 0; for (u32 i = 0; i < bytes / 4; i++) s += p[i]; return s; }
@@ -109,7 +123,8 @@ static void s_stop(void)                            /* RELOAD keeps the memory: 
     audio_stop(); up = 0;
     WARM[1] = NPAT * sizeof(pattern_t); WARM[4] = (u32)ui_pattern_now(); WARM[2] = pat_sum(WARM[1]); WARM[3] = ctl_bpm10; WARM[0] = WARM_MAGIC;
 }
-static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, 0, 0 };
+static void s_rate(void) { E.fs = E.seq.fs = clk_rate; ctl_tempo(ctl_bpm10); hz_t = 0; }          /* after the Forth word RATE */
+static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, 0 };
 
 /* ---- Forth words: the instrument from a computer */
 static void w_stat(void)                            /* ( -- ) load, voices, errors */
@@ -118,7 +133,7 @@ static void w_stat(void)                            /* ( -- ) load, voices, erro
     puts_("hi-max-us "); forth_dot((int)(au_hi_max / 360)); puts_("lo-max-us "); forth_dot((int)(au_lo_max / 360)); au_hi_max = au_lo_max = 0;
     puts_("\r\n underruns "); forth_dot((int)au_underruns); puts_("late "); forth_dot((int)au_late); puts_("align "); forth_dot((int)au_fixes);
     puts_("notes "); forth_dot((int)au_notes); puts_("steals "); forth_dot((int)E.steals); puts_("dropped "); forth_dot((int)E.seq.dropped); puts_("lost "); forth_dot((int)ctl_lost);
-    puts_("midi-in "); forth_dot((int)ctl_in_n); puts_("midi-out "); forth_dot((int)ctl_out_n); puts_("ghosts "); forth_dot((int)ui_ghosts());
+    puts_("midi-in "); forth_dot((int)ctl_in_n); puts_("midi-out "); forth_dot((int)ctl_out_n); puts_("ghosts "); forth_dot((int)ui_ghosts()); puts_("hz "); forth_dot((int)hz); puts_("clock-fixes "); forth_dot((int)hz_bad);
 }
 static void w_play(void) { ctl_play(); }
 static void w_stop(void) { ctl_stop(); }
@@ -183,6 +198,7 @@ static void start(void)
     if (kept || one) ui_message("PATTERNS KEPT", now_ms());
     ev_rd = panel_evq_w; pad_rd2 = pad_q_w; sent_ok = 0;
     panel_request();                                /* fader positions, answered into the interrupt */
+    if (clk_set_rate(44100)) puts_(" the clock chip did not answer ");
     up = audio_start(&E);
     if (!up) puts_(" no audio clock ");
 }

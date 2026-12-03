@@ -119,8 +119,10 @@ static void offs_run(int all)
 
 /* Clock follower. Ticks arrive with a millisecond or so of jitter (USB frames, the main loop), so the time of each tick
    is predicted from the ones before and only corrected a little (times in 1/256 frame). The sequencer's speed is the
-   filtered tempo plus a small correction that pulls its position to the clock's. */
-static struct { int armed; u32 n; s32 base; u32 est; float per; } s;       /* base: ticks at which step 0 lies */
+   filtered tempo plus a small correction that pulls its position to the clock's. The filter starts wide and narrows; a new
+   clock after a pause, or four ticks in a row that are off to the same side, start it again, so that another tempo is
+   followed at once. */
+static struct { int armed; u32 n; s32 base; u32 est, last; float per; u32 m; int off; } s;       /* base: ticks at which step 0 lies; m: ticks since the filter started; off: how many in a row were late (+), early (-) */
 static void tempo_from(float per256)                /* frames * 256 per tick */
 {
     ctl_bpm10 = (u32)(s32)(60.0f * 10.0f / 24.0f * 256.0f * (float)E->fs * dm_rcp(per256) + 0.5f);
@@ -129,26 +131,27 @@ static void tick(u32 t)
 {
     u32 t8 = t << 8;
     if (s.armed == 1) { s.armed = 2; s.base = (s32)s.n; seq_play(&E->seq, E->pat); }
-    if (!s.n) { s.est = t8; s.per = 0.0f; }
+    float raw = (float)(s32)(t8 - s.last);          /* since the last tick */
+    if (s.m && (raw > 64.0f * (float)E->fs || (s.m > 1 && raw > 3.0f * s.per))) s.m = 0;         /* a pause (1/4 s at the latest) */
+    if (s.m == 0) { s.est = t8; s.m = 1; s.off = 0; }                                             /* until the next tick, the old tempo */
+    else if (s.m == 1) { s.per = raw; s.est = t8; s.m = 2; }
     else {
-        float err = (float)(s32)(t8 - s.est);       /* since the last estimate */
-        if (s.per == 0.0f) { s.per = err; s.est = t8; }
+        float err = (float)(s32)(t8 - s.est) - s.per, lim = 0.12f * s.per;
+        s.off = err > lim ? (s.off > 0 ? s.off + 1 : 1) : err < -lim ? (s.off < 0 ? s.off - 1 : -1) : 0;
+        if (s.off >= 4 || s.off <= -4) { s.per = raw; s.est = t8; s.m = 2; s.off = 0; }
         else {
-            err -= s.per;
-            if (err > 3.0f * s.per) { s.est = t8; }                        /* the clock paused: start from here */
-            else {
-                float k = s.n < 48 ? dm_rcp((float)s.n + 1.0f) * 2.0f : 0.04f, a = k < 0.08f ? 0.08f : k > 0.9f ? 0.9f : k;
-                s.est += (u32)(s32)(s.per + a * err);
-                s.per += a * a * 0.5f * err;
-            }
+            float k = s.m < 48 ? dm_rcp((float)s.m + 1.0f) * 2.0f : 0.04f, a = k < 0.08f ? 0.08f : k > 0.9f ? 0.9f : k;
+            s.est += (u32)(s32)(s.per + a * err);
+            s.per += a * a * 0.5f * err;
+            s.m++;
         }
-        if (s.per > 256.0f) tempo_from(s.per);
     }
-    s.n++;
+    if (s.m > 3 && s.per > 256.0f) tempo_from(s.per);
+    s.last = t8; s.n++;
 }
 static void follow(void)                            /* every block while a clock is being followed */
 {
-    if (s.n < 3 || s.per < 256.0f) return;
+    if (s.per < 256.0f) return;                     /* not two ticks yet */
     float nominal = (float)(SEQ_ONE >> 16) * 256.0f * dm_rcp(6.0f * s.per);                       /* steps per frame, << 24 */
     float since = (float)(s32)((blocks * DM_BLK << 8) - s.est);                                    /* since the last tick */
     if (since > 8.0f * s.per) since = 8.0f * s.per;                                               /* the clock stopped coming: coast, then stay */
@@ -159,7 +162,7 @@ static void follow(void)                            /* every block while a clock
         s32 whole = (s32)(pos >> 40);
         float e = (float)(tk - 6 * whole) * (1.0f / 6.0f) + since * dm_rcp(6.0f * s.per) - (float)(u32)(pos >> 16 & 0xFFFFFF) * (1.0f / 16777216.0f);
         if (e > 2.0f || e < -2.0f) e = 0.0f;                                                      /* after Continue or a jump: keep going from here */
-        nominal += e * 16777216.0f * 8.0f * dm_rcp((float)E->fs);                                  /* closes most of it in 1/8 s */
+        nominal += e * 16777216.0f * (s.m < 24 ? 24.0f : 8.0f) * dm_rcp((float)E->fs);             /* closes most of it in 1/8 s, in the first beat of a new clock in 1/24 s */
     }
     if (nominal < 1.0f) nominal = 1.0f;
     E->seq.inc = (u64)(u32)(s32)(nominal * 64.0f) << 10;
@@ -179,7 +182,7 @@ void ctl_init(engine_t *e, u32 bpm10)
 {
     E = e; e->note_out = note_out; ctl_keys.mode = PADS_TRACKS; ctl_pc = -1;
     for (int i = 0; i < 8; i++) pad_trk[i] = -1;
-    qw = qr = ow = or_ = 0; noffs = 0; blocks = 0; idle_frac = 0; last_tick = 0; s.armed = 0; s.n = 0; s.per = 0.0f;
+    qw = qr = ow = or_ = 0; noffs = 0; blocks = 0; idle_frac = 0; last_tick = 0; s.armed = 0; s.n = s.m = s.last = 0; s.per = 0.0f; s.off = 0;
     ctl_bpm10 = bpm10; ctl_lost = ctl_in_n = ctl_out_n = 0;
     seq_tempo(&e->seq, bpm10);
 }
