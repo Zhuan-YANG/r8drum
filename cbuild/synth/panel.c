@@ -12,6 +12,9 @@ int wheel_delta;                                             /* clicks since las
 u32 fader_changed, key_pressed;
 u32 trk_pressed;
 volatile u8 panel_keyq[16]; volatile u32 panel_keyq_w;         /* every key press (status 0x80..0xA7), for menus */                                              /* bit k: track k+1 status key pressed (edge) */
+volatile u16 panel_evq[64]; volatile u32 panel_evq_w;        /* key presses and releases: id | PANEL_PRESS */
+volatile u32 panel_held[2];
+volatile u32 panel_balance;                                  /* C2 vv: the BALANCE knob */
 volatile u32 panel_c1;                                      /* supply value (C1 hh ll, 14 bits); 0 = not seen yet */
 volatile u32 pad_down;                                       /* bit per pad 0..31: held */
 volatile u8 pad_vel[32];                                     /* velocity of the last hit (kept after release) */
@@ -52,6 +55,7 @@ void panel_poll(void)
         if (b & 0x80) { status = b; nd = 0; dk = 0; continue; }
         if (status == 0xE0) {                                /* snapshot */
             int k = dk++ - 11;
+            if (k == -1) panel_balance = b;                  /* byte 11: the BALANCE knob */
             if (k >= 0 && k < NFADERS) { fader[k] = b; fader_changed |= 1u << k; fader_known |= 1u << k; }   /* always apply */
             if (dk == 21) c1_hi = b; else if (dk == 22) panel_c1 = (u32)c1_hi << 7 | b;   /* bytes 21-22: C1 */
             continue;
@@ -71,6 +75,12 @@ void panel_poll(void)
             }
             continue;
         }
+        if (status >= 0x80 && status <= 0xA7 && nd == 1 && (d0 == 3 || d0 == 4)) {
+            u32 id = status & 0x7Fu, bit = 1u << (id & 31);
+            if (d0 == 3) panel_held[id >> 5] |= bit; else panel_held[id >> 5] &= ~bit;
+            panel_evq[panel_evq_w++ & 63] = (u16)(id | (d0 == 3 ? PANEL_PRESS : 0));
+        }
+        if (status == 0xC2 && nd == 1) { panel_balance = b; nd = 0; continue; }
         if (status >= 0x80 && status <= 0xA7 && nd == 1 && d0 == 3) panel_keyq[panel_keyq_w++ & 15] = status;
         if (status >= 0xC3 && status <= 0xCB && nd == 1) {
             int f = status - 0xC3;

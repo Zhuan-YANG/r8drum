@@ -7,6 +7,12 @@ extern u32 fader_changed;           /* bit per fader, set by panel_poll */
 extern u32 trk_pressed;
 extern volatile u8 panel_keyq[16];  /* key presses (panel status 0x80..0xA7), oldest first from a reader's own index */
 extern volatile u32 panel_keyq_w;             /* bit k: the status key above fader k+1 pressed (edge) */
+/* Every key event, press and release, for apps that need held keys: id = 0..0x27 (status - 0x80), oldest first from a
+   reader's own index. panel_held is the same as a bitmap (bit id & 31 of word id >> 5). */
+#define PANEL_PRESS 0x100
+extern volatile u16 panel_evq[64]; extern volatile u32 panel_evq_w;
+extern volatile u32 panel_held[2];
+extern volatile u32 panel_balance;  /* BALANCE knob, 0..127 (C2 messages and the snapshot) */
 extern u32 key_pressed;             /* bit 0: STOP, bit 1: REC, bit 2: USB pressed (edges) */
 extern u32 fader_known;             /* bit per fader: its position has been reported */
 extern u32 sel_down;                /* bit 0..3: the keys under the screen (A3..A6) held */

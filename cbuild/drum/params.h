@@ -29,6 +29,7 @@ typedef struct { const char *name; u8 kind; float lo, hi; u16 def; } param_t;
 const param_t *param_info(int engine, int id);
 float param_value(int engine, int id, int raw);    /* in the parameter's own unit */
 int   param_enum(int engine, int id, int raw);     /* K_ENUM and K_INT */
+int   param_text(char *d, int engine, int id, int raw);    /* at most 6 characters and a 0; returns the length */
 u16   param_raw_enum(int n, int count);            /* the stored value that selects entry n of count */
 void  params_default(u16 *p, int engine);
 #endif

@@ -2,9 +2,9 @@
 
 A drum machine for the Zoom R8: eight tracks, each a sample player or an FM voice, with parameter locks, per-note micro timing, polymetre, send effects, a sidechain compressor and separate line-out and headphone mixes.
 
-R8DRUM is an app (`R8APPS/R8DRUM.BIN`) started by the launcher firmware. It is built on the Forth core (`cbuild/forth`), so `RELOAD`, USB storage and the Forth prompt keep working. It never writes the flash.
+R8DRUM is an app (`R8APPS/DRUM.BIN`) started by the launcher firmware. It is built on the Forth core (`cbuild/forth`), so `RELOAD`, USB storage and the Forth prompt keep working. It never writes the flash.
 
-**Status of this document.** This is the design for version 1. Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
+**Status of this document.** This is the design for version 1. Milestone 2 is written and passes its tests in the simulator, but has not run on an R8 yet. Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
 
 ## 1. Terms
 
@@ -129,7 +129,7 @@ Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a 
 - **Compressor:** threshold, ratio, attack, release, knee, make-up, dry/wet mix, sidechain source (MAIN or one track). Second page: sidechain high-pass, headphone link, limiter.
 - **\* Headphone link.** One detector listens to the MAIN bus or the sidechain track, and its gain is applied to both buses. With every track on BOTH, the two outputs are identical before the MASTER fader. With the link off, the headphones are not compressed.
 - **Sends respect the route.** A track reaches an effect only if its route and the effect's return route share an output. With returns on MAIN (the default), a PHONES-only cue track stays out of the main mix entirely. With a return on BOTH, a cue track's effect sound is heard on both outputs.
-- **Metronome.** Its output follows the METRONOME switch: OUTPUT+PHONES or PHONES ONLY, as printed on the unit.
+- **Metronome.** Its output follows the METRONOME switch: OUTPUT+PHONES or PHONES ONLY, as printed on the unit (GP8[10] is 1 at PHONES ONLY, **hardware**, 2026-12-03).
 - **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end). A setting turns this off, so that the headphone jack carries the PHONES bus alone as a second output.
 
 ## 5. USB MIDI
@@ -168,7 +168,8 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | Faders 1–8 | The current parameter page of the selected track, with pickup |
 | MASTER fader | Line-out level |
 | **Hold step + fader** | Set a lock. The value is the fader position, without pickup |
-| Hold step + wheel | Pitch of the selected note |
+| Hold step + wheel | Pitch of the selected note. With FUNC: its velocity |
+| Wheel | Fine adjustment of the last parameter touched |
 | Hold step + LEFT/RIGHT | Micro offset of the selected note |
 | Hold step + UP/DOWN | Select one of the step's notes |
 | Hold step + ENTER | The step's details: notes, length, velocity, condition, probability |
@@ -177,8 +178,9 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | MASTER status key | **FUNC**, held |
 | FUNC + step | Make that step the track's last |
 | FUNC + pad | Select a track without playing it |
-| FUNC + REC, PLAY, STOP | Copy, clear, paste. Applies to the held step, else the track. With RHYTHM held, the pattern |
-| PLAY, STOP, REC | Play/continue, stop (twice: silence all voices and tails), live recording |
+| Hold step + REC, PLAY, STOP | Copy, clear, paste that step |
+| FUNC + REC, PLAY, STOP | Copy, clear, paste the track. With RHYTHM held, the pattern |
+| PLAY, STOP, REC | Play from step 1 (also while playing), stop (again: silence all voices and tails), live recording |
 | REPEAT/STOP + pad | Mute or unmute the track. Pad lights show the unmuted tracks while held |
 | F1 (held) | FILL |
 | F2 | KEYS mode: the pads play the selected track in the chosen scale. Holding a step and playing pads records a chord on it |
@@ -194,7 +196,11 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | Footswitch | Play/stop |
 | USB | Show the card to the computer |
 
-**Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Whether three keys on the corners of a matrix rectangle produce a fourth, phantom press is open *(M1)*. The rows and columns are in section 2 of the writeup (byte r, bit b = key ID 5r + b). If it happens, the app ignores a press that completes such a rectangle.
+**Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Three held keys on the corners of a matrix rectangle report the fourth as well: status 1 + 2 + 5 gives 6, MASTER status + status 5 + REC gives REW, RHYTHM + status 3 + 4 gives TRACK. The phantom often arrives first, and nothing tells it from the real key (appendix A of the writeup). So:
+
+- The app ignores every press that makes three corners of a rectangle, the real one and the phantom, and shows TOO MANY KEYS HELD.
+- No function may need three keys that make such corners. That is why copying a held step has no FUNC: with step 8 and FUNC held, REC and PLAY (copy and clear) look the same.
+- Pads and TEMPO are outside the matrix and combine with anything.
 
 Pads that strike in the same scan arrive as one message with one shared velocity (**hardware**).
 
@@ -232,7 +238,14 @@ The path from a pad message to the sound is about 2 ms by design (one to two blo
 
 ### 8.3 CPU budget
 
-8163 cycles per frame at 44.1 kHz and 360 MHz. **Estimates**, to be replaced by measurements *(M2)*: 16 voices 2400, effects 1200, everything else 400, so about 50%. Acceptance: at most 75% in the worst case, with no underruns.
+8163 cycles per frame at 44.1 kHz and 360 MHz. Acceptance: at most 75% in the worst case, with no underruns. Measured in the simulator (`tools/test_drum_cycles.py`), which has no caches, so the R8 will need more *(M2: measure there)*:
+
+| Work | CPU |
+| --- | --- |
+| 16 stereo sample voices, no filter or effects yet | 15% |
+| One FM voice, oscillators only | 1% |
+| Reverb | 3% |
+| 32 notes starting in one 32-frame block | 56% of that block |
 
 ### 8.4 Source files
 
@@ -264,7 +277,7 @@ DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, retrig, 
 | | Content | Accepted when |
 | --- | --- | --- |
 | M0 | The repository's own firmware and apps run on this unit | Done, 2026-12-03 |
-| M1 | This document; panel tests | Done except the phantom-key combinations and pads 4–8 |
+| M1 | This document; panel tests | Done, 2026-12-03, except pads struck while a status key is held |
 | M2 | First playable version: eight sample tracks, steps, pads, LEDs, **USB MIDI**; cycle benchmarks for FM and reverb | It plays in time on the R8 without underruns, notes and clock work over USB MIDI, and the voice count is fixed |
 | M3 | The complete sequencer | Section 3 works on the R8 |
 | M4 | FM and the complete voice strip | Section 2 works on the R8 |
@@ -277,5 +290,5 @@ DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, retrig, 
 Once the panel mapping is settled, a computer can run and measure the instrument without anyone at the panel:
 
 - The R8's line out, and its headphone out on a second pair of inputs, go to an audio interface (here an Arturia AudioFuse Studio). One pair of the interface's outputs goes to the R8's inputs for sampling tests.
-- A script loads a build over USB, plays it over USB MIDI or Forth, records both outputs and checks them: onset times against the pattern (to about 0.1 ms), levels, distortion and noise, left and right, isolation between the two outputs, reverb decay, compressor curves.
+- A script (`tools/drumbench.py`, with `multirec` and `midiio`) plays the instrument over USB MIDI or Forth, records both outputs and checks them: onset times against the pattern (to about 0.1 ms), levels, distortion and noise, left and right, isolation between the two outputs, reverb decay, compressor curves.
 - Cables are connected and gains set by the person. The script never changes the interface's settings or its place as the computer's default device, and it starts at a low level.

@@ -4,7 +4,9 @@
    PHY clock. Events come from the TI wrapper's raw interrupt source register (INTSRCR, write-1-to-clear INTCLRR),
    as the stock firmware and Linux's da8xx glue use it; endpoint registers are reached through INDEX.
    Endpoints: 0 control, 1 bulk IN (data to host), 2 bulk OUT (data from host), 3 interrupt IN (CDC notify),
-   4 bulk IN + OUT (mass storage). The CDC pair is grouped by an interface association descriptor. */
+   4 bulk IN + OUT (mass storage). The CDC pair is grouped by an interface association descriptor.
+   Built with R8_USB_MIDI, the device also has a class-compliant MIDI port in each direction, on the free halves of
+   endpoints 1 (OUT) and 2 (IN), and its own name. The interfaces before it, and so the serial port, stay the same. */
 #include "usb.h"
 #include "usbregs.h"
 #include "msc.h"
@@ -15,8 +17,15 @@ static u32 t_strategy;            /* when the current connect strategy started *
 
 static const u8 dev_desc[18] = { 18, 1, 0x00, 0x02, 0xEF, 0x02, 0x01, 64, 0x09, 0x12, 0x01, 0x00, 0x00, 0x02, 1, 2, 3, 1 };
                                                             /* class EF/02/01: composite with IAD; bcdDevice 2.00 */
-static const u8 cfg_desc[98] = {
-    9, 2, 98, 0, 3, 1, 0, 0xC0, 50,                         /* configuration: 3 interfaces, self-powered */
+#ifdef R8_USB_MIDI
+#define CFG_LEN 198
+#define CFG_IFS 5
+#else
+#define CFG_LEN 98
+#define CFG_IFS 3
+#endif
+static const u8 cfg_desc[CFG_LEN] = {
+    9, 2, CFG_LEN, 0, CFG_IFS, 1, 0, 0xC0, 50,              /* configuration, self-powered */
     8, 0x0B, 0, 2, 0x02, 0x02, 0x01, 0,                     /* IAD: interfaces 0-1 are one CDC ACM function */
     9, 4, 0, 0, 1, 0x02, 0x02, 0x01, 0,                     /* interface 0: CDC communications, ACM */
     5, 0x24, 0x00, 0x10, 0x01,                              /* header, CDC 1.10 */
@@ -30,8 +39,25 @@ static const u8 cfg_desc[98] = {
     9, 4, 2, 0, 2, 0x08, 0x06, 0x50, 0,                     /* interface 2: mass storage, SCSI, bulk-only */
     7, 5, 0x80 | MSC_EP, 0x02, 64, 0, 0,                    /* EP4 IN bulk */
     7, 5, MSC_EP, 0x02, 64, 0, 0,                           /* EP4 OUT bulk */
+#ifdef R8_USB_MIDI
+    8, 0x0B, 3, 2, 0x01, 0x01, 0x00, 0,                     /* IAD: interfaces 3-4 are one audio function */
+    9, 4, 3, 0, 0, 0x01, 0x01, 0x00, 0,                     /* interface 3: audio control (required, empty) */
+    9, 0x24, 0x01, 0x00, 0x01, 9, 0, 1, 4,                  /* header: audio class 1.0, interface 4 belongs to it */
+    9, 4, 4, 0, 2, 0x01, 0x03, 0x00, 0,                     /* interface 4: MIDI streaming */
+    7, 0x24, 0x01, 0x00, 0x01, 37, 0,                       /* header: MIDI 1.0, 37 bytes with the jacks */
+    6, 0x24, 0x02, 0x01, 1, 0,                              /* IN jack 1, embedded: what the host sends */
+    6, 0x24, 0x02, 0x02, 2, 0,                              /* IN jack 2, external */
+    9, 0x24, 0x03, 0x01, 3, 1, 2, 1, 0,                     /* OUT jack 3, embedded: what the host receives, from jack 2 */
+    9, 0x24, 0x03, 0x02, 4, 1, 1, 1, 0,                     /* OUT jack 4, external, from jack 1 */
+    9, 5, 0x01, 0x02, 64, 0, 0, 0, 0, 5, 0x25, 0x01, 1, 1,  /* EP1 OUT bulk, to jack 1 */
+    9, 5, 0x82, 0x02, 64, 0, 0, 0, 0, 5, 0x25, 0x01, 1, 3,  /* EP2 IN bulk, from jack 3 */
+#endif
 };
+#ifdef R8_USB_MIDI
+static const char *const strings[] = { 0, "R8 hack", "R8DRUM", "R8F1" };     /* the MIDI ports get the product's name */
+#else
 static const char *const strings[] = { 0, "R8 hack", "R8 Forth", "R8F1" };
+#endif
 static u8 line_coding[7] = { 0x00, 0xC2, 0x01, 0x00, 0, 0, 8 };   /* 115200 8N1 (ignored: it is USB) */
 
 /* ---- rings: rx (host -> us), tx (us -> host) */
@@ -47,6 +73,13 @@ int usb_rx_take(u8 c)               /* is c waiting? then drop everything up to 
 }
 int usb_tx_free(void) { return TXN - (int)(tx_w - tx_r); }
 int usb_putc(u8 c) { if (tx_w - tx_r >= TXN) return 0; txb[tx_w % TXN] = c; tx_w++; return 1; }
+
+#ifdef R8_USB_MIDI
+#define MIDIN 256                                           /* packets each way */
+static u32 mi[MIDIN], mo[MIDIN]; static u32 mi_r, mi_w, mo_r, mo_w;
+int usb_midi_get(u32 *p) { if (mi_r == mi_w) return 0; *p = mi[mi_r % MIDIN]; mi_r++; return 1; }
+int usb_midi_put(u32 p) { if (!usb_configured) return 1; if (mo_w - mo_r >= MIDIN) return 0; mo[mo_w % MIDIN] = p; mo_w++; return 1; }
+#endif
 
 /* ---- EP0 */
 enum { IDLE, IN_DATA, OUT_DATA, STATUS };
@@ -84,6 +117,11 @@ static void config_endpoints(void)
     SET_INDEX(3); R16(TXMAXP) = 16; CSRW(TXCSR, TX_MODE | TX_CLRDT | TX_FLUSH); CSRW(TXCSR, TX_MODE | TX_CLRDT);
     SET_INDEX(2); R16(RXMAXP) = 64; CSRW(RXCSR, RX_CLRDT | RX_FLUSH); CSRW(RXCSR, RX_CLRDT);
     SET_INDEX(MSC_EP); R16(TXMAXP) = 64; R16(RXMAXP) = 64;
+#ifdef R8_USB_MIDI
+    SET_INDEX(1); R16(RXMAXP) = 64; CSRW(RXCSR, RX_CLRDT | RX_FLUSH); CSRW(RXCSR, RX_CLRDT);
+    SET_INDEX(2); R16(TXMAXP) = 64; CSRW(TXCSR, TX_MODE | TX_CLRDT | TX_FLUSH); CSRW(TXCSR, TX_MODE | TX_CLRDT);
+    mi_r = mi_w; mo_r = mo_w;
+#endif
     SET_INDEX(0);
     msc_reset();
     last_tx_full = 0;
@@ -199,6 +237,30 @@ static void bulk(void)
             last_tx_full = n == 64;
         }
     }
+#ifdef R8_USB_MIDI
+    rc = R16(RXCSR);                                              /* (index 1) MIDI from the host */
+    if (rc & RX_SENTSTALL) CSRW(RXCSR, 0);
+    if (rc & RX_RXPKTRDY) {
+        u32 n = R16(COUNT0) & 0x7F;
+        if (MIDIN - (mi_w - mi_r) >= 16) {                        /* otherwise the host waits */
+            for (; n >= 4; n -= 4) {
+                u32 p = R8(FIFO(1)); p |= (u32)R8(FIFO(1)) << 8; p |= (u32)R8(FIFO(1)) << 16; p |= (u32)R8(FIFO(1)) << 24;
+                if (p) { mi[mi_w % MIDIN] = p; mi_w++; }          /* all zeros: padding */
+            }
+            CSRW(RXCSR, 0);
+        }
+    }
+    SET_INDEX(2);                                                 /* MIDI to the host */
+    tc = R16(TXCSR);
+    if (tc & TX_SENTSTALL) CSRW(TXCSR, TX_MODE);
+    if (!(tc & TX_TXPKTRDY) && mo_r != mo_w) {
+        for (int k = 0; k < 15 && mo_r != mo_w; k++, mo_r++) {    /* 15 packets at most: always a short packet, no ZLP needed */
+            u32 p = mo[mo_r % MIDIN];
+            for (int i = 0; i < 32; i += 8) R8(FIFO(2)) = (u8)(p >> i);
+        }
+        CSRW(TXCSR, TX_MODE | TX_TXPKTRDY);
+    }
+#endif
     SET_INDEX(0);
     msc_poll();
 }
@@ -247,6 +309,10 @@ void usb_init(void)
     SET_INDEX(2); R8(RXFIFOSZ) = 3; R16(RXFIFOADDR) = 16;
     SET_INDEX(3); R8(TXFIFOSZ) = 1; R16(TXFIFOADDR) = 24;
     SET_INDEX(MSC_EP); R8(TXFIFOSZ) = 3; R16(TXFIFOADDR) = 32; R8(RXFIFOSZ) = 3; R16(RXFIFOADDR) = 40;   /* 64 @256, 64 @320 */
+#ifdef R8_USB_MIDI
+    SET_INDEX(1); R8(RXFIFOSZ) = 3; R16(RXFIFOADDR) = 48;          /* 64 @384 */
+    SET_INDEX(2); R8(TXFIFOSZ) = 3; R16(TXFIFOADDR) = 56;          /* 64 @448 */
+#endif
     SET_INDEX(0);
     REG(INTCLRR) = 0xFFFFFFFFu;
     bus_reset(); usb_resets = 0;

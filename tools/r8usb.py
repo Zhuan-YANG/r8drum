@@ -31,6 +31,7 @@ class Musb:
         self.out_q = bytearray(); self.in_data = bytearray(); self.in_packets = []
         self.host_addr = 0; self.bulk_on = False; self.errors = []
         self.msc_out = []; self.msc_in = []; self.msc_stalls = []   # endpoint 4: packets host -> device, device -> host
+        self.midi_out = []; self.midi_in = []                        # USB MIDI (EP1 OUT, EP2 IN): 4-byte event packets; in: (cycle, bytes)
         sim.io[USB0 >> 12] = self.io
         sys_h = sim.io.get(CFGCHIP2 >> 12)
         def sysio(s, a, size, v):
@@ -208,6 +209,14 @@ class Musb:
             if len(pkt) > 64: self.errors.append(f'EP4 IN packet of {len(pkt)} bytes')
             if e4.txmaxp != 64: self.errors.append(f'EP4 IN with TXMAXP {e4.txmaxp}')
             self.msc_in.append(pkt); self.intsrc |= 1 << 4
+        if not e1.rxpktrdy and self.midi_out:
+            if e1.rxmaxp != 64: self.errors.append(f'EP1 OUT with RXMAXP {e1.rxmaxp}')
+            e1.rxfifo[:] = b''.join(self.midi_out[:16]); del self.midi_out[:16]; e1.rxpktrdy = 1; self.intsrc |= 1 << 9
+        if e2.txpktrdy:
+            pkt = bytes(e2.txfifo); e2.txfifo.clear(); e2.txpktrdy = 0
+            if len(pkt) > 64 or len(pkt) & 3: self.errors.append(f'EP2 IN packet of {len(pkt)} bytes')
+            if e2.txmaxp != 64: self.errors.append(f'EP2 IN with TXMAXP {e2.txmaxp}')
+            self.midi_in += [(self.sim.cycle, pkt[i:i + 4]) for i in range(0, len(pkt), 4)]; self.intsrc |= 1 << 2
 
 def setup(bm, req, value, index, length):
     return bytes([bm, req, value & 255, value >> 8, index & 255, index >> 8, length & 255, length >> 8])

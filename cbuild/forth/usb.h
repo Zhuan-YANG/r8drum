@@ -10,6 +10,10 @@ int  usb_tx_free(void);
 int  usb_rx_take(u8 c);             /* Ctrl-C check while a word runs */
 void usb_disconnect(void);
 void usb_reconnect(void);           /* drop off the bus for 0.5 s so the host enumerates us again */
+#ifdef R8_USB_MIDI                  /* apps built with this define are a USB MIDI device too (one port each way) */
+int  usb_midi_get(u32 *pkt);        /* a USB-MIDI event packet from the host (cable/code in the low byte); 0 if none */
+int  usb_midi_put(u32 pkt);         /* 0 if the buffer is full */
+#endif
 u32  usb_diag(int which);            /* 0 POWER, 1 DEVCTL, 2 CFGCHIP2, 3 INTSRCR */
 /* state for the status line */
 extern volatile u32 usb_strategy, usb_ep0_events, usb_phy_ok, usb_resets, usb_setups, usb_stalls, usb_configured, usb_dtr, usb_addr;

@@ -14,7 +14,7 @@ int step_add(step_t *s, int pitch, int vel, int micro, int len)
     for (int i = 0; i < DM_NOTES && k < 0; i++) if (s->n[i].vel && s->n[i].pitch == pitch) k = i;
     for (int i = 0; i < DM_NOTES && k < 0; i++) if (!s->n[i].vel) k = i;
     if (k < 0) k = DM_NOTES - 1;
-    s->n[k].pitch = (s8)pitch; s->n[k].vel = (u8)vel; s->n[k].micro = (s8)micro; s->n[k].len = (u8)len;
+    s->n[k].pitch = (s8)pitch; s->n[k].micro = (s8)micro; s->n[k].len = (u8)len; s->n[k].vel = (u8)vel;      /* vel last: the audio interrupt may read at any time */
     return k;
 }
 int step_locks(const step_t *s)

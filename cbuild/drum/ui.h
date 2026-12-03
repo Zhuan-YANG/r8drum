@@ -1,0 +1,31 @@
+#ifndef UI_H
+#define UI_H
+/* The panel (SPEC.md section 7): keys, faders, wheel and pads in, LCD frame buffer and LED states out. Portable C: the
+   R8 part (app.c) feeds it from the panel driver, the tests feed it events. Runs in the main loop only. */
+#include "control.h"
+
+/* key IDs, as the panel sends them (writeup, appendix A) */
+enum { KEY_ON1 = 0x00, KEY_EFFECT = 0x01, KEY_USB = 0x02, KEY_TOOL = 0x03, KEY_PROJECT = 0x04, KEY_ON2 = 0x05, KEY_RHYTHM = 0x07, KEY_TRACK = 0x08,
+       KEY_PAN = 0x09, KEY_F1 = 0x0A, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_ST1 = 0x0F, KEY_EXIT = 0x13, KEY_UP = 0x14, KEY_DOWN = 0x15, KEY_RIGHT = 0x16,
+       KEY_LEFT = 0x17, KEY_ENTER = 0x18, KEY_ST5 = 0x19, KEY_MASTER = 0x1D, KEY_REW = 0x1E, KEY_FF = 0x1F, KEY_STOP = 0x20, KEY_PLAY = 0x21, KEY_REC = 0x22,
+       KEY_SOFT1 = 0x23, KEY_REPEAT = 0x27, KEY_TEMPO = 0x28 };     /* TEMPO is a DSP pin, not a panel key: app.c gives it this ID */
+
+typedef struct {
+    u8 leds[8];                         /* payload of the panel's LED message (command 88) */
+    u8 pads;                            /* pad lights, bit 0 = pad 1 */
+    u8 tempo;                           /* the TEMPO LED */
+} ui_lights_t;
+
+void ui_init(engine_t *e, const char *const *sample_names);          /* e->pat must be set */
+void ui_key(int id, int down, u32 ms);                                /* ms: any running millisecond count */
+void ui_pad(int pad, int vel, u32 ms);                                /* 0-7; vel 0 = release (the sound is started elsewhere) */
+void ui_fader(int f, int v);                                          /* 0-7, 0..127 (MASTER goes straight to the engine) */
+void ui_wheel(int d);
+void ui_service(u32 ms);                                              /* often: message timeouts */
+void ui_draw(u8 *fb, const u8 (*font)[6], int cpu, int *dirty);       /* 1024 bytes, 8 rows of 128 columns, bit 0 = top; dirty: bit per changed row */
+void ui_lights(ui_lights_t *l, u32 ms);
+void ui_message(const char *s, u32 ms);                               /* on the bottom rows for 1.5 s */
+int  ui_held(int id);
+int  ui_track(void);
+u32  ui_ghosts(void);                                                 /* key presses ignored as phantoms */
+#endif

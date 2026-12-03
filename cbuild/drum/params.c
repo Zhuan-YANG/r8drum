@@ -17,7 +17,7 @@ static const param_t both[32] = {
     { "TYPE",  K_ENUM, 0, 6, 0 },          { "CUTOF", K_EXP, 20, 9.96578f, PARAM_MAX }, { "RESO", K_LIN, 0, 1, 0 },     { "ENV",   K_BIP, 0, 8, MID },
     { "F.ATK", K_EXP, 0.0005f, 14.28771f, 0 },    { "F.DEC", K_EXP, 0.002f, 13.28771f, F(64) },    { "F.SUS", K_LIN, 0, 1, 0 },    { "F.REL", K_EXP, 0.002f, 13.28771f, F(64) },
     { "ATK",   K_EXP, 0.0005f, 14.28771f, 0 },    { "DEC",   K_EXP, 0.002f, 13.28771f, F(100) },   { "SUS",   K_LIN, 0, 1, PARAM_MAX }, { "REL", K_EXP, 0.002f, 13.28771f, F(30) },
-    { "LEVEL", K_LIN, 0, 1, F(100) },      { "PAN",   K_BIP, 0, 1, MID },            { "VEL",   K_LIN, 0, 1, PARAM_MAX }, { "VOICE", K_ENUM, 0, 2, 0 },
+    { "LEVEL", K_LIN, 0, 1, F(100) },      { "PAN",   K_BIP, 0, 1, MID },            { "VEL",   K_LIN, 0, 1, PARAM_MAX }, { "VCE",   K_ENUM, 0, 2, 0 },
     { "DRIVE", K_LIN, 0, 1, 0 },           { "BITS",  K_LIN, 0, 1, 0 },              { "SRR",   K_LIN, 0, 1, 0 },    { "CHORS", K_LIN, 0, 1, 0 },
     { "DELAY", K_LIN, 0, 1, 0 },           { "REVRB", K_LIN, 0, 1, 0 },              { "ROUTE", K_ENUM, 0, 3, 13653 }, { "CHOKE", K_ENUM, 0, 5, 0 },
     { "SPEED", K_EXP, 0.02f, 12.28771f, F(64) }, { "DEPTH", K_BIP, 0, 1, MID },            { "DEST",  K_ENUM, 0, 40, 0 },  { "WAVE",  K_ENUM, 0, 7, 0 },
@@ -46,3 +46,43 @@ int param_enum(int engine, int id, int raw)
 }
 u16 param_raw_enum(int n, int count) { return (u16)((2 * n + 1) * (PARAM_MAX + 1) / (2 * count)); }
 void params_default(u16 *p, int engine) { for (int i = 0; i < DM_PARAMS; i++) p[i] = param_info(engine, i)->def; }
+
+/* ---- text for the display */
+static char *num(char *d, int v)
+{
+    char t[8]; int k = 0;
+    if (v < 0) { *d++ = '-'; v = -v; }
+    do t[k++] = (char)('0' + v % 10); while ((v /= 10) && k < 7);
+    while (k) *d++ = t[--k];
+    return d;
+}
+static char *str(char *d, const char *s) { while (*s) *d++ = *s++; return d; }
+static int rnd(float x) { return (int)(x + (x < 0 ? -0.5f : 0.5f)); }
+int param_text(char *d, int engine, int id, int raw)
+{
+    static const char *const mode[6] = { "ONE", "GATE", "LOOP", "<ONE", "<GATE", "<LOOP" }, *const ftype[6] = { "LP12", "LP24", "BP", "HP", "NOTCH", "OFF" };
+    static const char *const route[3] = { "MAIN", "PHONE", "BOTH" }, *const voice[2] = { "MONO", "POLY" }, *const onoff[2] = { "OFF", "ON" };
+    static const char *const wave[7] = { "SINE", "TRI", "SAW", "SQR", "EXP", "RND", "S&H" }, *const trig[4] = { "FREE", "TRIG", "HOLD", "ONE" };
+    const param_t *p = param_info(engine, id);
+    char *e = d;
+    float v = param_value(engine, id, raw);
+    if (p->kind == K_ENUM) {
+        int n = param_enum(engine, id, raw);
+        const char *s = id == P_FTYPE ? ftype[n] : id == P_VOICE ? voice[n] : id == P_ROUTE ? route[n] : id == P_LWAVE ? wave[n] : id == P_LTRIG ? trig[n] : id == P_LSYNC ? onoff[n]
+            : id == P_CHOKE && !n ? "-" : id == S_MODE && engine == ENG_SAMPLE ? mode[n] : 0;
+        if (s) e = str(e, s); else e = num(e, id == P_CHOKE ? n : n + 1);
+    } else if (p->kind == K_EXP) {
+        if (id == P_CUTOFF) { if (v < 1000) e = num(e, rnd(v)); else { int t = rnd(v * 0.01f); e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } *e++ = 'k'; } }
+        else if (id == P_LSPEED) { int t = rnd(v * 100); e = num(e, t / 100); if (t < 1000) { *e++ = '.'; *e++ = (char)('0' + t / 10 % 10); } }
+        else if (v < 0.01f) { int t = rnd(v * 10000); e = num(e, t / 10); *e++ = '.'; *e++ = (char)('0' + t % 10); *e++ = 'm'; }
+        else if (v < 1.0f) { e = num(e, rnd(v * 1000)); *e++ = 'm'; }
+        else { int t = rnd(v * 10); e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } *e++ = 's'; }
+    } else if (p->kind == K_INT) { if (v > 0) *e++ = '+'; e = num(e, (int)v); }
+    else if (p->kind == K_BIP) {
+        if (id == P_PAN) { int t = rnd(v * 50); if (!t) e = str(e, "C"); else { e = num(e, t < 0 ? -t : t); *e++ = t < 0 ? 'L' : 'R'; } }
+        else { int t = rnd(p->hi >= 8 ? v : v * 100); if (t > 0) *e++ = '+'; e = num(e, t); }
+    } else if (id == P_LEVEL) e = num(e, rnd(v * 127));
+    else e = num(e, rnd(v * 100));
+    *e = 0;
+    return (int)(e - d);
+}

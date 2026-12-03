@@ -1,0 +1,34 @@
+#ifndef CONTROL_H
+#define CONTROL_H
+/* Everything that reaches the engine from outside the audio interrupt goes through here: the main loop (panel, MIDI,
+   Forth) puts commands into a queue, the audio interrupt takes them out before each block. One writer, one reader, so
+   no locking. MIDI messages are USB-MIDI event packets: cable and code in the low byte, then the MIDI bytes. */
+#include "engine.h"
+
+/* ---- main-loop side */
+void ctl_on(int trk, int note, int pitch, int vel);
+void ctl_off(int trk, int note);
+void ctl_play(void);                                /* from step 1 */
+void ctl_stop(void);                                /* a second stop silences every voice */
+void ctl_continue(void);
+void ctl_tempo(u32 bpm10);                          /* ignored while following a clock */
+void ctl_silence(int trk);
+void ctl_midi_in(u32 pkt);                          /* a packet from the computer */
+int  ctl_midi_out(u32 *pkt);                        /* the next packet for the computer; 0 if none */
+
+/* ---- audio side: call before eng_render, once per block */
+void ctl_init(engine_t *e, u32 bpm10);
+void ctl_block(void);
+
+/* ---- settings (written by the main loop) and state (for the display) */
+typedef struct {
+    u8 clk_in;                                      /* 1: follow MIDI clock, Start, Stop */
+    u8 clk_out;                                     /* 1: send them */
+    u8 note_in, cc_in;
+    u8 note_out;                                    /* bit per track: send its sequenced notes */
+} ctl_cfg_t;
+extern volatile ctl_cfg_t ctl_cfg;
+extern volatile u32 ctl_bpm10;                      /* tempo now (followed or set) */
+extern volatile u32 ctl_lost;                       /* commands or packets dropped because a queue was full */
+extern volatile u32 ctl_in_n, ctl_out_n;            /* MIDI packets received and sent */
+#endif

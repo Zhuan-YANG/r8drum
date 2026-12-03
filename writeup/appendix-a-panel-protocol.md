@@ -77,6 +77,16 @@ Stock handles it in the pad code, not the key dispatcher (firmware, 1.17; traced
 
 Not traced: the timing of the queue drain (the manual says pad starts and stops wait for the global quantization), what `0xC06030B0` (pads the SerialHandler ignores) means, and what the rhythm-pad flags at `B14[2004]` are. Bit 0 has to be set for drum pads to sound; bit 3 diverts hits to another path, probably pattern recording.
 
+**Phantom keys.** The keys are scanned as a matrix: key ID = 5 × row + column (section 2 has the same layout). It does not block ghosting. Three held keys on the corners of a rectangle also report the fourth, with a normal press and release (hardware, 2026-12-03):
+
+| Held | Pressed | Messages, 20 ms apart |
+| --- | --- | --- |
+| track 1 and 2 status | track 5 status | `99 03`, then `9A 03` (track 6 status) |
+| MASTER and track 5 status | REC | `9E 03` (REW), then `A2 03` |
+| RHYTHM and track 3 status | track 4 status | `88 03` (TRACK), then `92 03` |
+
+The messages come in ID order, so the phantom can arrive before the real key, and the link carries nothing to tell them apart. Avoid three-key combinations that make such corners. Two keys never do, and neither do keys in one row or one column. The velocity pads are not part of the matrix.
+
 ## Faders, wheel, pads and other inputs
 
 | Message | Meaning | Confidence |

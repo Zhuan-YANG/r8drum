@@ -176,7 +176,7 @@ The R8 runs from USB power or four AA batteries; there is no other power jack.
 | GP7[10] | out | phantom power on (driven from the PHANTOM switch by software) | firmware; effect on the supply inferred |
 | GP7[14], GP7[15] | out | LCD backlight: both high = full, either one alone = dim (the same level), both low = off | hardware (levels), firmware (use) |
 | GP8[8], GP8[9] | out | LCD reset, LCD command/data | hardware |
-| GP8[10] | in | METRONOME output switch | hardware |
+| GP8[10] | in | METRONOME output switch, 1 = PHONES ONLY | hardware |
 | GP8[11] | in | PHANTOM switch, 1 = on | hardware (pin), firmware (polarity) |
 | GP8[12] | in | POWER switch | hardware |
 
