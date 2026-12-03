@@ -691,6 +691,7 @@ MX_OPS = {   # extended .M (bits 10-6)
     0b11101: ('ROTL', None, 1, 'r'), 0b11110: ('ROTL', None, 1, 'rc'),
     0b00011: ('MVD', None, 3, 'mvd'),
     0b00001: ('BITC4', None, 1, 'r'),
+    0b01100: ('DOTP2', lambda a, b: h(a, 1, 1) * h(b, 1, 1) + h(a, 0, 1) * h(b, 0, 1), 3, 'r32'),
     0b10110: ('MPYSPDP', None, 6, 'spdp'), 0b10111: ('MPYSP2DP', None, 4, 'sp2dp'),
 }
 
@@ -754,6 +755,10 @@ def dec_Mx(I, w, s, dst, src2, src1, x):
         return I
     if fn is None: raise Unsupported(f'{mn} at {I.addr:#x}')
     o1 = ridx(s, src1)
+    if kd == 'r32':
+        I.mn, I.ops = mn, [rname(o1), rname(o2), rname(d)]
+        I.ex = lambda sim, R: sim.w(d, fn(R[o1], R[o2]) & M32, dl)
+        return I
     I.mn, I.ops = mn, [rname(o1), rname(o2), pname(d)]
     I.ex = lambda sim, R: sim.w64(d, fn(R[o1], R[o2]) & (2 ** 64 - 1), dl)
     return I
