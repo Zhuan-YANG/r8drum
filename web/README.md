@@ -37,6 +37,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/disk.js`, `js/store.js` | The card. Project files are the R8's own `.R8D` files, kept in pieces in the browser's database |
 | `js/panel.js` | One table of every control: place, key ID, what it does in R8DRUM, which computer key works it |
 | `js/scene.js` | The model, made from that table |
+| `js/decor.js` | The desk: five surfaces painted once by the graphics card, and things to push about. The coffee trembles with the level, the plant nods, the cat waves once a beat |
 | `js/input.js` | Mouse, touch, keyboard |
 | `js/hands.js` | Two rubber hands: which fingers are down on what, and how they stretch, twist and spring back. No drawing, so `test/hands.mjs` can play with them |
 | `js/handmesh.js` | What they look like: one hand sculpted as a distance field, in three looks, whose skin follows the fingers |

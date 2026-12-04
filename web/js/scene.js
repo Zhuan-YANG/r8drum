@@ -83,7 +83,7 @@ function print(g, { tape, lang, letters }) {
     g.font = `700 14px ${COND}`; const w = Math.max(20, g.measureText(s).width + 10); g.fillStyle = '#ffb60a'; g.beginPath(); g.roundRect(x - w / 2, y - 10, w, 20, 4); g.fill(); g.fillStyle = '#1a1200'; g.fillText(s, x, y + 1);
   }
 }
-export const keyLabel = c => ({ Space: '␣', Backspace: '⌫', ShiftLeft: '⇧', Enter: '⏎', Escape: 'esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.' })[c] || c.replace(/^Key|^Digit/, '');
+export const keyLabel = c => ({ Space: 'space', Backspace: '⌫', ShiftLeft: '⇧', Enter: '⏎', Escape: 'esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Comma: ',', Period: '.' })[c] || c.replace(/^Key|^Digit/, '');
 
 export class Scene {
   constructor(el, machine, opts = {}) {
@@ -99,8 +99,8 @@ export class Scene {
     const lamp = (x, y, z, w, h, i) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(i, i, i), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
     lamp(-5, 8, -6, 7, 3, 9); lamp(6, 7, 3, 2, 7, 4); lamp(0, 9, 5, 9, 1, 3);
     this.s.environment = pm.fromScene(room, 0.03).texture; this.s.environmentIntensity = 0.55; pm.dispose();
-    const sun = this.sun = new T.DirectionalLight(0xfff4e2, 2.1); sun.position.set(-6, 15, -5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
-    Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 4, far: 34 }); this.s.add(sun, new T.HemisphereLight(0xdfe9e4, 0x3a3733, 0.75));
+    const sun = this.sun = new T.DirectionalLight(0xfff4e2, 2.1); sun.position.set(-6, 15, -5); sun.castShadow = true; sun.shadow.mapSize.set(4096, 3072); sun.shadow.radius = 5; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02;
+    Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 13, bottom: -11, near: 2, far: 40 }); this.s.add(sun, new T.HemisphereLight(0xdfe9e4, 0x3a3733, 0.75));
   }
   mesh(g, m, x = 0, y = 0, z = 0, cast = true) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = true; this.s.add(o); return o; }
   body() {
@@ -115,7 +115,6 @@ export class Scene {
       const sh = new T.Shape(); sh.moveTo(0, -d / 2 + 0.1); sh.bezierCurveTo(0.5 * s, -d / 2 + 0.1, 0.62 * s, -d / 2 + 0.2, 0.6 * s, -d / 4); sh.lineTo(0.42 * s, d / 2 - 0.35); sh.quadraticCurveTo(0.4 * s, d / 2, 0.1 * s, d / 2); sh.lineTo(0, d / 2);
       const g = block(0, 0, 0.3, 0, 0.07, sh); this.mesh(g, dark, cx + s * (w / 2) - s * 0.63 + (s > 0 ? 0 : 0), -0.16, cz).scale.set(1, 1, 1);
     }
-    const desk = this.mesh(new T.PlaneGeometry(80, 60), new T.ShadowMaterial({ opacity: 0.34 }), 0, -1.55, 0, false); desk.rotation.x = -Math.PI / 2;
     this.reprint();
   }
   reprint(o = {}) { Object.assign(this.opts, o); print(this.paper.getContext('2d'), this.opts); this.printing.needsUpdate = true; this.dirty = true; }

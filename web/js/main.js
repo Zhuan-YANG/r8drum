@@ -5,13 +5,14 @@ import { Coach } from './coach.js';
 import { Hands } from './hands.js';
 import { HandsView, LOOKS } from './handmesh.js';
 import { Controls } from './gamepad.js';
+import { Decor, SURFACES, THINGS } from './decor.js';
 import * as P from './panel.js';
 import { lang, setLang, onLang, t, pick } from './strings.js';
 
 const $ = s => document.querySelector(s), test = new URLSearchParams(location.search).has('test');
 const m = new Machine(), scene = new Scene($('#panel'), m, { lang, keep: test }), input = new Input(scene, m), coach = new Coach($('#coach'), m, scene);
-const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands);
-Object.assign(globalThis, { r8: { hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
+const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands), decor = new Decor(scene, m);
+Object.assign(globalThis, { r8: { decor, hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
 
 // ---- language, pages
 $('#lang').onclick = () => setLang(lang === 'zh' ? 'en' : 'zh');
@@ -82,8 +83,15 @@ $('#out').onclick = e => { if (e.target.value) { m.listen(e.target.value); press
 $('#vol').oninput = e => { m.volume = e.target.value ** 2; m.listen(m.monitor); }; m.volume = $('#vol').value ** 2;
 $('#tape').onchange = e => scene.reprint({ tape: e.target.checked }); $('#letters').onchange = e => scene.reprint({ letters: e.target.checked }); $('#hold').onchange = e => { input.lockMode = e.target.checked; if (!input.lockMode) input.release(); };
 
+// ---- the table it lies on, and what stands there
+const table = $('#table'), things = $('#things');
+for (const [k, s] of Object.entries(SURFACES)) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.innerHTML = `<i style="background: ${s.chip}"></i><span></span>`; b.onclick = () => { decor.surface(k); desk(); }; table.append(b); }
+for (const k in THINGS) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.onclick = () => { decor.put(k, !decor.store.on[k]); desk(); }; things.append(b); }
+function desk() { for (const b of table.children) { b.setAttribute('aria-pressed', b.value === decor.store.surface); b.lastChild.textContent = pick(SURFACES[b.value].name); } for (const b of things.children) { b.setAttribute('aria-pressed', !!decor.store.on[b.value]); b.textContent = pick(THINGS[b.value].name); } }
+onLang(desk);
+
 // ---- every frame
 let last = performance.now();
-function frame(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (here) { if (view.o.visible) { pads.tick(dt, now); hands.advance(dt); view.update(); hands.hands.forEach((h, i) => label(h, marks[i])); } scene.frame(dt); } requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (here) { if (view.o.visible) { pads.tick(dt, now); hands.advance(dt); view.update(); hands.hands.forEach((h, i) => label(h, marks[i])); } decor.frame(dt); scene.frame(dt); } requestAnimationFrame(frame); }
 new ResizeObserver(() => scene.resize()).observe(scene.el.parentElement);
 page(); show(); requestAnimationFrame(frame);

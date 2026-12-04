@@ -12,7 +12,7 @@ const ARMLEN = 2.4;                                         // of the forearm in
 export const LOOKS = {
   rubber: { name: ['粉色橡胶', 'Pink rubber'], fat: 1, melt: 0.2, skin: 0xe8707c, deep: 0xb93f57, nail: 0xffc9c4, crease: 0.5, material: { roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.28, sheen: 0.4, sheenColor: 0xff9aa0, sheenRoughness: 0.5 } },
   glove: { name: ['老动画手套', 'Cartoon glove'], fat: 1.22, melt: 0.15, skin: 0xf6f3ea, deep: 0xd9d3c6, nail: 0, crease: 0, cuff: true, arm: 0x141416, material: { roughness: 0.75 } },
-  jelly: { mat: { value: new T.Color(0x24352e) }, name: ['果冻', 'Jelly'], fat: 1.06, melt: 0.3, skin: 0xb6f04a, deep: 0x6fd12a, nail: 0, crease: 0, glow: 0.2, material: { roughness: 0.1, transmission: 0.9, thickness: 0.7, ior: 1.3, attenuationColor: 0xa6ee3c, attenuationDistance: 2.2, clearcoat: 1, clearcoatRoughness: 0.04 } },
+  jelly: { name: ['果冻', 'Jelly'], fat: 1.06, melt: 0.3, skin: 0xb6f04a, deep: 0x6fd12a, nail: 0, crease: 0, glow: 0.2, material: { roughness: 0.1, transmission: 0.9, thickness: 0.7, ior: 1.3, attenuationColor: 0xa6ee3c, attenuationDistance: 2.2, clearcoat: 1, clearcoatRoughness: 0.04 } },
 };
 
 // ---- the sculpture. Fingers are spread wide here so that they don't melt together; the simulation closes the hand
@@ -152,9 +152,9 @@ function skinMaterial(look) {
       { float t = vInfo.x, up = vInfo.y, d = 0.;
         ${look.crease ? `for (int i = 0; i < 2; i++) { float c = i == 0 ? .43 : .72; for (int k = -1; k < 2; k++) { float e = (t - c - float(k) * .03 - .006 * float(k) * up) / .006; d += exp(-e * e) * (k == 0 ? 1. : .6); } } d *= smoothstep(.1, .6, abs(up)) * ${look.crease.toFixed(2)}; diffuseColor.rgb *= 1. - .55 * min(1., d);` : ''}
         ${look.cuff ? `float s = 0.; for (int i = 0; i < 3; i++) { float x = float(i - 1) * .36; vec2 a = vec2(x * 1.08, -.62), b = vec2(x * .8, .22), p = vInfo.zw, ab = b - a; float h = clamp(dot(p - a, ab) / dot(ab, ab), 0., 1.); float w = .028 + .022 * sin(3.14 * h); s = max(s, 1. - smoothstep(w, w + .018, distance(p, a + h * ab))); } if (vInfo.y > -1.5 && vN > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.02), s);` : ''} }`);
-    if (look.glow) {                                        // light gets caught in it, most where it is seen edge on; and where there is only the page behind, the colour of the page
-      s.uniforms.mat = look.mat; s.fragmentShader = 'uniform vec3 mat;\n' + s.fragmentShader.replace('#include <transmission_fragment>', `#include <transmission_fragment>
-        totalDiffuse += mat * (1. - transmitted.a) * diffuseColor.rgb * .3; material.transmissionAlpha = 1.; { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); totalDiffuse += diffuseColor.rgb * (${look.glow.toFixed(2)} + .45 * rim * rim); }`);
+    if (look.glow) {                                        // light gets caught in it, most where it is seen edge on
+      s.fragmentShader = s.fragmentShader.replace('#include <transmission_fragment>', `#include <transmission_fragment>
+        { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); totalDiffuse += diffuseColor.rgb * (${look.glow.toFixed(2)} + .45 * rim * rim); }`);
     }
     if (look.cuff) { s.vertexShader = 'attribute float back; varying float vN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vN = back;'); s.fragmentShader = 'varying float vN;\n' + s.fragmentShader; }
   };
