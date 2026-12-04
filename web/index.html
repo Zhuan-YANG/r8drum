@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R8DRUM</title>
+<meta name="description" content="R8DRUM, a drum machine for the Zoom R8, playable in the browser: the real program, its display and its sounds.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b1c1e'/%3E%3Crect x='3' y='4' width='10' height='8' fill='%23ffb30a'/%3E%3Cpath d='M5 6h2v4H5zM9 6h2v2H9z' fill='%233b2200'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header>
+  <a class="mark" href="#play">R8DRUM</a>
+  <nav id="tabs">
+    <a href="#play" data-zh="演奏" data-en="Play"></a>
+  </nav>
+  <button id="lang" type="button" aria-label="中文 / English"></button>
+</header>
+
+<main id="play" class="page">
+  <section id="stage">
+    <canvas id="panel" tabindex="0" aria-label="Zoom R8"></canvas>
+    <div id="tip" hidden></div>
+    <div id="fault" hidden></div>
+  </section>
+  <section id="dock">
+    <div class="screen"><canvas id="lcd" width="396" height="204" aria-hidden="true"></canvas></div>
+    <div class="coach" id="coach"></div>
+    <div class="desk" id="desk">
+      <div class="row">
+        <span class="label" data-zh="听" data-en="Listen to"></span>
+        <span class="seg" id="out"><button type="button" value="main" data-zh="线路输出" data-en="Line out"></button><button type="button" value="phones" data-zh="耳机" data-en="Phones"></button></span>
+      </div>
+      <label class="row"><span class="label" data-zh="音量" data-en="Volume"></span><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <label class="row check"><input type="checkbox" id="tape" checked><span data-zh="功能标签" data-en="Labels for R8DRUM"></span></label>
+      <label class="row check"><input type="checkbox" id="letters"><span data-zh="电脑键盘对应的键" data-en="Computer keys"></span></label>
+      <label class="row check"><input type="checkbox" id="hold"><span data-zh="点一下就锁住按键" data-en="A click locks a key down"></span></label>
+    </div>
+  </section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

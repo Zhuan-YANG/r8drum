@@ -1,0 +1,68 @@
+// The whole instrument runs here, in the audio thread: the engine, the panel's logic, the LCD and the card. The page only sends what the hands
+// do and shows what comes back (js/machine.js has the other end).
+import { Disk } from './disk.js';
+
+class Drum extends AudioWorkletProcessor {
+  constructor({ processorOptions: o }) {
+    super();
+    this.disk = new Disk({ changed: (name, blocks, i, data) => this.port.postMessage({ t: 'piece', name, blocks, i, data }, [data.buffer]) });
+    for (const [name, blocks, pieces] of o.files || []) this.disk.add(name, blocks, pieces);
+    // the bytes are sent, not the module: not every browser can send those into a worklet
+    this.x = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), { env: this.disk.imports() }).exports;
+    this.disk.attach(this.x.memory);
+    this.x.web_init(sampleRate);
+    this.frames = 0; this.n = 0; this.busy = 0; this.cpu = 0; this.told = 0; this.level = [0, 0];
+    for (const [f, v] of (o.faders || []).entries()) this.x.web_fader(f, v);
+    this.x.web_balance(o.balance || 0);
+    if (o.project) this.x.web_open_last(0) || this.x.web_new_project(0);
+    this.disk.flush();
+    this.port.onmessage = e => this.take(e.data);
+    this.port.postMessage({ t: 'up', presets: Array.from({ length: this.x.web_presets() }, (_, i) => this.text(this.x.web_preset_name(i))), samples: Array.from({ length: 128 }, (_, i) => this.text(this.x.web_sample_name(i))) });
+  }
+  text(p) { const b = new Uint8Array(this.x.memory.buffer); let s = ''; while (b[p]) s += String.fromCharCode(b[p++]); return s; }
+  get ms() { return Math.floor(this.frames * 1000 / sampleRate); }
+  take(m) {
+    const x = this.x;
+    switch (m.t) {
+      case 'key': x.web_key(m.id, m.down, this.ms); break;
+      case 'pad': x.web_pad(m.pad, m.vel, this.ms); break;
+      case 'fader': x.web_fader(m.fader, m.v); break;
+      case 'wheel': x.web_wheel(m.d); break;
+      case 'balance': x.web_balance(m.v); break;
+      case 'metro': x.web_metro_phones(m.v); break;
+      case 'midi': x.web_midi_in(m.p); break;
+      case 'note': x.web_note(m.trk, m.note, m.pitch, m.vel); break;
+      case 'preset': x.web_preset(m.trk, m.n); break;
+      case 'sample': x.web_sample(m.trk, m.n); break;
+      case 'off': x.web_off(this.ms); this.disk.flush(); this.port.postMessage({ t: 'off' }); this.dead = true; break;
+    }
+  }
+  process(_, outputs) {
+    if (this.dead) return false;
+    const t0 = Date.now(), [main, phones] = outputs, n = main[0].length;
+    for (let o = 0; o + 32 <= n; o += 32) {
+      this.x.web_poll(this.ms);
+      const b = new Float32Array(this.x.memory.buffer, this.x.web_render(), 128);
+      for (let c = 0; c < 2; c++) {
+        main[c].set(b.subarray(32 * c, 32 * c + 32), o);
+        if (phones) phones[c].set(b.subarray(64 + 32 * c, 96 + 32 * c), o);
+      }
+      this.frames += 32;
+    }
+    for (let c = 0; c < 2; c++) { let m = this.level[c] * 0.97; for (let i = 0; i < n; i += 4) m = Math.max(m, Math.abs(main[c][i])); this.level[c] = m; }
+    this.busy += Date.now() - t0;                           // whole milliseconds, but right on average
+    if (this.frames % (sampleRate >> 5 << 5) < n) { this.cpu = Math.round(100 * this.busy / 1000); this.busy = 0; }
+    if (++this.n % 6 === 0) this.tell();
+    return true;
+  }
+  tell() {                                                  // about 57 times a second
+    const x = this.x, rows = this.n % 12 === 0 ? x.web_draw(Math.min(99, this.cpu)) : 0, mem = x.memory.buffer;
+    const s = { t: 'state', ms: this.ms, lights: new Uint8Array(mem, x.web_lights(this.ms), 10).slice(), info: new Int32Array(mem, x.web_info(), 11).slice(), level: this.level.slice(), cpu: this.cpu };
+    if (rows) s.screen = new Uint8Array(mem, x.web_screen(), 1024).slice();
+    const out = []; for (let p; (p = x.web_midi_out());) out.push(p >>> 0);
+    if (out.length) s.midi = out;
+    if (this.n % 60 === 0) { this.disk.flush(); s.project = this.text(x.web_project()); }
+    this.port.postMessage(s);
+  }
+}
+registerProcessor('r8drum', Drum);

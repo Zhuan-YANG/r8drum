@@ -1,0 +1,71 @@
+// Lessons that watch what the player does: each step says one thing, points at the controls for it, and goes on by itself when it is done.
+import { t, pick, onLang } from './strings.js';
+import { led } from './panel.js';
+import { INFO } from './machine.js';
+
+const on = (s, k) => led.status(s.lights, k) !== 0, orange = (s, k) => led.status(s.lights, k) === 3;
+const K = { MUTE: 0x27, PATTERN: 0x07, F1: 0x0A, STEP: k => k < 4 ? 0x0F + k : 0x15 + k };
+const DROP = [0, 2, 5], DROPMASK = 0x25;
+
+// The performance of GUIDE.zh.md: what to do depends on where the music is
+function demo(m) {
+  const s = m.state, i = s.info, bar = i[INFO.POS] / 16, mute = i[INFO.MUTE] & DROPMASK, play = i[INFO.PLAYING] > 0;
+  if (i[INFO.PATTERN] > 0) return { say: ['这个教程用第一个 pattern。按住 <b>PATTERN</b> 敲 <b>PAD 1</b> 回到 A1。', 'This one uses the first pattern. Hold <b>PATTERN</b> and hit <b>PAD 1</b> to go back to A1.'], point: m.down.has(K.PATTERN) ? ['PAD1'] : ['RHYTHM'] };
+  if (!play) return { say: ['按 <b>PLAY</b>。8 小节，正好 15 秒。', 'Press <b>PLAY</b>. Eight bars, exactly 15 seconds.'], point: ['PLAY'], why: ['先听一遍也可以，什么都不用按。', 'Just listening the first time is fine too.'] };
+  const pads = want => DROP.filter(p => !!(mute >> p & 1) !== want).map(p => 'PAD' + (p + 1)), mutes = want => m.down.has(K.MUTE) ? ['REPEAT', ...pads(want)] : ['REPEAT'];
+  if (bar >= 3.4 && bar < 6.5 && mute !== DROPMASK) return { say: ['按住 <b>MUTE</b>，敲 <b>PAD 1</b> <b>3</b> <b>6</b>，松开。', 'Hold <b>MUTE</b>, hit <b>PAD 1</b> <b>3</b> <b>6</b>, let go.'], point: mutes(true), why: ['Break：kick、闭镲和贝斯消失，和弦变长。', 'The break: kick, hat and bass are gone, the chords get long.'] };
+  if (bar >= 5.6 && bar < 7.85) return m.down.has(K.F1) ? { say: ['继续按住 <b>FILL</b>。', 'Keep holding <b>FILL</b>.'], point: ['F1'], why: ['军鼓滚奏越来越密。耳机里第 8 小节有三声提示。', 'The snare roll gets denser. In the headphones, three cues in bar 8.'] } : { say: ['按住 <b>FILL</b> 不放。', 'Hold <b>FILL</b>.'], point: ['F1'], why: ['第 7、8 小节：军鼓开始滚。', 'Bars 7 and 8: the snare starts to roll.'] };
+  if ((bar >= 7.85 || bar < 3.4) && (mute || m.down.has(K.F1))) return { say: ['松开 <b>FILL</b>，按住 <b>MUTE</b> 再敲 <b>PAD 1</b> <b>3</b> <b>6</b>。', 'Let go of <b>FILL</b>, hold <b>MUTE</b> and hit <b>PAD 1</b> <b>3</b> <b>6</b> again.'], point: mutes(false), why: ['Drop：全部回来。', 'The drop: everything comes back.'] };
+  return bar < 3.4 ? { say: ['听第 1 到 4 小节。第 4 小节末要动手。', 'Listen to bars 1 to 4. Your turn comes at the end of bar 4.'], point: [], why: ['动作比小节线早一点点，像打鼓一样。', 'Be a little earlier than the bar line, as on a drum.'] } : { say: ['漂亮。等第 7 小节。', 'Nice. Wait for bar 7.'], point: [] };
+}
+export const lessons = [
+  { name: ['15 秒演奏', '15 second set'], live: demo, bars: true },
+  { name: ['做一个 beat', 'Make a beat'], steps: [
+    { say: ['按住 <b>PATTERN</b> 敲 <b>PAD 2</b>，换到空的 pattern A2。', 'Hold <b>PATTERN</b> and hit <b>PAD 2</b>: the empty pattern A2.'], why: ['播放中会等当前 pattern 走完。', 'While playing it waits for the end of the pattern.'], point: m => m.down.has(K.PATTERN) ? ['PAD2'] : ['RHYTHM'], done: m => m.state.info[INFO.PATTERN] > 0 },
+    { say: ['敲 <b>PAD 1</b>：选中 kick。', 'Hit <b>PAD 1</b>: the kick is selected.'], point: () => ['PAD1'], done: (m, e) => e.pads.has(0) && m.state.info[INFO.TRACK] === 0 },
+    { say: ['按 <b>STEP 1</b> 和 <b>STEP 4</b>。灯亮就是有声音。', 'Press <b>STEP 1</b> and <b>STEP 4</b>. A light is a note.'], point: m => [0, 3].filter(k => !on(m.state, k)).map(k => 'ST' + (k + 1)), done: m => on(m.state, 0) && on(m.state, 3) },
+    { say: ['按 <b>PLAY</b>。', 'Press <b>PLAY</b>.'], point: () => ['PLAY'], done: m => m.state.info[INFO.PLAYING] > 0 },
+    { say: ['敲 <b>PAD 2</b> 选军鼓，再按 <b>STEP 5</b>。', 'Hit <b>PAD 2</b> for the snare, then press <b>STEP 5</b>.'], point: m => m.state.info[INFO.TRACK] === 1 ? ['ST5'] : ['PAD2'], done: m => m.state.info[INFO.TRACK] === 1 && on(m.state, 4) },
+    { say: ['敲 <b>PAD 3</b> 选闭镲，按 <b>STEP 1 3 5 7</b>。', 'Hit <b>PAD 3</b> for the hat, press <b>STEPS 1 3 5 7</b>.'], point: m => m.state.info[INFO.TRACK] === 2 ? [0, 2, 4, 6].filter(k => !on(m.state, k)).map(k => 'ST' + (k + 1)) : ['PAD3'], done: m => m.state.info[INFO.TRACK] === 2 && [0, 2, 4, 6].every(k => on(m.state, k)) },
+    { say: ['后半小节在下一页：按 <b>页 ▶</b>（F4），自己填。', 'The second half of the bar is on the next page: press <b>PAGE ▶</b> (F4) and fill it yourself.'], point: () => ['F4'], done: (m, e) => e.keys.has(0x0D) },
+    { say: ['这就是一个 beat。会自动存在这个浏览器里。', 'That is a beat. It is saved in this browser by itself.'], end: true, point: () => [] },
+  ] },
+  { name: ['只改一步', 'Change one step'], steps: [
+    { say: ['按 <b>SRC</b>：推子现在是这条轨的声音。', 'Press <b>SRC</b>: the faders are now this track’s sound.'], point: () => ['SOFT1'], done: (m, e) => e.keys.has(0x23) },
+    { say: ['<b>按住</b>一个亮着的 STEP 不放。', '<b>Hold</b> a lit STEP and don’t let go.'], why: ['用鼠标时，右键点一下就能锁住它。', 'With a mouse, the right button locks it down.'], point: m => { const k = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => on(m.state, k)); return k.length ? ['ST' + (k[0] + 1)] : ['ST1']; }, done: m => [0, 1, 2, 3, 4, 5, 6, 7].some(k => m.down.has(K.STEP(k))) },
+    { say: ['按着它，推 <b>推子 1</b>：只有这一步的音高变了。', 'While you hold it, move <b>FADER 1</b>: only this step changes its pitch.'], point: () => ['FADER1'], done: m => [0, 1, 2, 3, 4, 5, 6, 7].some(k => m.down.has(K.STEP(k)) && orange(m.state, k)) },
+    { say: ['松开。橙色的灯表示这一步锁了参数。', 'Let go. An orange light: this step has a lock.'], point: () => [], done: m => ![0, 1, 2, 3, 4, 5, 6, 7].some(k => m.down.has(K.STEP(k))) },
+    { say: ['每个推子都能这样锁。FLT 页的 <b>推子 1</b> 是滤波器，试试。', 'Every fader can be locked like this. On the FLT page <b>FADER 1</b> is the filter: try it.'], end: true, point: () => ['SOFT2'] },
+  ] },
+];
+
+export class Coach {
+  constructor(el, machine, scene) {
+    this.el = el; this.m = machine; this.s = scene; this.n = 0; this.i = 0; this.seen();
+    machine.addEventListener('key', e => { if (e.detail.down) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel) this.e.pads.add(e.detail.pad); });
+    machine.addEventListener('state', () => this.tick()); machine.addEventListener('power', () => this.tick()); onLang(() => this.build());
+  }
+  seen() { this.e = { keys: new Set(), pads: new Set() }; }
+  build() {
+    this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
+    this.say = this.el.querySelector('.say'); this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null;
+    this.go.onclick = () => this.m.power(true).catch(() => {});
+    for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { this.n = +b.value; this.i = 0; this.seen(); this.build(); };
+    this.el.querySelectorAll('.lessons button').forEach((b, i) => b.setAttribute('aria-pressed', i === this.n));
+    const l = lessons[this.n];
+    this.track.innerHTML = l.bars ? `<div class="bars">${[1, 2, 3, 4, 5, 6, 7, 8].map(b => `<span class="${b > 4 ? 'act' : ''}">${b}${b === 5 ? ' ' + t('静音 1 3 6', 'mute 1 3 6') : b === 7 ? ' FILL' : ''}</span>`).join('')}<i hidden></i></div>` : `<div class="steps">${l.steps.map(() => '<i></i>').join('')}</div>`;
+    this.tick();
+  }
+  tick() {
+    const m = this.m, l = lessons[this.n]; let now;
+    this.go.hidden = m.on; this.track.hidden = !m.on;
+    if (!m.on) now = { say: [m.starting ? '……' : '这是真的 R8DRUM 程序，跑在浏览器里。翻开 <b>POWER</b>，或者按下面的按钮。', m.starting ? '…' : 'This is the real R8DRUM program, running in your browser. Flip <b>POWER</b>, or use the button.'], point: ['POWER'] };
+    else if (l.live) { now = l.live(m); const i = this.track.querySelector('i'), p = m.state.info[INFO.POS]; i.hidden = p < 0; i.style.left = p / 1.28 + '%'; }
+    else {
+      let s = l.steps[this.i]; if (!s.end && s.done(m, this.e)) { this.i++; this.seen(); s = l.steps[this.i]; }
+      now = { ...s, point: s.point(m) }; this.track.querySelectorAll('i').forEach((e, k) => e.className = k < this.i || s.end ? 'done' : k === this.i ? 'now' : '');
+    }
+    this.s.point(this.quiet ? [] : now.point);
+    const h = pick(now.say) + (now.why ? `<span class="why">${pick(now.why)}</span>` : ''); if (h !== this.was) { this.was = h; this.say.innerHTML = h; }
+  }
+}

@@ -26,6 +26,14 @@ void EXPORT(web_init)(u32 fs)
     app_init(&E, &m, fs, KIT_DEMO_BPM, 0, 0);
 }
 int  EXPORT(web_open_last)(u32 ms) { return app_open_last(ms); }
+/* Nobody else's card is in a browser, so the first project is made without asking: what a visitor plays is there the next time. 1: done */
+int  EXPORT(web_new_project)(u32 ms)
+{
+    char n[PJ_NAME]; pj_state_t st = *ui_state();
+    (void)ms; return pj_next_name(n) == PJ_OK && pj_create(n, &st, 0) == PJ_OK;                       /* the patterns in memory follow by themselves */
+}
+static u32 off_ms; static u32 off_clock(void) { return off_ms++; }
+void EXPORT(web_off)(u32 ms) { off_ms = ms; if (pj_name()[0]) pj_flush(ui_pattern_now(), ui_state(), off_clock); }         /* the power switch: the R8 saves before it goes off */
 /* The sound: DM_BLK frames, the four buses one after the other: line out left, right, headphones left, right */
 float *EXPORT(web_render)(void) { app_render(&E, master, balance, out); return out[0]; }
 
@@ -52,6 +60,8 @@ s32 *EXPORT(web_info)(void)
     info[INFO_PLAYING] = E.seq.running; info[INFO_BPM10] = (s32)ctl_bpm10; info[INFO_PATTERN] = ui_pattern_now(); info[INFO_TRACK] = ui_track();
     info[INFO_VOICES] = (s32)E.active; info[INFO_PROJECT] = pj_status(); info[INFO_GHOSTS] = (s32)ui_ghosts(); info[INFO_MUTE] = (s32)E.mute;
     info[INFO_STEP] = E.seq.running ? seq_step(&E.seq, ui_track()) : -1;
+    info[INFO_POS] = E.seq.running && E.seq.now >= E.seq.start ? (s32)((E.seq.now - E.seq.start) >> 40) : -1;               /* steps since the pattern began its round */
+    info[INFO_REC] = E.rec;
     return info;
 }
 const char *EXPORT(web_project)(void) { return pj_name(); }

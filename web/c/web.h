@@ -2,9 +2,11 @@
 #define WEB_H
 /* See web.c. The order of INFO_ is also in js/machine.js */
 #include "dm.h"
-enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_N };
+enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_POS, INFO_REC, INFO_N };
 void web_init(u32 fs);
 int  web_open_last(u32 ms);
+int  web_new_project(u32 ms);
+void web_off(u32 ms);
 float *web_render(void);
 void web_key(int id, int down, u32 ms);
 void web_pad(int pad, int strike, u32 ms);

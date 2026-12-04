@@ -33,4 +33,8 @@ const again = new Disk(); for (const [n, blocks, i, d] of saved.values()) (again
 const z = machine(again); check('a fresh machine opens the project that was used last, with the step in it', z.web_open_last(5) === 1 && z.web_trig(0, 2) === (before ? 0 : 1));
 const file = disk.get('P01'), other = new Disk(); other.put('P01', file); const q = machine(other);
 check(`the file (${file.length} bytes) starts as on the R8's card and can be brought back whole`, String.fromCharCode(...file.slice(0, 4)) === 'R8DP' && q.web_open_last(5) === 1 && q.web_trig(0, 2) === (before ? 0 : 1));
+// the first visit to the page: a project is made at power-on, and what is in memory must stay there
+const fresh = new Disk(), f = machine(fresh); check('at the first start a project is made and the demo still plays', f.web_open_last(0) === 0 && f.web_new_project(0) === 1);
+f.web_key(0x21, 1, 1); let top = 0; for (let b = 0; b < 3000; b++) { f.web_poll(b >> 1); for (const v of new Float32Array(f.memory.buffer, f.web_render(), 128)) top = Math.max(top, Math.abs(v)); } check(`with sound (${top.toFixed(2)})`, top > 0.2);
+f.web_off(5000); const back = machine(fresh); check('after the power switch it is there again', back.web_open_last(0) === 1 && [0, 4, 8, 12].some(k => back.web_trig(0, k)));
 if (fails) throw new Error(fails + ' failed');
