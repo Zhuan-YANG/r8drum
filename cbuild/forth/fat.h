@@ -28,6 +28,8 @@ void fat_copy(fat_ent *d, const fat_ent *s);           /* (the runtime library h
    from buf (word aligned, readable up to the next 512-byte boundary). Only free clusters and an unused directory
    slot are written; FAT_EXISTS if the name exists, FAT_TOOBIG if the card or directory is full. */
 int fat_create(const fat_ent *dir, const char *name83, const void *buf, u32 size, void (*poll)(void));
+/* The same without writing any data: the file's clusters keep what was in them before. For a file that fat_write_some fills later. */
+int fat_reserve(const fat_ent *dir, const char *name83, u32 size);
 /* Create a folder in dir (name83 as above): one cluster with "." and "..", then the directory entry, in the same
    safe order as fat_create. Uses DDR 0xC0388000 (one cluster, up to 64 KB) as scratch. */
 int fat_mkdir(const fat_ent *dir, const char *name83);
@@ -46,6 +48,12 @@ int fat_map(const fat_ent *e, fat_map_t *m, fat_ext *ext, u32 max);
 int fat_read_some(const fat_map_t *m, u32 off, void *dst, u32 n, u32 max_blocks, u32 *got);
 /* Read exactly n bytes at off (FAT_TOOBIG if that runs past the end), in runs of up to 128 blocks. */
 int fat_read_at(const fat_map_t *m, u32 off, void *dst, u32 n);
+
+/* Overwrite part of a mapped file, in place: only its own data blocks change, never the FAT or a directory. off and n are multiples of
+   512, src is word aligned. Starts one command of at most 128 blocks within one run of clusters and returns without waiting for the card;
+   *put = bytes taken. FAT_AGAIN: the card is still programming the last one, call again. sd_busy() tells when the last one is safe. The
+   caller makes sure that the map still belongs to the card in the slot. */
+int fat_write_some(const fat_map_t *m, u32 off, const void *src, u32 n, u32 *put);
 
 /* Streaming writer: one new file written in bounded steps while other work goes on (recording while audio plays).
    Nothing reaches the FAT or the directory until fat_wclose, in the same safe order as fat_create (data, then the

@@ -13,7 +13,9 @@ cc -std=gnu99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o ou
 ./out/test_voice
 cc -std=c99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/test_control test_control.c control.c engine.c strip.c fm.c kit.c seq.c pattern.c params.c -lm
 ./out/test_control
-cc -std=c99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/test_ui test_ui.c ui.c control.c engine.c strip.c fm.c kit.c seq.c pattern.c params.c -lm
+cc -std=gnu99 -O2 -Wall -Wno-misleading-indentation -fsanitize=undefined -fno-sanitize-recover -o out/test_project test_project.c project.c kit.c engine.c strip.c fm.c seq.c pattern.c params.c -lm
+./out/test_project
+cc -std=gnu99 -O2 -Wall -Wno-misleading-indentation -fsanitize=undefined -fno-sanitize-recover -o out/test_ui test_ui.c ui.c project.c control.c engine.c strip.c fm.c kit.c seq.c pattern.c params.c -lm
 ./out/test_ui
 cc -std=c99 -O2 -Wall -Wextra -o out/host host.c engine.c strip.c fm.c kit.c seq.c pattern.c params.c -lm
 ./out/host out/main.wav out/phones.wav 16

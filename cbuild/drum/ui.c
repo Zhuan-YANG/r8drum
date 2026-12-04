@@ -64,13 +64,14 @@ static const struct { const char *name, *full; s16 lo, hi; } vt[] = {
 static const s8 fsrc[2][2][8] = {
     { { S_TUNE, S_START, S_END, S_LOOP, S_PENV, S_PDEC, S_FADEIN, S_VSTART }, { S_XFADE, S_VTUNE, S_JITTER, S_WIDTH, -1, -1, -1, -1 } },
     { { F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB, -1 }, { F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC } } };
-static const s8 fpage[6][8] = {
+static const s8 fpage[7][8] = {
     { P_CUTOFF, P_RESO, P_FENV, -1, P_FATK, P_FDEC, P_FSUS, P_FREL }, { P_ATK, P_DEC, P_SUS, P_REL, P_LEVEL, P_PAN, P_VEL, -1 },
     { P_DRIVE, P_BITS, P_SRR, P_CHO, P_DLY, P_REV, -1, -1 },          { P_LSPEED, P_LDEPTH, P_LPHASE, P_LFADE, -1, -1, -1, -1 },
-    { V_PROB, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, -1, -1 },         { V_SWING, V_QUANT, -1, -1, -1, -1, -1, -1 } };
+    { V_PROB, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, -1, -1 },         { V_SWING, V_QUANT, -1, -1, -1, -1, -1, -1 },
+    { -1, -1, -1, -1, -1, -1, -1, -1 } };
 static const s8 lsrc[2][5] = { { S_SAMPLE, S_MODE, -1, -1, -1 }, { V_PRESET, F_ALGO, -1, -1, -1 } };
-static const s8 lpage[6][5] = { { P_FTYPE, -1, -1, -1, -1 }, { P_VOICE, -1, -1, -1, -1 }, { P_ROUTE, P_CHOKE, -1, -1, -1 }, { P_LDEST, P_LWAVE, P_LTRIG, P_LSYNC, -1 },
-    { V_COND, -1, -1, -1, -1 }, { V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI } };
+static const s8 lpage[7][5] = { { P_FTYPE, -1, -1, -1, -1 }, { P_VOICE, -1, -1, -1, -1 }, { P_ROUTE, P_CHOKE, -1, -1, -1 }, { P_LDEST, P_LWAVE, P_LTRIG, P_LSYNC, -1 },
+    { V_COND, -1, -1, -1, -1 }, { V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI }, { -1, -1, -1, -1, -1 } };
 static int is_fm(void) { return T()->engine == ENG_FM; }
 static int page_param(int f) { return pgsel < PG_FLT ? fsrc[is_fm()][pgsel][f] : fpage[pgsel - PG_FLT][f]; }
 static int list_param(int i) { return i < 0 || i > 4 ? -1 : pgsel < PG_FLT ? lsrc[is_fm()][i] : lpage[pgsel - PG_FLT][i]; }
@@ -215,6 +216,66 @@ static int phantom(int id)
         for (int c2 = 0; c2 < 5; c2++) if (c2 != c && bit(raw, 5 * r2 + c) + bit(raw, 5 * r + c2) + bit(raw, 5 * r2 + c2) >= 2) return 1;
     return 0;
 }
+/* ---- projects */
+static pj_state_t ST; static int busy_pct = -1; void (*ui_progress_hook)(int percent);
+static char plist[99][PJ_NAME]; static int pn, psel;     /* the PROJECT page: the projects on the card, the one chosen */
+const pj_state_t *ui_state(void)
+{
+    ST.bpm10 = (u16)ctl_bpm10; ST.cur = (u8)cur; ST.mute = (u8)E->mute; ST.quant = (u8)E->quant; ST.scale = (u8)scale; ST.oct = (s8)oct; ST.shift = (s8)shift;
+    ST.clk_in = ctl_cfg.clk_in; ST.clk_out = ctl_cfg.clk_out; ST.note_in = ctl_cfg.note_in; ST.cc_in = ctl_cfg.cc_in; ST.note_out = ctl_cfg.note_out; ST.pad = ctl_cfg.pad;
+    return &ST;
+}
+static void show_pattern(int n);
+static void forget(void);
+void ui_progress(int percent) { busy_pct = percent; }
+static void hook(int p) { if (ui_progress_hook) ui_progress_hook(p); else ui_progress(p); }
+static const char *why(int r) { static const char *const t[9] = { "", "NO CARD, OR IN USE", "NOT ON THE CARD", "EXISTS ALREADY", "THE CARD IS FULL", "CARD ERROR", "ANOTHER PROJECT", "NOT A PROJECT", "FROM A NEWER VERSION" }; return t[r < 0 || r > 8 ? PJ_IO : r]; }
+static int tell(int r, u32 ms) { busy_pct = -1; if (r) ui_message(why(r), ms); return !r; }
+static void look(void) { pn = pj_status() == PJ_NONE || pio_ready() ? pio_list(plist, 99) : 0; if (pn < 0) pn = 0; psel = 0; for (int i = 0; i < pn; i++) { int k = 0; const char *n = pj_name(); while (plist[i][k] && plist[i][k] == n[k]) k++; if (!plist[i][k] && !n[k]) psel = i; } pj_moved(); }
+int ui_load(const char *name, u32 ms)
+{
+    char t[32];
+    if (!tell(pj_open(name, &ST, hook), ms)) return 0;
+    ctl_cfg.clk_in = ST.clk_in; ctl_cfg.clk_out = ST.clk_out; ctl_cfg.note_in = ST.note_in; ctl_cfg.cc_in = ST.cc_in; ctl_cfg.note_out = ST.note_out; ctl_cfg.pad = ST.pad & 3;
+    E->quant = ST.quant > 100 ? 100 : ST.quant; E->mute = ST.mute; scale = ST.scale; oct = ST.oct; shift = ST.shift;
+    if (ST.bpm10 >= 300 && ST.bpm10 <= 3000) { if (E->fs && !E->seq.running) seq_tempo(&E->seq, ST.bpm10); ctl_bpm10 = ST.bpm10; }
+    queued = -1; forget(); show_pattern(ST.cur); cat(cat(t, "PROJECT "), name); ui_message(t, ms);
+    return 1;
+}
+static int second(int what, const char *ask, u32 ms)     /* what cannot be taken back needs its key twice */
+{
+    static u32 at; static int was;
+    if (was == what && at && ms - at < 1500) { at = 0; return 1; }
+    was = what; at = ms; ui_message(ask, ms); return 0;
+}
+static u32 ui_clock(void) { return ui_ms; }
+static int put_away(void) { return pj_status() == PJ_NONE ? PJ_OK : pj_flush(cur, ui_state(), ui_clock); }        /* what is open, before another takes its place */
+static void project_key(int k, u32 ms)                   /* the keys under the display on the PROJECT page: LOAD; SAVE, or with a project open COPY, which goes on in a new one; NEW */
+{
+    char n[PJ_NAME], t[32]; int r;
+    if (k == 3) return;
+    if (k != 1 && E->seq.running) { ui_message("STOP FIRST", ms); return; }
+    if (k == 0) {
+        if (!pn) { ui_message("NO PROJECT ON THE CARD", ms); return; }
+        if (pj_status() == PJ_NONE && !second(1, "LOSES MEMORY: AGAIN", ms)) return;
+        if ((r = put_away())) { if (!second(2, "NOT SAVED! LOAD AGAIN", ms)) return; }
+        ui_load(plist[psel], ms); look(); return;
+    }
+    if (k == 2) {
+        if (pj_status() == PJ_NONE && !second(3, "LOSES MEMORY: AGAIN", ms)) return;
+        if ((r = put_away())) { if (!second(4, "NOT SAVED! NEW AGAIN", ms)) return; }
+    }
+    if (k == 1 && (r = put_away())) { tell(r, ms); return; }      /* the project that is left has everything up to now */
+    if ((r = pj_next_name(n))) { tell(r, ms); return; }
+    if (k == 2) {                                        /* empty patterns; if the card refuses them, those of now stay */
+        pj_close(); for (int i = 0; i < npat; i++) { pattern_clear(&pats[i]); kit_tracks(&pats[i]); }
+        pj_forget(); E->mute = 0; forget(); show_pattern(0);
+    }
+    ui_state();
+    if (tell(pj_create(n, &ST, hook), ms)) { cat(cat(t, k == 2 ? "NEW " : "SAVED AS "), n); ui_message(t, ms); }
+    look();
+}
+
 /* ---- patterns */
 static int pat_used(const pattern_t *p) { for (int t = 0; t < DM_TRACKS; t++) for (int i = 0; i < p->trk[t].len; i++) if (step_on(&p->trk[t].step[i])) return 1; return 0; }
 static void show_bank(int b) { bank = b; bank_used = 0; for (int i = 0; i < 8 && 8 * b + i < npat; i++) bank_used |= (u32)pat_used(&pats[8 * b + i]) << i; }
@@ -266,6 +327,7 @@ static void clip_key(int id, u32 ms)                     /* REC, PLAY, STOP = co
     static const char *const what[4] = { "", "STEP", "TRACK", "PATTERN" };
     int k = step_key >= 0 ? 1 : ui_held(KEY_RHYTHM) ? 3 : 2; char t[32];
     step_edit = 1;
+    if (k > 1 && (id == KEY_PLAY || (id == KEY_STOP && clip.kind == k))) pj_keep(cur);               /* RHYTHM + F2 brings it back */
     if (id == KEY_REC) {
         clip.kind = k;
         if (k == 1) clip.step = T()->step[step_key]; else if (k == 2) clip.trk = *T(); else clip.pat = *E->pat;
@@ -362,20 +424,30 @@ static void cursor(int id)
         if (id == KEY_UP || id == KEY_DOWN) oct = oct + up > 3 ? 3 : oct + up < -3 ? -3 : oct + up; else shift = shift + up > 12 ? 12 : shift + up < -12 ? -12 : shift + up;
         keys_message(); return;
     }
+    if (pgsel == PG_PROJ && !mix()) { if (pn) psel = psel - up < 0 ? 0 : psel - up >= pn ? pn - 1 : psel - up; return; }
     if (mix()) return;
     int i = list_now() + (id == KEY_RIGHT || id == KEY_DOWN ? 1 : -1);               /* what the wheel chooses: back to the page's list, then through its lists */
     if (wf < 0 && list_param(i) >= 0) lsel[pgsel] = i;
     wf = -1; if (pgsel != PG_STEP) info(-1, trk, list_param(list_now()));
 }
 static void forget(void);
+static void replaced(const char *what, u32 ms) { char t[32]; step_key = -1; if (page * 8 >= T()->len) page = 0; wheel_end(); forget(); pickup(); show_bank(bank); pat_name(cat(t, what), cur); ui_message(t, ms); }      /* the whole pattern is another one now */
 static void rhythm_key(int id, int s, u32 ms)            /* keys with RHYTHM held */
 {
+    int p;
+    if (id == KEY_F4) { char t[32]; pj_checkpoint(cur); pat_name(cat(t, "CHECKPOINT "), cur); ui_message(t, ms); return; }
+    if (id == KEY_F3) { if (pj_back(cur)) replaced("BACK TO CHECKPOINT ", ms); else ui_message("NO CHECKPOINT (F4)", ms); return; }
+    if (id == KEY_F1 + 1) {
+        f2_used = 1;                                     /* its release must not turn KEYS on, whichever key goes up first */
+        int k = pj_undo(&p); if (k == 1 && p == cur) replaced("UNDO/REDO ", ms); else if (k) { char t[32]; pat_name(cat(t, k == 2 ? "UNDO CHECKPOINT " : "UNDO/REDO "), p); ui_message(t, ms); } else ui_message("NOTHING TO UNDO", ms);
+        return;
+    }
     static u32 asked;
     if (s >= 0) { if (8 * s < npat) show_bank(s); }
     else if (id == KEY_REW || id == KEY_FF) { select_pattern((queued >= 0 ? queued : cur) + (id == KEY_FF ? 1 : -1), ms); show_bank((queued >= 0 ? queued : cur) / 8); }
     else if (id == KEY_F5) {                             /* twice: the demo, in place of this pattern */
         if (asked && ms - asked < 1500) {
-            pattern_clear(E->pat); kit_demo(E->pat); if (!ctl_cfg.clk_in) ctl_tempo(KIT_DEMO_BPM);
+            pj_keep(cur); pattern_clear(E->pat); kit_demo(E->pat); if (!ctl_cfg.clk_in) ctl_tempo(KIT_DEMO_BPM);
             E->mute = 0; forget(); step_key = -1; page = 0; wheel_end(); pickup(); show_bank(bank); ui_message("DEMO LOADED", ms); asked = 0;
         } else { asked = ms; ui_message("DEMO: F5 AGAIN", ms); }
     } else clip_key(id, ms);
@@ -385,7 +457,7 @@ static void quantize(u32 ms)                             /* F5 twice on the SETU
     static u32 asked; char t[32], *e;
     if (!E->quant) { ui_message("SET QUANT FIRST", ms); return; }
     if (!asked || ms - asked >= 1500) { asked = ms; e = num(cat(t, "QUANTIZE T"), trk + 1); cat(e, ": AGAIN"); ui_message(t, ms); return; }
-    asked = 0;
+    asked = 0; pj_keep(cur);
     for (int i = 0; i < DM_STEPS; i++) for (int n = 0; n < DM_NOTES; n++) { note_t *k = &T()->step[i].n[n]; k->micro = (s8)(k->micro * (100 - E->quant) / 100); }
     e = num(cat(t, "T"), trk + 1); e = num(cat(e, " QUANTIZED "), E->quant); cat(e, "%"); ui_message(t, ms);
 }
@@ -399,7 +471,7 @@ void ui_key(int id, int down, u32 ms)
     if (down) held[id >> 5] |= m; else held[id >> 5] &= ~m;
     int func = ui_held(KEY_MASTER), s = step_of(id), clipk = id == KEY_REC || id == KEY_PLAY || id == KEY_STOP;
     if (id == KEY_RHYTHM) { if (down) { step_key = -1; wheel_end(); show_bank((queued >= 0 ? queued : cur) / 8); } return; }
-    if (ui_held(KEY_RHYTHM) && (s >= 0 || clipk || id == KEY_F5 || id == KEY_REW || id == KEY_FF)) { if (down) rhythm_key(id, s, ms); return; }
+    if (ui_held(KEY_RHYTHM) && (s >= 0 || clipk || (id >= KEY_F1 + 1 && id <= KEY_F5) || id == KEY_REW || id == KEY_FF)) { if (down) rhythm_key(id, s, ms); return; }
     if (s >= 0) { if (down) step_press(s, func, ms); else step_release(s); return; }
     if (id == KEY_MASTER && down && step_key >= 0) step_edit = 1;        /* FUNC was wanted, not removing the trig */
     if (id == KEY_F1) { E->seq.fill = down; return; }
@@ -416,10 +488,11 @@ void ui_key(int id, int down, u32 ms)
         return;
     }
     if (!down) return;
+    if (pgsel == PG_PROJ && !mix() && id >= KEY_SOFT1 && id < KEY_SOFT1 + 4) { project_key(id - KEY_SOFT1, ms); return; }
     if ((func || step_key >= 0) && clipk) { clip_key(id, ms); return; }
     switch (id) {
     case KEY_PLAY: ctl_play(); break;                    /* from step 1, also while playing */
-    case KEY_STOP: ctl_stop(); queued = -1; if (E->rec) E->rec = 0; break;
+    case KEY_STOP: ctl_stop(); pj_soon(); queued = -1; if (E->rec) E->rec = 0; break;
     case KEY_REC: E->rec = !E->rec; break;
     case KEY_F3: if (page) page--; step_key = -1; wheel_end(); break;
     case KEY_F4: if ((page + 1) * 8 < (func ? DM_STEPS : (int)T()->len)) page++; else if (func && page < 7) page++; step_key = -1; wheel_end(); break;
@@ -432,6 +505,7 @@ void ui_key(int id, int down, u32 ms)
     case KEY_ENTER: if (step_key >= 0) step_edit = 1; side_page(PG_STEP); break;
     case KEY_TRACK: case KEY_PAN: if (step_key < 0) { int v = id == KEY_PAN ? 2 : 1; mode_mix = mode_mix == v ? 0 : v; if (pgsel >= PG_STEP) pgsel = PG_SRC1; inf_on = 0; wf = -1; pickup(); } break;
     case KEY_TOOL: side_page(PG_SET); break;
+    case KEY_PROJECT: if (step_key < 0) { side_page(PG_PROJ); if (pgsel == PG_PROJ) look(); } break;
     case KEY_SOFT1: if (func && step_key < 0) switch_engine(ms); else set_page(PG_SRC1, PG_SRC2); break;
     case KEY_SOFT1 + 1: set_page(PG_FLT, PG_FLT); break;
     case KEY_SOFT1 + 2: set_page(PG_AMP, PG_AMP); break;
@@ -493,6 +567,7 @@ void ui_wheel(int d)
         picked &= (u8)~(1 << trk); info(-1, trk, P_LEVEL);
         return;
     }
+    if (pgsel == PG_PROJ) { if (pn) psel = psel + d < 0 ? 0 : psel + d >= pn ? pn - 1 : psel + d; return; }
     int id = wf >= 0 ? wf : list_param(list_now());
     if (of_step(id) && step_key < 0) { ui_message("HOLD A STEP", ui_ms); return; }
     if (id == V_PRESET && step_key >= 0) { ui_message("PRESETS CANNOT LOCK", ui_ms); return; }
@@ -618,6 +693,7 @@ static void list_row(u8 *fb, const u8 (*font)[6])
     e = num(cat(t, "T"), trk + 1); *e++ = ' ';
     if (mix()) { e = cat(e, is_fm() ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 13) e = t + 13; while (e < t + 14) *e++ = ' '; cat(e, mode_mix == 2 ? "PAN" : "MIXER"); }
     else if (pgsel == PG_SET) cat(e, "SETUP");
+    else if (pgsel == PG_PROJ) { static const char *const w[4] = { "ONLY", "SAVED", "SAVING", "CARD ERROR!" }; e = cat(t, pj_name()[0] ? pj_name() : "MEMORY"); *e++ = ' '; cat(e, w[pj_status()]); }
     else if (pgsel == PG_STEP && !st) cat(e, "STEP: HOLD ONE");
     else for (int i = 0; list_param(i) >= 0; i++) {
         int id = list_param(i), n = item_text(v, tr, st, id, 0), w = id == V_PRESET ? 9 : 8; if (n > w) v[n = w] = 0;
@@ -637,11 +713,12 @@ static void glyph(u8 *fb, const u8 (*font)[6], int r, int x, int ch, int inv) { 
 static void dot(u8 *fb, int x, int y, int flip) { u8 *p = &fb[(y >> 3) * 128 + x], m = (u8)(1 << (y & 7)); *p = (u8)(flip ? *p ^ m : *p | m); }
 static void soft_row(u8 *fb, const u8 (*font)[6])         /* row 6: the keys under the display, the page's own inverted */
 {
-    static const char *const one[4] = { "SRC", "FLT", "AMP", "FX" };
+    static const char *const par[4] = { "SRC", "FLT", "AMP", "FX" }, *const pro[4] = { "LOAD", "COPY", "NEW", "" };
+    const char *const *one = pgsel == PG_PROJ && !mix() ? pro : par;
     int on = mix() || pgsel >= PG_STEP ? -1 : pgsel < PG_FLT ? 0 : pgsel == PG_FLT ? 1 : pgsel == PG_AMP ? 2 : 3;
     for (int c = 0; c < 128; c++) fb[6 * 128 + c] = 0;
     for (int k = 0; k < 4; k++) {
-        const char *s = k == on && pgsel == PG_SRC2 ? "SRC2" : k == on && pgsel == PG_LFO ? "LFO" : one[k]; int n = 0; while (s[n]) n++;
+        const char *s = one == pro && k == 1 && !pj_name()[0] ? "SAVE" : k == on && pgsel == PG_SRC2 ? "SRC2" : k == on && pgsel == PG_LFO ? "LFO" : one[k]; int n = 0; while (s[n]) n++;
         int x = 32 * k + 16 - 3 * n;
         for (int i = 0; i < n; i++) glyph(fb, font, 6, x + 6 * i, s[i], k == on);
         if (k == on) fb[6 * 128 + x - 1] = 0xFF;
@@ -679,18 +756,31 @@ static void draw_pan(u8 *fb, const u8 (*font)[6])
         glyph(fb, font, 4, x + 5, '1' + t, t == trk);
     }
 }
+static void draw_projects(u8 *fb, const u8 (*font)[6])
+{
+    char t[48]; int top = psel < 2 ? 0 : psel > pn - 2 && pn > 4 ? pn - 4 : pn > 4 ? psel - 1 : 0;
+    for (int r = 0; r < 4; r++) {
+        int i = top + r, k = 0; char *e = t; *e = 0;
+        if (i < pn) { const char *n = pj_name(); while (plist[i][k] && plist[i][k] == n[k]) k++; e = cat(cat(t, " "), plist[i]); if (!plist[i][k] && !n[k]) cat(e, "  OPEN"); }
+        else if (!pn && r == 0) cat(t, "NO PROJECT YET.");
+        else if (!pn && r == 1) cat(t, "SAVE KEEPS ALL 64");
+        else if (!pn && r == 2) cat(t, "PATTERNS ON THE CARD.");
+        row(fb, font, 1 + r, t, pn && i == psel);
+    }
+}
 void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
 {
     static u8 fb[1024];
     char t[32], *e;
     track_t *tr = T();
-    e = pat_name(t, cur); if (queued >= 0) { *e++ = '>'; e = pat_name(e, queued); } *e++ = ' '; if (queued < 0) *e++ = ' ';
+    { int st = pj_status(); e = pat_name(t, cur); if (queued >= 0) { *e++ = '>'; e = pat_name(e, queued); } else *e++ = st == PJ_SAVED ? ' ' : st == PJ_ERROR ? '!' : '*'; *e++ = ' '; }        /* *: not on the card (yet), !: the card does not take it */
     e = num(e, (int)(ctl_bpm10 / 10)); *e++ = '.'; *e++ = (char)('0' + ctl_bpm10 % 10); *e = 0;
     e = cat(e, E->seq.running ? (E->rec ? " REC" : " PLAY") : E->rec ? " ARM" : " STOP");
     while (e < t + 17) *e++ = ' ';
     if (cpu > 99) cpu = 99; if (cpu < 10) *e++ = ' '; e = num(e, cpu); cat(e, "%");
     row(fb, font, 0, t, 1);
     if (mix()) { if (mode_mix == 2) draw_pan(fb, font); else draw_mix(fb, font); }
+    else if (pgsel == PG_PROJ) draw_projects(fb, font);
     else for (int r = 0; r < 4; r++) {
         for (int i = 0; i < 21; i++) t[i] = ' ';
         t[21] = 0; cell(t, 2 * r); cell(t + 11, 2 * r + 1);
@@ -702,7 +792,8 @@ void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
             if (id == wf) for (int c = 0; c < 29; c++) fb[(1 + r) * 128 + k * 66 + c] ^= 0x80;                 /* the wheel refines it */
         }
     }
-    if (msg_on) row(fb, font, 5, msg, 1);
+    if (busy_pct >= 0) { e = num(cat(t, "CARD "), busy_pct); cat(e, "%"); row(fb, font, 5, t, 1); }
+    else if (msg_on) row(fb, font, 5, msg, 1);
     else if (inf_on) { info_text(t); row(fb, font, 5, t, 1); }
     else list_row(fb, font);
     if (step_key >= 0) {                                 /* the held step: S05 N1 +12 V100 -24; what the wheel has is set off */

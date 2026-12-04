@@ -216,7 +216,7 @@ static int create(const fat_ent *dir, const char *name83, const void *buf, u32 s
         }
     }
     /* 3. data: whole sectors (the caller's buffer must be readable up to the next 512-byte boundary) */
-    const u8 *src = (const u8 *)buf; u32 left = (size + 511) / 512;
+    const u8 *src = (const u8 *)buf; u32 left = buf ? (size + 511) / 512 : 0;
     for (u32 k = 0; k < n && left; ) {
         u32 run = 1; while (k + run < n && clist[k + run] == clist[k + run - 1] + 1) run++;
         u32 secs = run * fat_spc < left ? run * fat_spc : left;
@@ -266,6 +266,7 @@ int fat_create(const fat_ent *dir, const char *name83, const void *buf, u32 size
 {
     return create(dir, name83, buf, size, poll, 0);
 }
+int fat_reserve(const fat_ent *dir, const char *name83, u32 size) { return create(dir, name83, 0, size, 0, 0); }
 int fat_mkdir(const fat_ent *dir, const char *name83)
 {
     return create(dir, name83, 0, 0, 0, 1);
@@ -333,6 +334,22 @@ int fat_read_at(const fat_map_t *m, u32 off, void *dst, u32 n)
         if (!got) return FAT_NOFS;
         done += got;
     }
+    return FAT_OK;
+}
+
+int fat_write_some(const fat_map_t *m, u32 off, const void *src, u32 n, u32 *put)
+{
+    *put = 0;
+    if ((off | n | (u32)src) & 3 || off % 512 || n % 512 || !n) return FAT_STATE;
+    if (off >= m->size || n > ((m->size + 511) & ~511u) - off) return FAT_TOOBIG;
+    u32 ci = off / m->clus_bytes; const fat_ext *x = find_ext(m, ci);
+    u32 lba = clus_lba(x->clus + (ci - x->at)) + (off % m->clus_bytes) / 512, k = n / 512, left = ((x->at + x->n) * m->clus_bytes - off) / 512;
+    if (k > left) k = left;
+    if (k > 128) k = 128;
+    int e = sd_write_start(lba, k, src);
+    if (e == SD_EBUSY) return FAT_AGAIN;
+    if (e) return FAT_SD;
+    *put = k * 512;
     return FAT_OK;
 }
 

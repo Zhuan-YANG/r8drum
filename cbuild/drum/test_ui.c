@@ -6,16 +6,18 @@
 #include "ui.h"
 #include "kit.h"
 #include "../forth/font.h"
+#include "test_card.h"
 static int fails;
 #define CHECK(name, c) do { int ok_ = (c); printf("%s %s\n", ok_ ? "PASS" : "FAIL", name); if (!ok_) fails++; } while (0)
 static engine_t E; static pattern_t PS[64];
 #define P PS[0]
 static s16 kit[KIT_WORDS]; static u8 fb[1024]; static u32 ms = 10000; static ui_lights_t L;
-static const char *nm[SMP_SLOTS];
+static const char *nm[SMP_SLOTS]; static pattern_t CK[64], BL; static u32 wk[PJ_WORK / 4];
 static void run(int blocks) { float o[BUSES][DM_BLK]; while (blocks--) { ctl_block(); eng_render(&E, o); } }
 static void fresh(void)
 {
     pattern_clear(&P); eng_init(&E, 44100); kit_make(kit, E.smp, 44100); kit_tracks(&P); E.pat = &P; ctl_init(&E, 1200); memset(nm, 0, sizeof nm); for (int i = 0; i < 8; i++) nm[i] = kit_name[i];
+    pattern_clear(&BL); kit_tracks(&BL); pj_init(PS, 64, CK, &BL, wk);
     ui_init(&E, nm, PS, 64, 0); ms += 5000; ui_service(ms); ui_key(KEY_TRACK, 1, ms); ui_key(KEY_TRACK, 0, ms);          /* from the mixer to SRC 1 */
 }
 static void dn(int k) { ui_key(k, 1, ms += 20); } static void up(int k) { ui_key(k, 0, ms += 20); } static void press(int k) { dn(k); up(k); }
@@ -170,6 +172,14 @@ int main(void)
     CHECK("while playing it waits for the end of the pattern (16 steps are 2756 blocks)", a && b); dn(KEY_RHYTHM); press(KEY_REW); press(KEY_FF); up(KEY_RHYTHM); run(6000); ui_service(ms); a = ui_pattern_now() == 1; ctl_midi_in(pk(0xC, 0xCF, 5)); ui_service(ms); run(6000); ui_service(ms); CHECK("asking for the one that plays takes the request back; a MIDI program change on channel 16 asks too", a && ui_pattern_now() == 5); press(KEY_STOP); run(2);
     dn(KEY_RHYTHM); ui_pad(1, 90, ms); press(KEY_REC); ui_pad(6, 90, ms); press(KEY_STOP); up(KEY_RHYTHM); a = ui_pattern_now() == 6 && !memcmp(&PS[1], &PS[6], sizeof(pattern_t)) && step_on(&PS[6].trk[0].step[3]); dn(KEY_RHYTHM); press(KEY_PLAY); up(KEY_RHYTHM); run(1); CHECK("RHYTHM + REC, STOP, PLAY copy, paste and clear a pattern", a && !step_on(&PS[6].trk[0].step[3]) && PS[6].trk[2].param[S_SAMPLE] == PS[1].trk[2].param[S_SAMPLE] && !E.seq.running && !E.rec);
     dn(KEY_RHYTHM); press(KEY_F5); a = !step_on(&PS[6].trk[0].step[0]); press(KEY_F5); up(KEY_RHYTHM); run(1); pattern_clear(&PS[9]); kit_demo(&PS[9]); CHECK("RHYTHM + F5 twice loads the demo", a && !memcmp(&PS[6], &PS[9], sizeof(pattern_t)) && ctl_bpm10 == KIT_DEMO_BPM);
+    /* ---- checkpoint, back, undo */
+    fresh(); for (int i = 1; i < 64; i++) { pattern_clear(&PS[i]); kit_tracks(&PS[i]); } press(st(0)); press(st(4)); static pattern_t g0, g1; g0 = P; dn(KEY_RHYTHM); press(KEY_F3); a = !memcmp(&P, &g0, sizeof P); press(KEY_F4); lcd("ckpt"); up(KEY_RHYTHM); press(st(1)); press(st(2)); ui_pad(3, 90, ms); press(st(6)); g1 = P; dn(KEY_RHYTHM); press(KEY_F3); up(KEY_RHYTHM); b = !memcmp(&P, &g0, sizeof P);
+    dn(KEY_RHYTHM); press(KEY_F1 + 1); a &= !memcmp(&P, &g1, sizeof P); press(KEY_F1 + 1); a &= !memcmp(&P, &g0, sizeof P); dn(KEY_F1 + 1); up(KEY_RHYTHM); up(KEY_F1 + 1); ui_service(ms); CHECK("RHYTHM + F4 keeps the pattern, F3 goes back to it at once, F2 undoes that and redoes it", a && b && !memcmp(&P, &g1, sizeof P) && ctl_keys.mode == PADS_TRACKS);
+    g0 = P; dn(KEY_RHYTHM); press(KEY_PLAY); a = !on(0, 0); press(KEY_F1 + 1); a &= !memcmp(&P, &g0, sizeof P); press(KEY_F5); press(KEY_F5); b = memcmp(&P, &g0, sizeof P) != 0; press(KEY_F1 + 1); up(KEY_RHYTHM); b &= !memcmp(&P, &g0, sizeof P); dn(KEY_MASTER); press(KEY_PLAY); up(KEY_MASTER); dn(KEY_RHYTHM); press(KEY_F1 + 1); up(KEY_RHYTHM); CHECK("clearing a pattern or a track and loading the demo can be undone", a && b && !memcmp(&P, &g0, sizeof P));
+    /* ---- the PROJECT page */
+    fresh(); for (int i = 1; i < 64; i++) { pattern_clear(&PS[i]); kit_tracks(&PS[i]); } press(st(0)); press(KEY_PROJECT); lcd("proj_none"); a = nf == 0; press(KEY_SOFT1); a &= nf == 0; press(KEY_SOFT1 + 1); lcd("proj_new"); a &= nf == 1 && !strcmp(pj_name(), "P01"); for (int i = 0; i < 4000; i++) { ms++; ui_service(ms); pj_service(ms, ui_pattern_now(), ui_state()); } lcd("proj_saved"); CHECK("PROJECT, SAVE: the first project; nothing is written before", a && pj_status() == PJ_SAVED);
+    press(KEY_SOFT1 + 1); a = nf == 2 && !strcmp(pj_name(), "P02"); press(st(9 - 8)); E.mute = 2; ctl_tempo(1500); run(1); ctl_cfg.pad = PAD_HIGH; for (int i = 0; i < 9000; i++) { ms++; ui_service(ms); pj_service(ms, ui_pattern_now(), ui_state()); } lcd("proj_two"); ui_wheel(-1); lcd("proj_sel"); ctl_play(); run(2); press(KEY_SOFT1); b = !strcmp(pj_name(), "P02"); ctl_stop(); run(2); press(KEY_SOFT1); a &= !strcmp(pj_name(), "P01") && on(0, 0) && !on(0, 1) && E.mute == 0 && ctl_cfg.pad == PAD_MID; a &= ctl_cfg.pad == PAD_MID; CHECK("COPY goes on in a second one, LOAD brings the first back, not while playing", a && b);
+    turn(1, 300); press(KEY_SOFT1); a = !strcmp(pj_name(), "P02") && on(0, 1) && E.mute == 2 && ctl_bpm10 == 1500 && ctl_cfg.pad == PAD_HIGH; press(KEY_SOFT1 + 2); a &= !strcmp(pj_name(), "P03") && !on(0, 0) && !on(0, 1) && E.mute == 0; ctl_cfg.pad = PAD_MID; CHECK("a project brings its tempo, mutes and settings; NEW begins with empty patterns", a && nf == 3); press(KEY_PROJECT); E.mute = 0; pj_close(); while (nf) free(F[--nf].b);
     /* ---- live recording of faders */
     fresh(); for (int i = 0; i < 16; i += 2) press(st(i & 7)), i == 6 ? press(KEY_F4) : (void)0; press(KEY_F3); u16 t0 = P.trk[0].param[S_START]; ui_fader(1, 10); press(KEY_REC); press(KEY_PLAY); for (int i = 0; i < 2756 + 60; i++) { run(1); if (i % 14 == 0) { ms += 10; ui_service(ms); if (i > 600 && i < 1500) ui_fader(1, 10 + i / 20); } } press(KEY_STOP); run(1);
     a = 0; for (int i = 0; i < 16; i++) a |= (P.trk[0].step[i].lock[S_START] != LOCK_NONE) << i; CHECK("REC while playing: a moving fader locks the trigs that pass, up to 0.3 s after it stops, not the empty steps, and not the track", a == 0x0550 && P.trk[0].param[S_START] == t0);

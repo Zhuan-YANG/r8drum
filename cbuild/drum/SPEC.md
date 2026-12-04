@@ -173,7 +173,13 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 - WAV files load as in the sampler app: 16, 24 or 32-bit integer or 32-bit float, converted to 16 bits.
 - A project uses up to 128 samples. Sample memory is 48 MB: about 9 minutes of mono at 44.1 kHz.
 - **Recording:** from inputs 1 and 2, or from the internal MAIN mix. Trim, normalise, assign to a track, save as a new WAV.
-- **Projects** are saved in place. A project file is created once at full size with two complete copies (A and B). Saving overwrites the older copy and writes its header, with a generation number and a CRC, last. Loading takes the newest copy whose CRC is correct. A power cut during a save loses that save only, and the FAT and the directory are not touched.
+- **Projects** are saved in place, by themselves. A project is one file, `R8DRUM/PROJECTS/Pnn.R8D`, created once at its full size (about 16 MB); after that only its own data blocks are overwritten, never the FAT or a directory. The first one is created when the user asks for it with the PROJECT key, not before.
+- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, later the sample names) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
+- **The PROJECT page** lists the projects. The wheel chooses, the keys under the display are LOAD, SAVE (with no project open: makes the first one from what is in memory) or COPY (goes on in a new project, the old one stays as it is), and NEW (empty patterns). LOAD and NEW need the sequencer stopped, and a second press when they would lose patterns that are only in memory.
+- **Where it stands:** `A1*` in the top line: not on the card, or not yet; `A1!`: the card does not take it, tried again every five seconds; `A1`: safe.
+- **When:** the pattern shown is summed a little at a time from the main loop. When the sum has changed and stayed the same for a moment, or for five seconds at most, the pattern is copied and the copy written in pieces of a few milliseconds, also while playing. Changing the pattern or the project, STOP looks at once instead of waiting; the power switch and `RELOAD` save everything before they go on.
+- **Checkpoints and undo:** RHYTHM + F4 keeps the pattern as it is now; RHYTHM + F3 goes back to that at once, also while playing, so that it can be used to break something for eight bars and return. Nothing asks first: RHYTHM + F2 takes it back, and again brings it back. The same key undoes clearing and pasting a pattern or a track, loading the demo, quantizing and a checkpoint made by mistake: one step, the last of them. Checkpoints work without a project, from memory; with one they are kept on the card too, in copies of their own.
+- **Safety:** before each save the card is mounted again, the file is found by name, mapped, and its first block is compared with the project number, in case another card has been put in. Nothing is written while a computer holds the card. At start the project opened last is loaded (a counter in the states).
 - The USB key shows the card to the computer, as in the other apps. Loading and saving are refused while the computer holds the card.
 
 ## 7. Panel
@@ -212,7 +218,8 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | TRACK | The mixer, and back to the parameter page. Holding a step in the mixer shows the parameter page, so that locks always work |
 | PAN/EQ | The pan view, like the mixer: the faders are the eight positions, the wheel chooses where the selected track goes. Again: back to the parameter page |
 | EFFECT | Reverb, delay, chorus and compressor pages |
-| PROJECT | Load and save |
+| PROJECT | The PROJECT page, and back (section 6) |
+| RHYTHM + F4, F3, F2 | Keep a checkpoint of the pattern, go back to it, undo (section 6) |
 | TOOL | The SETUP page, and back: swing, quantize strength, master length, pad response, clock in and out, the track's notes to MIDI |
 | ON/OFF 1, 2 | Sample recording page; input monitoring |
 | TEMPO | Tap tempo. Held, with the wheel: BPM |
@@ -285,10 +292,12 @@ The app sets the audio clock to 44.1 kHz when it starts: the stock firmware leav
 | --- | --- |
 | L2, 176 KB | Interrupt code, per-sample loops, voice and effect state, sine table |
 | `0xC0000000`, 1 MB (`.ddrtext`, `.ddrdata`, `.ddrbss`) | User interface, files, parameter names, Forth |
-| `0xC0400000`, 12 MB | Project (about 4 MB), save snapshot, effect delay lines |
+| `0xC0400000`, 4 MB | Patterns |
+| `0xC0800000`, 4 MB | Their checkpoints |
+| `0xC0C00000`, 4 MB | Save snapshot, effect delay lines |
 | `0xC1000000`, 48 MB | Samples |
 
-`RELOAD` keeps the memory. Until projects can be saved *(M6)*, stopping the app leaves a checksum, the tempo and the pattern's number at `0xC0FFFFE0`, and the next start keeps the 64 patterns if they match. A power-off still loses them.
+`RELOAD` keeps the memory. Without a project, or when saving it failed, stopping the app leaves a checksum, the tempo and the pattern's number at `0xC0FFFFE0`, and the next start keeps the 64 patterns if they match. With everything saved it reads the project from the card.
 
 ### 8.3 CPU budget
 
@@ -322,7 +331,7 @@ Shared files that change, each with its existing tests run again:
 
 - `cbuild/forth/usb.c`: the MIDI interfaces and endpoints, compiled only for apps that ask for them.
 - `cbuild/synth/panel.[ch]`: a held state and release events for every key. Today only presses are queued.
-- `cbuild/forth/fat.[ch]`: `fat_write_at()`, which overwrites data blocks of a mapped file and nothing else.
+- `cbuild/forth/fat.[ch]`: `fat_write_some()`, which overwrites data blocks of a mapped file and nothing else, and `fat_reserve()`, which makes a file without writing its data.
 
 ## 9. Not in version 1
 

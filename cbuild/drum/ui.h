@@ -3,6 +3,7 @@
 /* The panel (SPEC.md section 7): keys, faders, wheel and pads in, LCD frame buffer and LED states out. Portable C: the
    R8 part (app.c) feeds it from the panel driver, the tests feed it events. Runs in the main loop only. */
 #include "control.h"
+#include "project.h"
 
 /* key IDs, as the panel sends them (writeup, appendix A) */
 enum { KEY_ON1 = 0x00, KEY_EFFECT = 0x01, KEY_USB = 0x02, KEY_TOOL = 0x03, KEY_PROJECT = 0x04, KEY_ON2 = 0x05, KEY_RHYTHM = 0x07, KEY_TRACK = 0x08,
@@ -16,8 +17,12 @@ typedef struct {
     u8 tempo;                           /* the TEMPO LED */
 } ui_lights_t;
 
-enum { PG_STEP = PG_LFO + 1, PG_SET, PG_N };                          /* pages beside the six of parameters: the held step, and settings */
+enum { PG_STEP = PG_LFO + 1, PG_SET, PG_PROJ, PG_N };                 /* pages beside the six of parameters: the held step, settings, projects */
 void ui_init(engine_t *e, const char *const *sample_names, pattern_t *patterns, int count, int now);       /* sets e->pat to patterns[now] */
+const pj_state_t *ui_state(void);                                     /* what a project keeps beside its patterns, as it is now */
+int  ui_load(const char *project, u32 ms);                            /* from the card, with its settings; 1: done. Nothing may be playing */
+void ui_progress(int percent);                                        /* what the display says while that lasts */
+extern void (*ui_progress_hook)(int percent);                         /* called meanwhile */
 int  ui_pattern_now(void);                                            /* 0-63 */
 void ui_pattern(void);                                                /* the pattern was replaced: nothing held, nothing muted, faders to pick up again */
 void ui_key(int id, int down, u32 ms);                                /* ms: any running millisecond count */

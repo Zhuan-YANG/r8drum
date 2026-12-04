@@ -8,15 +8,21 @@
 #include "panel.h"
 #include "usb.h"
 #include "clock.h"
+#include "msc.h"
 #include "audio.h"
 #include "kit.h"
 #include "ui.h"
+#include "project.h"
 #include <c6x.h>
 #define puts_ core_puts
 
-/* DDR (SPEC.md 8.2): patterns at 0xC0400000, samples from 0xC1000000 */
+/* DDR (SPEC.md 8.2): patterns at 0xC0400000, their checkpoints at 0xC0800000 (each 4 MB), then what saving needs; effects from 0xC0C40000;
+   samples from 0xC1000000 */
 #define PATTERNS ((pattern_t *)0xC0400000u)
 #define NPAT     64
+#define CKPTS    ((pattern_t *)0xC0800000u)
+#define BLANK    ((pattern_t *)0xC0C00000u)         /* what an unused pattern is */
+#define PJWORK   ((u32 *)0xC0C10000u)
 #define SAMPLES  ((s16 *)0xC1000000u)
 #define WARM     ((volatile u32 *)0xC0FFFFE0u)       /* left by s_stop for the next start: magic, size, sum, tempo */
 #define WARM_MAGIC 0x444D5752u
@@ -110,10 +116,12 @@ static void screen(void)
 /* ---- hooks for the core */
 static u32 draw_t;
 static int  s_busy(void) { return up; }
+static u32 pj_ms;
 static void s_poll(void)
 {
     if (!up) return;
     u32 ms = now_ms();
+    if (ms != pj_ms) { pj_ms = ms; pj_service(ms, ui_pattern_now(), ui_state()); }
     midi(); panel(ms); ui_service(ms); lights(ms); load(); clock_check(ms);
     if (ms - draw_t > 33) { draw_t = ms; screen(); }
 }
@@ -121,10 +129,13 @@ static u32 pat_sum(u32 bytes) { const u32 *p = (const u32 *)PATTERNS; u32 s = 0;
 static void s_stop(void)                            /* RELOAD keeps the memory: the patterns survive an update of the app */
 {
     audio_stop(); up = 0;
+    int saved = pj_name()[0] && pj_flush(ui_pattern_now(), ui_state(), now_ms) == PJ_OK;
+    WARM[5] = (u32)saved;                           /* then the card has it all, and the next start reads it from there */
     WARM[1] = NPAT * sizeof(pattern_t); WARM[4] = (u32)ui_pattern_now(); WARM[2] = pat_sum(WARM[1]); WARM[3] = ctl_bpm10; WARM[0] = WARM_MAGIC;
 }
 static void s_rate(void) { E.fs = E.seq.fs = clk_rate; ctl_tempo(ctl_bpm10); hz_t = 0; }          /* after the Forth word RATE */
-static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, 0 };
+static void s_released(void) { pj_moved(); }        /* a computer has had the card */
+static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, s_released };
 
 /* ---- Forth words: the instrument from a computer */
 static void w_stat(void)                            /* ( -- ) load, voices, errors */
@@ -173,29 +184,33 @@ static void w_clkin(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.cl
 static void w_pad(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.pad = (u8)(v & 3); }                   /* ( 0-3 -- ) pad response: low, mid, high, fixed */
 static void w_noteout(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.note_out = (u8)v; }               /* ( mask -- ) tracks that send notes */
 
+static void copy(void *d, const void *s, u32 bytes)  /* by words: the library's copy goes by bytes */
+{
+    u32 *restrict a = (u32 *)d; const u32 *restrict b = (const u32 *)s;
+    for (u32 i = 0; i < bytes / 4; i++) a[i] = b[i];
+}
+static void progress(int percent) { ui_progress(percent); screen(); core_service(); }      /* while a project is read: the display and USB go on */
 static void start(void)
 {
-    u32 bpm = KIT_DEMO_BPM;
-    int same = WARM[0] == WARM_MAGIC && (WARM[1] == NPAT * sizeof(pattern_t) || WARM[1] == sizeof(pattern_t)) && WARM[2] == pat_sum(WARM[1]);
-    int kept = same && WARM[1] != sizeof(pattern_t), one = same && !kept;       /* one: from a version with a single pattern */
+    int same = WARM[0] == WARM_MAGIC && (WARM[1] == NPAT * sizeof(pattern_t) || WARM[1] == sizeof(pattern_t)) && WARM[2] == pat_sum(WARM[1]), cur = 0;
+    int kept = same && WARM[1] != sizeof(pattern_t) && !WARM[5], one = same && WARM[1] == sizeof(pattern_t);       /* one: from a version with a single pattern */
+    u32 bpm = kept || one ? WARM[3] : KIT_DEMO_BPM; char last[PJ_NAME];
+    if (kept && WARM[4] < NPAT) cur = (int)WARM[4];
     WARM[0] = 0;
-    if (kept || one) bpm = WARM[3];
-    if (!kept) {
-        pattern_t *p = PATTERNS;
-        pattern_clear(p + 1); kit_tracks(p + 1);    /* every pattern starts with the kit on its tracks */
-        for (int i = 2; i < NPAT; i++) {            /* by words: the library's copy goes by bytes, a quarter of a second for all of them */
-            const u32 *restrict a = (const u32 *)(p + 1); u32 *restrict b = (u32 *)(p + i);
-            for (u32 k = 0; k < sizeof(pattern_t) / 4; k++) b[k] = a[k];
-            core_service();
-        }
-        if (!one) { pattern_clear(p); kit_demo(p); }
+    pattern_clear(BLANK); kit_tracks(BLANK);        /* every pattern starts with the kit on its tracks */
+    for (int i = 0; i < NPAT; i++) {
+        if (!kept && !(one && !i)) copy(PATTERNS + i, BLANK, sizeof(pattern_t));
+        copy(CKPTS + i, BLANK, sizeof(pattern_t)); core_service();
     }
+    if (!kept && !one) { pattern_clear(PATTERNS); kit_demo(PATTERNS); }
+    pj_init(PATTERNS, NPAT, CKPTS, BLANK, PJWORK);
     u32 n = kit_make(SAMPLES, E.smp, clk_rate);
     (void)n;
     for (int i = 0; i < SMP_SLOTS; i++) names[i] = i < 8 ? kit_name[i] : 0;
     ctl_init(&E, bpm);
-    ui_init(&E, names, PATTERNS, NPAT, kept && WARM[4] < NPAT ? (int)WARM[4] : 0);
+    ui_init(&E, names, PATTERNS, NPAT, cur); ui_progress_hook = progress;
     if (kept || one) ui_message("PATTERNS KEPT", now_ms());
+    else if (!msc_present && pj_last(last) == PJ_OK) ui_load(last, now_ms());
     ev_rd = panel_evq_w; pad_rd2 = pad_q_w; sent_ok = 0;
     panel_request();                                /* fader positions, answered into the interrupt */
     if (clk_set_rate(44100)) puts_(" the clock chip did not answer ");
