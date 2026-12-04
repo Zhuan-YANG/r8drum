@@ -27,7 +27,7 @@ void pattern_clear(pattern_t *p)
 {
     p->master = 0; p->swing = 50;
     for (int i = 0; i < 5; i++) p->rsv[i] = 0;
-    for (int i = 0; i < 64; i++) p->fx[i] = 0;
+    fx_default(p->fx);
     for (int t = 0; t < DM_TRACKS; t++) {
         track_t *tr = &p->trk[t];
         tr->len = 16; tr->engine = ENG_SAMPLE;

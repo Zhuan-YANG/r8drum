@@ -171,5 +171,10 @@ void kit_demo(pattern_t *p)
     /* the cowbell as a synthesiser: 157 frames are one cycle of 281 Hz; note 0 = G, 196 Hz */
     set(p, 7, S_MODE, MODE_LOOP); set(p, 7, S_START, 242); set(p, 7, S_END, 388); set(p, 7, S_TUNE, -6); set(p, 7, S_FINE, -23); set(p, 7, P_VOICE, param_raw_enum(VOICE_POLY, 2));
     set(p, 7, P_ATK, 2293); set(p, 7, P_DEC, 9187); set(p, 7, P_SUS, FADER_RAW(40)); set(p, 7, P_REL, 8396); set(p, 7, P_LEVEL, FADER_RAW(84)); set(p, 7, P_PAN, 8192);
+    /* effects: a room on the snare, clap and chords, dotted echoes on the rim and the stabs, and a compressor that the kick works, so that bass
+       and chords breathe with it */
+    set(p, 1, P_REV, FADER_RAW(46)); set(p, 4, P_REV, FADER_RAW(58)); set(p, 7, P_REV, FADER_RAW(66)); set(p, 7, P_DLY, FADER_RAW(44)); set(p, 7, P_CHO, FADER_RAW(60)); set(p, 6, P_DLY, FADER_RAW(74)); set(p, 6, P_REV, FADER_RAW(40));
+    p->trk[1].step[31].lock[P_REV] = FADER_RAW(110); p->trk[1].step[31].lock[P_DLY] = FADER_RAW(90);      /* the last strike of the roll rings on into the drop */
+    p->fx[FXC_SRC] = param_raw_enum(1, 9); p->fx[FXC_THR] = FADER_RAW(90); p->fx[FXC_RATIO] = FADER_RAW(50); p->fx[FXC_ATK] = FADER_RAW(80); p->fx[FXC_REL] = FADER_RAW(72); p->fx[FXC_MAKE] = FADER_RAW(8);
     set(p, 0, P_LEVEL, FADER_RAW(94)); set(p, 1, P_LEVEL, FADER_RAW(90)); set(p, 2, P_LEVEL, FADER_RAW(90)); set(p, 6, P_LEVEL, FADER_RAW(88));
 }

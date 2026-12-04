@@ -19,6 +19,17 @@ enum {                                  /* the first two pages of an FM track */
     F_ALGO, F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB,
     F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC
 };
+/* The effects' parameters, per pattern (pattern_t.fx): 0..PARAM_MAX like the tracks' */
+enum {
+    FXR_PRE, FXR_SIZE, FXR_DEC, FXR_DAMP, FXR_MOD, FXR_LOCUT, FXR_LEVEL, FXR_ROUTE,                  /* reverb */
+    FXD_FDBK, FXD_WIDTH, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL, FXD_TIME, FXD_MODE, FXD_ROUTE,     /* delay */
+    FXH_RATE, FXH_DEPTH, FXH_WIDTH, FXH_FDBK, FXH_LOCUT, FXH_REV, FXH_LEVEL, FXH_ROUTE,              /* chorus */
+    FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_KNEE, FXC_MAKE, FXC_MIX, FXC_HPF, FXC_SRC, FXC_LINK,    /* compressor */
+    FX_N
+};
+#define FX_MARK 63                       /* pattern_t.fx[FX_MARK] = 1: the values are there (patterns from before the effects have zeros) */
+#define DLY_TIMES 16
+extern const float dly_steps[DLY_TIMES];
 enum { MODE_ONE, MODE_GATE, MODE_LOOP, MODE_ONE_R, MODE_GATE_R, MODE_LOOP_R };
 enum { ROUTE_MAIN, ROUTE_PHONES, ROUTE_BOTH };
 enum { VOICE_MONO, VOICE_POLY };
@@ -41,4 +52,9 @@ int   param_text(char *d, int engine, int id, int raw);    /* at most 6 characte
 u16   param_raw_enum(int n, int count);            /* the stored value that selects entry n of count */
 u16   param_raw_int(int engine, int id, int v);   /* K_INT: the stored value for v */
 void  params_default(u16 *p, int engine);
+void  fx_default(u16 *fx);                          /* all 64 */
+float fx_value(int id, int raw);
+int   fx_enum(int id, int raw);
+int   fx_text(char *d, int id, int raw);
+const param_t *fx_info(int id);
 #endif

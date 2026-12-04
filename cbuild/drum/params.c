@@ -73,6 +73,27 @@ u16 param_raw_int(int engine, int id, int v)
 }
 void params_default(u16 *p, int engine) { for (int i = 0; i < DM_PARAMS; i++) p[i] = param_info(engine, i)->def; }
 
+static const param_t fxp[FX_N] = {
+    { "PRE",   K_LIN, 0, 0.2f, 983 },        { "SIZE",  K_LIN, 0, 1, F(76) },         { "DECAY", K_EXP, 0.2f, 7.22882f, F(56) },   { "DAMP",  K_LIN, 0, 1, F(46) },
+    { "MOD",   K_LIN, 0, 1, F(50) },         { "LOCUT", K_EXP, 20, 5.64386f, F(60) }, { "LEVEL", K_LIN, 0, 1, F(100) },            { "ROUTE", K_ENUM, 0, 3, 13653 },
+    { "FDBK",  K_LIN, 0, 1, F(52) },         { "WIDTH", K_LIN, 0, 1, PARAM_MAX },     { "LOCUT", K_EXP, 20, 5.64386f, F(56) },     { "HICUT", K_EXP, 500, 5.32193f, F(80) },
+    { ">REV",  K_LIN, 0, 1, F(30) },         { "LEVEL", K_LIN, 0, 1, F(90) },         { "TIME",  K_ENUM, 0, DLY_TIMES, 9728 },     { "MODE",  K_ENUM, 0, 2, 12288 },
+    { "ROUTE", K_ENUM, 0, 3, 13653 },
+    { "RATE",  K_EXP, 0.05f, 7.64386f, F(48) }, { "DEPTH", K_LIN, 0, 1, F(50) },      { "WIDTH", K_LIN, 0, 1, PARAM_MAX },         { "FDBK",  K_LIN, 0, 1, F(10) },
+    { "LOCUT", K_EXP, 20, 5.64386f, F(40) }, { ">REV",  K_LIN, 0, 1, 0 },             { "LEVEL", K_LIN, 0, 1, F(100) },            { "ROUTE", K_ENUM, 0, 3, 13653 },
+    { "THRSH", K_LIN, -60, 0, F(88) },       { "RATIO", K_EXP, 1, 4.32193f, 0 },      { "ATTCK", K_EXP, 0.0002f, 7.64386f, F(70) }, { "RELES", K_EXP, 0.01f, 6.64386f, F(60) },
+    { "KNEE",  K_LIN, 0, 18, F(42) },        { "MAKE",  K_LIN, 0, 24, 0 },            { "MIX",   K_LIN, 0, 1, PARAM_MAX },         { "SCHPF", K_EXP, 20, 4.64386f, 0 },
+    { "SOURC", K_ENUM, 0, 9, 0 },            { "PHONS", K_ENUM, 0, 2, 12288 } };
+const float dly_steps[DLY_TIMES] = { 0.25f, 0.5f, 2.0f / 3, 0.75f, 1, 4.0f / 3, 1.5f, 2, 8.0f / 3, 3, 4, 6, 8, 12, 16, 32 };       /* 1/64 to two bars */
+const param_t *fx_info(int id) { return &fxp[id]; }
+void fx_default(u16 *fx) { for (int i = 0; i < 64; i++) fx[i] = i < FX_N ? fxp[i].def : 0; fx[FX_MARK] = 1; }
+int fx_enum(int id, int raw) { return (raw < 0 ? 0 : raw > PARAM_MAX ? PARAM_MAX : raw) * (int)fxp[id].hi / (PARAM_MAX + 1); }
+float fx_value(int id, int raw)
+{
+    const param_t *p = &fxp[id]; float x = (float)(raw < 0 ? 0 : raw > PARAM_MAX ? PARAM_MAX : raw) * (1.0f / PARAM_MAX);
+    return p->kind == K_LIN ? p->lo + (p->hi - p->lo) * x : p->kind == K_EXP ? p->lo * dm_exp2(p->hi * x) : (float)fx_enum(id, raw);
+}
+
 /* ---- text for the display */
 static char *num(char *d, int v)
 {
@@ -111,6 +132,34 @@ int param_text(char *d, int engine, int id, int raw)
         else { int t = rnd(p->hi >= 8 ? v : v * 100); if (t > 0) *e++ = '+'; e = num(e, t); }
     } else if (id == P_LEVEL) e = num(e, rnd(v * 127));
     else e = num(e, rnd(v * 100));
+    *e = 0;
+    return (int)(e - d);
+}
+static char *secs(char *e, float v)
+{
+    if (v < 0.01f) { e = num(e, rnd(v * 10000) / 10); *e++ = '.'; *e++ = (char)('0' + rnd(v * 10000) % 10); *e++ = 'm'; }
+    else if (v < 1.0f) { e = num(e, rnd(v * 1000)); *e++ = 'm'; }
+    else { int t = rnd(v * 10); e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } *e++ = 's'; }
+    return e;
+}
+int fx_text(char *d, int id, int raw)
+{
+    static const char *const route[3] = { "MAIN", "PHONE", "BOTH" }, *const tm[DLY_TIMES] = { "1/64", "1/32", "1/16T", "3/64", "1/16", "1/8T", "3/32", "1/8", "1/4T", "3/16", "1/4", "3/8", "1/2", "3/4", "1BAR", "2BAR" };
+    float v = fx_value(id, raw); char *e = d; int n = fxp[id].kind == K_ENUM ? fx_enum(id, raw) : 0;
+    switch (id) {
+    case FXR_ROUTE: case FXD_ROUTE: case FXH_ROUTE: e = str(e, route[n]); break;
+    case FXD_TIME: e = str(e, tm[n]); break;
+    case FXD_MODE: e = str(e, n ? "PONG" : "STEREO"); break;
+    case FXC_SRC: if (!n) e = str(e, "MAIN"); else { *e++ = 'T'; e = num(e, n); } break;
+    case FXC_LINK: e = str(e, n ? "ON" : "OFF"); break;
+    case FXR_PRE: case FXR_DEC: case FXC_ATK: case FXC_REL: e = secs(e, v); break;
+    case FXR_LOCUT: case FXD_LOCUT: case FXH_LOCUT: case FXD_HICUT: case FXC_HPF: if (v < 1000) e = num(e, rnd(v)); else { int t = rnd(v * 0.01f); e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } *e++ = 'k'; } break;
+    case FXH_RATE: { int t = rnd(v * 100); e = num(e, t / 100); *e++ = '.'; *e++ = (char)('0' + t / 10 % 10); if (t < 1000) *e++ = (char)('0' + t % 10); } break;
+    case FXC_RATIO: { int t = rnd(v * 10); if (t >= 199) e = str(e, "INF"); else { e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } } } break;
+    case FXC_THR: case FXC_KNEE: case FXC_MAKE: e = num(e, rnd(v)); break;
+    case FXR_LEVEL: case FXD_LEVEL: case FXH_LEVEL: e = num(e, rnd(v * 127)); break;
+    default: e = num(e, rnd(v * 100));
+    }
     *e = 0;
     return (int)(e - d);
 }

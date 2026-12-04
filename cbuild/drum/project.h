@@ -22,7 +22,7 @@ typedef struct {
     u32 opened;                                         /* the project with the highest number is loaded at start */
     u16 bpm10; u8 cur, mute;
     u8 clk_in, clk_out, note_in, cc_in, note_out, pad, quant, scale;
-    s8 oct, shift; u8 rsv[6];
+    s8 oct, shift; u8 metro, rsv[5];
 } pj_state_t;
 
 void pj_init(pattern_t *pats, int n, pattern_t *ckpts, const pattern_t *blank, u32 *work);          /* work: PJ_WORK bytes; blank: what an unused pattern is */

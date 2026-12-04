@@ -6,6 +6,7 @@
 #include "params.h"
 #include "strip.h"
 #include "fm.h"
+#include "fx.h"
 
 #define SMP_SLOTS 128
 #define SMP_GUARD 64                    /* zero frames needed before and after a sample's data (interpolation, overrun) */
@@ -13,7 +14,7 @@ typedef struct { const s16 *data; u32 frames; u32 rate; u32 ch; } sample_t;   /*
 
 enum { BUS_ML, BUS_MR, BUS_PL, BUS_PR, BUSES };                               /* MAIN, PHONES */
 enum { V_OFF, V_ATT, V_DEC, V_REL };
-enum { C_FTYPE, C_CUT, C_RESO, C_FENV, C_DRIVE, C_BITS, C_SRR, C_PAN, C_TUNE, C_FINE, C_WIDTH, C_LEVA, C_LEVB, C_FDBK, C_DETUN, C_RATC, C_RATA, C_RATB, C_N };
+enum { C_FTYPE, C_CUT, C_RESO, C_FENV, C_DRIVE, C_BITS, C_SRR, C_PAN, C_TUNE, C_FINE, C_WIDTH, C_LEVA, C_LEVB, C_FDBK, C_DETUN, C_RATC, C_RATA, C_RATB, C_CHO, C_DLY, C_REV, C_N };
 typedef struct {
     u8 stage, trk, loop, ch;
     int at;                             /* frames of this block already rendered */
@@ -23,6 +24,7 @@ typedef struct {
     float ratio, pitch, penv, pe, pe_r; /* file rate / output rate; semitones; pitch envelope: amount, value, decay */
     float env, atk, dec, sus, rel;      /* amplitude envelope: attack per frame, decay and release in octaves per frame */
     float vel, g[BUSES], last[BUSES];   /* gains at the last rendered frame, and its output (for click-free cuts) */
+    float sg[SENDS][2], tsg[SENDS][2], slast[SENDS][2]; u8 sends;      /* the same for the sends; which of them are in use */
     s32 gate;                           /* frames until the note is released; < 0: no limit */
     u32 age; int note;                  /* order of starting; MIDI/pad note held, or -1 */
     u8 eng, oneshot, done, fstage, fresh;   /* ENG_..; ignores releases; the sample has ended, the filter still rings; the filter envelope's stage; not rendered yet */
@@ -56,10 +58,14 @@ typedef struct {
     volatile int rec, quant;            /* live recording, quantise strength 0..100 */
     volatile u32 trigs[DM_TRACKS];      /* notes started, for the lights */
     volatile u32 steals, active;        /* voices taken from a sounding note; voices sounding now */
+    float sres[SENDS][2];               /* and of their sends */
+    fx_t fx; int fx_on; u32 bpm10;      /* effects (eng_fx gives them their memory); the tempo they go by */
+    volatile int metro, metro_ph; float metro_lev; float mph, minc, menv;     /* metronome: on; to PHONES only; its level; the click that sounds */
     void (*note_out)(int trk, const note_t *n, int frame);   /* optional: sequencer notes that start in this block (MIDI out) */
 } engine_t;
 
 void eng_init(engine_t *e, u32 fs);
+void eng_fx(engine_t *e, float *mem);               /* FX_MEM floats for the effects; without it there are none */
 /* From the audio context, before eng_render: a pad or MIDI note starts (vel 1..127) or ends. note identifies the note
    to release; pitch is in semitones from the track's pitch. */
 void eng_on(engine_t *e, int trk, int note, int pitch, int vel, int frame);

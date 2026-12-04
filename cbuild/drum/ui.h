@@ -17,7 +17,7 @@ typedef struct {
     u8 tempo;                           /* the TEMPO LED */
 } ui_lights_t;
 
-enum { PG_STEP = PG_LFO + 1, PG_SET, PG_PROJ, PG_N };                 /* pages beside the six of parameters: the held step, settings, projects */
+enum { PG_STEP = PG_LFO + 1, PG_SET, PG_PROJ, PG_EFF, PG_N };                 /* pages beside the six of parameters: the held step, settings, projects, effects */
 void ui_init(engine_t *e, const char *const *sample_names, pattern_t *patterns, int count, int now);       /* sets e->pat to patterns[now] */
 const pj_state_t *ui_state(void);                                     /* what a project keeps beside its patterns, as it is now */
 int  ui_load(const char *project, u32 ms);                            /* from the card, with its settings; 1: done. Nothing may be playing */

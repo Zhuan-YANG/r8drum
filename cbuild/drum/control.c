@@ -219,6 +219,7 @@ void ctl_block(void)
         }
     }
     if (ctl_cfg.clk_in) follow();
+    E->bpm10 = ctl_bpm10;                           /* the delay goes by it */
     clock_out();
     offs_run(0);
     blocks++;

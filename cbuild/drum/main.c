@@ -23,6 +23,8 @@
 #define CKPTS    ((pattern_t *)0xC0800000u)
 #define BLANK    ((pattern_t *)0xC0C00000u)         /* what an unused pattern is */
 #define PJWORK   ((u32 *)0xC0C10000u)
+#define FXMEM    ((float *)0xC0C40000u)             /* 2.7 MB */
+#define METRO_SW (1u << 10)                         /* GP8[10]: 1 = METRONOME at PHONES ONLY */
 #define SAMPLES  ((s16 *)0xC1000000u)
 #define WARM     ((volatile u32 *)0xC0FFFFE0u)       /* left by s_stop for the next start: magic, size, sum, tempo */
 #define WARM_MAGIC 0x444D5752u
@@ -122,6 +124,7 @@ static void s_poll(void)
     if (!up) return;
     u32 ms = now_ms();
     if (ms != pj_ms) { pj_ms = ms; pj_service(ms, ui_pattern_now(), ui_state()); }
+    E.metro_ph = (REG(GPIO_B8 + G_IN) & METRO_SW) != 0;
     midi(); panel(ms); ui_service(ms); lights(ms); load(); clock_check(ms);
     if (ms - draw_t > 33) { draw_t = ms; screen(); }
 }
@@ -135,7 +138,8 @@ static void s_stop(void)                            /* RELOAD keeps the memory: 
 }
 static void s_rate(void) { E.fs = E.seq.fs = clk_rate; ctl_tempo(ctl_bpm10); hz_t = 0; }          /* after the Forth word RATE */
 static void s_released(void) { pj_moved(); }        /* a computer has had the card */
-static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, s_released };
+static void prepare(void);
+static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, s_released, prepare };
 
 /* ---- Forth words: the instrument from a computer */
 static void w_stat(void)                            /* ( -- ) load, voices, errors */
@@ -189,28 +193,33 @@ static void copy(void *d, const void *s, u32 bytes)  /* by words: the library's 
     u32 *restrict a = (u32 *)d; const u32 *restrict b = (const u32 *)s;
     for (u32 i = 0; i < bytes / 4; i++) a[i] = b[i];
 }
-static void progress(int percent) { ui_progress(percent); screen(); core_service(); }      /* while a project is read: the display and USB go on */
-static void start(void)
+static int usb_up;
+static void progress(int percent) { ui_progress(percent); screen(); lcd_flush(); if (usb_up) core_service(); }      /* while a project is read: the display and USB go on */
+static void prepare(void)                           /* a second's work or two, before the computer sees the R8 (core.h) */
 {
-    int same = WARM[0] == WARM_MAGIC && (WARM[1] == NPAT * sizeof(pattern_t) || WARM[1] == sizeof(pattern_t)) && WARM[2] == pat_sum(WARM[1]), cur = 0;
+    char last[PJ_NAME];
+    int same = WARM[0] == WARM_MAGIC && (WARM[1] == NPAT * sizeof(pattern_t) || WARM[1] == sizeof(pattern_t)) && WARM[2] == pat_sum(WARM[1]);
     int kept = same && WARM[1] != sizeof(pattern_t) && !WARM[5], one = same && WARM[1] == sizeof(pattern_t);       /* one: from a version with a single pattern */
-    u32 bpm = kept || one ? WARM[3] : KIT_DEMO_BPM; char last[PJ_NAME];
-    if (kept && WARM[4] < NPAT) cur = (int)WARM[4];
+    u32 bpm0 = kept || one ? WARM[3] : KIT_DEMO_BPM; int cur0 = kept && WARM[4] < NPAT ? (int)WARM[4] : 0;
     WARM[0] = 0;
     pattern_clear(BLANK); kit_tracks(BLANK);        /* every pattern starts with the kit on its tracks */
     for (int i = 0; i < NPAT; i++) {
         if (!kept && !(one && !i)) copy(PATTERNS + i, BLANK, sizeof(pattern_t));
-        copy(CKPTS + i, BLANK, sizeof(pattern_t)); core_service();
+        copy(CKPTS + i, BLANK, sizeof(pattern_t));
     }
     if (!kept && !one) { pattern_clear(PATTERNS); kit_demo(PATTERNS); }
     pj_init(PATTERNS, NPAT, CKPTS, BLANK, PJWORK);
-    u32 n = kit_make(SAMPLES, E.smp, clk_rate);
-    (void)n;
+    eng_init(&E, clk_rate); eng_fx(&E, FXMEM);
+    kit_make(SAMPLES, E.smp, clk_rate);
     for (int i = 0; i < SMP_SLOTS; i++) names[i] = i < 8 ? kit_name[i] : 0;
-    ctl_init(&E, bpm);
-    ui_init(&E, names, PATTERNS, NPAT, cur); ui_progress_hook = progress;
+    ctl_init(&E, bpm0);
+    ui_init(&E, names, PATTERNS, NPAT, cur0); ui_progress_hook = progress;
     if (kept || one) ui_message("PATTERNS KEPT", now_ms());
-    else if (!msc_present && pj_last(last) == PJ_OK) ui_load(last, now_ms());
+    else if (pj_last(last) == PJ_OK) ui_load(last, now_ms());
+}
+static void start(void)
+{
+    usb_up = 1;
     ev_rd = panel_evq_w; pad_rd2 = pad_q_w; sent_ok = 0;
     panel_request();                                /* fader positions, answered into the interrupt */
     if (clk_set_rate(44100)) puts_(" the clock chip did not answer ");
@@ -219,8 +228,7 @@ static void start(void)
 }
 int main(void)
 {
-    core_init(&drum_app);
-    eng_init(&E, clk_rate);
+    core_init(&drum_app);                           /* calls prepare() */
     forth_word("DM-STAT", w_stat); forth_word("DM-PLAY", w_play); forth_word("DM-STOP", w_stop); forth_word("BPM!", w_bpm);
     forth_word("KEY!", w_key); forth_word("PAD!", w_hit); forth_word("FADER!", w_fader); forth_word("WHEEL!", w_wheel); forth_word("BALANCE!", w_balance);
     forth_word("PARAM!", w_param); forth_word("NOTE!", w_note); forth_word("LEN!", w_len); forth_word("DM-CLEAR", w_clear); forth_word("DM-DEMO", w_demo);

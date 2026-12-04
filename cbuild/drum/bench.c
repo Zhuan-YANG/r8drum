@@ -43,6 +43,14 @@ int main(void)
     }
     for (int t = 0; t < 8; t++) for (int s = 0; s < 16; s++) for (int n = 0; n < 4; n++) step_add(&P->trk[t].step[s], n, 100, 0, 1);
     seq_play(&E.seq, P); t0 = TSCL; eng_render(&E, out); bench[16] = TSCL - t0;                                          /* 32 sequenced FM notes with all of it in one block */
+    /* the same with every effect at work: all tracks send to all three, the compressor listens to a track */
+    seq_stop(&E.seq); eng_silence(&E, -1); eng_fx(&E, (float *)0xC0C40000); E.bpm10 = 1200; for (int t = 0; t < 8; t++) { for (int i = P_CHO; i <= P_REV; i++) P->trk[t].param[i] = 9000; for (int k = 0; k < 16; k++) step_clear(&P->trk[t].step[k]); }
+    P->fx[FXC_RATIO] = 8000; P->fx[FXC_SRC] = param_raw_enum(2, 9);
+    for (int i = 0; i < 16; i++) eng_on(&E, i & 7, 60 + i, i - 8, 100, 0);
+    for (int i = 0; i < 4; i++) eng_render(&E, out);
+    t0 = TSCL; eng_render(&E, out); bench[17] = TSCL - t0;
+    for (int t = 0; t < 8; t++) for (int k = 0; k < 16; k++) for (int n = 0; n < 4; n++) step_add(&P->trk[t].step[k], n, 100, 0, 1);
+    seq_play(&E.seq, P); t0 = TSCL; eng_render(&E, out); bench[18] = TSCL - t0;
     for (int b = 0; b < BUSES; b++) bench[20] += out[b][3] != 0.0f;                                                       /* keep the results */
     bench_done = 1;
     for (;;) ;

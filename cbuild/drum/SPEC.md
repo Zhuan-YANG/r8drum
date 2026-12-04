@@ -134,19 +134,23 @@ Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a 
 ## 4. Effects and routing
 
 ```
- track ─ route ─┬─> MAIN bus ───> compressor ──> soft limit ─> MASTER fader ─> line out
-   │            └─> PHONES bus ─> same gain* ──> soft limit ───────────────> headphones
+ track ─ route ─┬─> MAIN bus ───> compressor ──┬─> MASTER fader ─> soft limit ─> line out
+   │            └─> PHONES bus ─> same gain* ──┴─> BALANCE ──────> soft limit ─> headphones
    └─ sends ──> chorus, delay, reverb ─ return route ─> MAIN and/or PHONES bus
 ```
 
-- **Reverb:** input diffusion into an eight-line modulated feedback delay network. Pre-delay, size, decay, damping, modulation, low cut, level, return route.
-- **Delay:** tempo-synchronised stereo or ping-pong. Time, feedback, width, low cut, high cut, send to reverb, level, return route.
-- **Chorus:** stereo. Rate, depth, width, feedback, low cut, send to reverb, level, return route.
-- **Compressor:** threshold, ratio, attack, release, knee, make-up, dry/wet mix, sidechain source (MAIN or one track). Second page: sidechain high-pass, headphone link, limiter.
-- **\* Headphone link.** One detector listens to the MAIN bus or the sidechain track, and its gain is applied to both buses. With every track on BOTH, the two outputs are identical before the MASTER fader. With the link off, the headphones are not compressed.
-- **Sends respect the route.** A track reaches an effect only if its route and the effect's return route share an output. With returns on MAIN (the default), a PHONES-only cue track stays out of the main mix entirely. With a return on BOTH, a cue track's effect sound is heard on both outputs.
-- **Metronome.** Its output follows the METRONOME switch: OUTPUT+PHONES or PHONES ONLY, as printed on the unit (GP8[10] is 1 at PHONES ONLY, **hardware**, 2026-12-03).
-- **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end). A setting turns this off, so that the headphone jack carries the PHONES bus alone as a second output.
+Their settings belong to the pattern, like its sounds, and are saved with it. A pattern from before they existed gets the defaults.
+
+- **Reverb:** input diffusion into an eight-line modulated feedback delay network. Pre-delay (0–200 ms), size, decay (0.2–30 s), damping, modulation, low cut, level; return route.
+- **Delay:** follows the tempo. Feedback (up to 105%, with a soft ceiling in the loop), width, low cut and high cut in the loop, send to reverb, level; time from 1/64 to two bars with dotted and triplet values, stereo or ping-pong, return route. A new time is faded to in 12 ms without a change of pitch. A time longer than the memory (5.9 s) is halved until it fits.
+- **Chorus:** two moving taps a side. Rate, depth, width, feedback, low cut, send to reverb, level; return route.
+- **Compressor:** threshold (−60 to 0 dB), ratio (1:1 to a limiter), attack (0.2–40 ms), release (10 ms – 1 s), knee, make-up, dry/wet, a high-pass in the sidechain; what it listens to (MAIN or one track), headphones too or not. It starts at 1:1, which is off. The display shows the gain reduction. A track it listens to counts before its LEVEL, so a silent track can make the others pump.
+- **\* Headphone link.** One detector listens to the MAIN bus or the sidechain track, and its gain is applied to both buses. With every track on BOTH, the two outputs are identical before the MASTER fader. With PHONES TOO off, the headphones are not compressed.
+- **Sends** go after level and pan, by the square of the amount. They can be locked and moved by the LFO. Effects return to both outputs unless told otherwise. A track that is only on PHONES sends nothing to an effect that also returns to MAIN, so it is never in the main mix in any form; an effect that returns to PHONES only takes it.
+- An effect that nothing is sent to sleeps after its tail has ended and costs nothing.
+- **Soft limit.** The last thing before both outputs: nothing below 0.7 of full scale is touched, nothing passes full scale.
+- **Metronome.** FUNC + TEMPO turns it on and off, SETUP has its level. A click on every beat of the pattern, a higher one on the bar. It is always on the PHONES bus, so BALANCE fades it as printed, and on MAIN too unless the METRONOME switch is at PHONES ONLY (GP8[10] is 1 there, **hardware**, 2026-12-03). The compressor does not touch it.
+- **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end). A setting that turns this off, so that the headphone jack carries the PHONES bus alone as a second output, is still to come.
 
 ## 5. USB MIDI
 
@@ -217,7 +221,8 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | RHYTHM + REW, FF | The previous, next pattern, like RHYTHM + pad. Alone REW and FF do nothing |
 | TRACK | The mixer, and back to the parameter page. Holding a step in the mixer shows the parameter page, so that locks always work |
 | PAN/EQ | The pan view, like the mixer: the faders are the eight positions, the wheel chooses where the selected track goes. Again: back to the parameter page |
-| EFFECT | Reverb, delay, chorus and compressor pages |
+| EFFECT | The effects, and back. The keys under the display choose reverb, delay, chorus or compressor; the same key again shows what the eight tracks send to it, on the eight faders. With a step held: that step's sends |
+| FUNC + TEMPO | Metronome on and off |
 | PROJECT | The PROJECT page, and back (section 6) |
 | RHYTHM + F4, F3, F2 | Keep a checkpoint of the pattern, go back to it, undo (section 6) |
 | TOOL | The SETUP page, and back: swing, quantize strength, master length, pad response, clock in and out, the track's notes to MIDI |
@@ -239,7 +244,11 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | FX | Route, choke group | Drive, bit depth, rate reduction, chorus, delay, reverb sends, –, – |
 | LFO | Destination, wave, trigger mode, tempo sync | Speed, depth, start phase, fade in, –, –, –, – |
 | STEP (ENTER) | Condition; after the repeat fader: the steps it is spread over | Probability, length, repeat, repeat ramp, velocity, note pitch, –, – |
-| SETUP (TOOL) | Master length, pad response, clock in, clock out, notes to MIDI | Swing, quantize strength, –, –, –, –, –, – |
+| SETUP (TOOL) | Master length, pad response, clock in, clock out, notes to MIDI, metronome | Swing, quantize strength, –, –, –, –, –, – |
+| EFFECT: reverb | Return route | Pre-delay, size, decay, damping, modulation, low cut, –, level |
+| delay | Time, stereo or ping-pong, return route | Feedback, width, low cut, high cut, send to reverb, –, –, level |
+| chorus | Return route | Rate, depth, width, feedback, low cut, send to reverb, –, level |
+| compressor | What it listens to, headphones too | Threshold, ratio, attack, release, knee, make-up, dry/wet, sidechain high-pass |
 
 - Tune and fine are one control. The fader sets semitones, the wheel then moves in cents and carries into the semitones. The display shows the sum, as in +12.25.
 - After a fader has moved, the wheel refines its parameter (underlined). It goes back to the list with a cursor key, another track's pad, a page key, or by pressing or releasing a step. So the first thing the wheel does on a held step is always the list.
@@ -308,7 +317,8 @@ The app sets the audio clock to 44.1 kHz when it starts: the stock firmware leav
 | 16 stereo sample voices, plain | 20% |
 | 16 stereo sample voices: moving LP24, drive, bits, rate reduction, LFO | 60% |
 | 16 FM voices, the same | 55% |
-| Reverb | 3% |
+| Reverb alone | 3% |
+| 16 FM voices with everything, all sends and the compressor | 58% |
 | 32 plain notes starting in one 32-frame block | 49% of that block |
 | 32 FM notes with all of it starting in one block | 89% of that block |
 

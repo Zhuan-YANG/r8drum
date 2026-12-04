@@ -16,6 +16,7 @@ struct core_app {
     void (*stop)(void);                 /* stop audio etc. before power-off, RELOAD or BYE */
     void (*rate_changed)(void);         /* RATE changed the output sample rate */
     void (*storage_released)(void);     /* the computer let go of the card: files may have changed */
+    void (*prepare)(void);              /* long work at the start: the display and the panel link are up, USB is not yet, because nothing would answer it meanwhile */
 };
 
 void core_init(const struct core_app *app);   /* hardware, LCD, panel link, USB, Forth and the core words */

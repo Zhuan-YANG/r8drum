@@ -158,10 +158,9 @@ static void render(void)
     ctl_block();
     eng_render(E, out);
     { u32 n = 0; for (int t = 0; t < DM_TRACKS; t++) n += E->trigs[t]; au_notes = n; }
+    fx_limit(out[BUS_ML], out[BUS_MR], DM_BLK); fx_limit(out[BUS_PL], out[BUS_PR], DM_BLK);          /* the last thing, so nothing can pass full scale */
     for (int j = 0; j < DM_BLK; j++) {
         float a = out[BUS_PR][j], b = out[BUS_MR][j], c = out[BUS_PL][j], d = out[BUS_ML][j];
-        a = a > 1.0f ? 1.0f : a; b = b > 1.0f ? 1.0f : b; c = c > 1.0f ? 1.0f : c; d = d > 1.0f ? 1.0f : d;
-        a = a < -1.0f ? -1.0f : a; b = b < -1.0f ? -1.0f : b; c = c < -1.0f ? -1.0f : c; d = d < -1.0f ? -1.0f : d;
         w[4 * j] = (u32)(s32)(a * 8388607.0f) << 8; w[4 * j + 1] = (u32)(s32)(b * 8388607.0f) << 8;
         w[4 * j + 2] = (u32)(s32)(c * 8388607.0f) << 8; w[4 * j + 3] = (u32)(s32)(d * 8388607.0f) << 8;
     }

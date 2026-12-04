@@ -494,6 +494,7 @@ void core_init(const struct core_app *a)
     status();
     lcd_flush();
     core_panel_up();                                         /* panel link from the start: the USB key works anywhere */
+    if (app && app->prepare) app->prepare();
     usb_init();
     forth_init();
     forth_word("SD-INIT", w_sd_init); forth_word("SD-READ", w_sd_read); forth_word("SD-READN", w_sd_readn); forth_word("SD-READD", w_sd_readd); forth_word("BLK", w_blk);
