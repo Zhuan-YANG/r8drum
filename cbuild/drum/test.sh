@@ -3,6 +3,14 @@
 set -e
 cd "$(dirname "$0")"
 mkdir -p out
+# The core (core.files) has to stay free of libraries and of machines: it must compile for a browser and for Linux on ARM as it is. (Syntax
+# only, so any clang will do; the browser build and its tests are in web/.)
+if cc --version | grep -q clang; then
+    for t in wasm32-unknown-unknown aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf; do
+        for f in $(cat core.files); do cc --target=$t -std=c99 -ffreestanding -nostdinc -fsyntax-only -Wall -Wextra -Wno-misleading-indentation "$f"; done
+        echo "PASS the core compiles for $t"
+    done
+fi
 cc -std=gnu99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/test_strip test_strip.c strip.c -lm
 ./out/test_strip
 cc -std=c99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/test_seq test_seq.c seq.c pattern.c params.c -lm

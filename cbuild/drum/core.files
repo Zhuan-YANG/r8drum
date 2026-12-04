@@ -1,0 +1,1 @@
+engine.c strip.c fm.c fx.c fx_reverb.c seq.c pattern.c params.c kit.c control.c project.c ui.c app.c

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Build the browser version of R8DRUM: out/drum.wasm. Needs a C compiler that can write LLVM bitcode for wasm32 and a wasm linker.
+#   WASM_CC  default: clang (Apple's is enough: it has no wasm back end, but it only writes bitcode here)
+#   WASM_LD  default: wasm-ld if there is one, else the linker inside the Rust toolchain
+set -e
+cd "$(dirname "$0")"
+D=../cbuild/drum
+CC=${WASM_CC:-clang}
+if [ -n "${WASM_LD:-}" ]; then LD=$WASM_LD
+elif command -v wasm-ld >/dev/null; then LD=wasm-ld
+elif command -v rustc >/dev/null; then LD=$(ls "$(rustc --print sysroot)"/lib/rustlib/*/bin/rust-lld | head -1)
+else echo "error: no wasm linker (install LLVM's lld or Rust, or set WASM_LD)" >&2; exit 1; fi
+case $LD in *rust-lld) FLAVOR="-flavor wasm" ;; *) FLAVOR= ;; esac
+mkdir -p out/obj; rm -f out/obj/*.bc
+SRC="c/web.c"
+for f in $(cat "$D/core.files"); do SRC="$SRC $D/$f"; done
+for f in $SRC; do                               # contract=off: a*b+c is rounded twice everywhere, so that every build sounds the same to the last bit
+    $CC --target=wasm32-unknown-unknown -std=c99 -O2 -Wall -Wextra -Wno-misleading-indentation -ffreestanding -nostdinc -ffp-contract=off -mbulk-memory -flto -I"$D" -Ic \
+        -c "$f" -o "out/obj/$(basename "$f" .c).bc"
+done
+"$LD" $FLAVOR --no-entry --stack-first -z stack-size=262144 --lto-O2 -O2 --strip-all --import-undefined -o out/drum.wasm out/obj/*.bc
+ls -l out/drum.wasm | awk '{ print "out/drum.wasm: " $5 " bytes" }'

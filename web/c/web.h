@@ -1,0 +1,32 @@
+#ifndef WEB_H
+#define WEB_H
+/* See web.c. The order of INFO_ is also in js/machine.js */
+#include "dm.h"
+enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_N };
+void web_init(u32 fs);
+int  web_open_last(u32 ms);
+float *web_render(void);
+void web_key(int id, int down, u32 ms);
+void web_pad(int pad, int strike, u32 ms);
+void web_fader(int f, int v);
+void web_balance(int v);
+void web_wheel(int d);
+void web_metro_phones(int on);
+void web_poll(u32 ms);
+int  web_draw(int cpu);
+u8  *web_screen(void);
+u8  *web_lights(u32 ms);
+void web_midi_in(u32 p);
+u32  web_midi_out(void);
+s32 *web_info(void);
+const char *web_project(void);
+const char *web_sample_name(int i);
+const char *web_preset_name(int i);
+int  web_presets(void);
+void web_preset(int trk, int n);
+void web_sample(int trk, int slot);
+void web_note(int trk, int note, int pitch, int vel);
+int  web_param(int trk, int id);
+int  web_lock(int trk, int step, int id);
+int  web_trig(int trk, int step);
+#endif
