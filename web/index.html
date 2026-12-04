@@ -13,6 +13,7 @@
   <a class="mark" href="#play">R8DRUM</a>
   <nav id="tabs">
     <a href="#play" data-zh="演奏" data-en="Play"></a>
+    <a href="#sounds" data-zh="声音" data-en="Sounds"></a>
   </nav>
   <button id="lang" type="button" aria-label="中文 / English"></button>
 </header>
@@ -50,9 +51,12 @@
       <label class="row check"><input type="checkbox" id="tape" checked><span data-zh="功能标签" data-en="Labels for R8DRUM"></span></label>
       <label class="row check"><input type="checkbox" id="letters"><span data-zh="电脑键盘对应的键" data-en="Computer keys"></span></label>
       <label class="row check"><input type="checkbox" id="hold"><span data-zh="点一下就锁住按键" data-en="A click locks a key down"></span></label>
+      <button type="button" id="projects" data-zh="项目文件…" data-en="Project files…"></button>
     </div>
   </section>
 </main>
+<main id="sounds" class="page" hidden></main>
+<dialog id="files"></dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

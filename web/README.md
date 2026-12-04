@@ -43,6 +43,8 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/handmesh.js` | What they look like: one hand sculpted as a distance field, in three looks, whose skin follows the fingers |
 | `js/gamepad.js` | A gamepad, or the computer's keys in its place |
 | `js/coach.js` | The lessons, which watch what the player does |
+| `js/sounds.js` | The Sounds page. A second instrument plays what one listens to, a third one computes the pictures |
+| `js/files.js` | Projects as files, out of the browser and into it |
 | `js/strings.js` | Chinese and English |
 | `vendor/three` | three.js 0.187.0, MIT, unchanged |
 

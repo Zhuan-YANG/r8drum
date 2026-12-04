@@ -34,9 +34,18 @@ class Drum extends AudioWorkletProcessor {
       case 'note': x.web_note(m.trk, m.note, m.pitch, m.vel); break;
       case 'preset': x.web_preset(m.trk, m.n); break;
       case 'sample': x.web_sample(m.trk, m.n); break;
+      case 'put': x.web_put(m.trk, m.fm, m.n, this.ms); break;
+      // ---- the card, for js/files.js
+      case 'save': x.web_off(this.ms); this.disk.flush(); this.files(); break;
+      case 'files': this.files(); break;
+      case 'file': { const f = this.disk.files.get(m.name), p = f ? [...f.pieces].map(([i, d]) => [i, d.slice()]) : []; this.port.postMessage({ t: 'file', name: m.name, blocks: f?.blocks || 0, pieces: p }, p.map(q => q[1].buffer)); break; }
+      case 'add': this.disk.add(m.name, m.blocks, m.pieces); this.files(); break;
+      case 'drop': if (m.name !== this.text(x.web_project())) this.disk.files.delete(m.name); this.files(); break;
+      case 'open': { if (x.web_info() && new Int32Array(x.memory.buffer, x.web_info(), 1)[0]) { x.web_key(0x20, 1, this.ms); x.web_key(0x20, 0, this.ms); x.web_render(); } new Uint8Array(x.memory.buffer, x.web_name(), 9).set([...m.name.padEnd(9, '\0')].map(c => c.charCodeAt(0))); const ok = x.web_open(this.ms); this.disk.flush(); this.files(ok); break; }
       case 'off': x.web_off(this.ms); this.disk.flush(); this.port.postMessage({ t: 'off' }); this.dead = true; break;
     }
   }
+  files(ok = 1) { this.port.postMessage({ t: 'files', ok, open: this.text(this.x.web_project()), list: [...this.disk.files.values()].map(f => [f.name, f.blocks, f.pieces.size]) }); }
   process(_, outputs) {
     if (this.dead) return false;
     const t0 = Date.now(), [main, phones] = outputs, n = main[0].length;

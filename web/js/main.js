@@ -6,13 +6,15 @@ import { Hands } from './hands.js';
 import { HandsView, LOOKS } from './handmesh.js';
 import { Controls } from './gamepad.js';
 import { Decor, SURFACES, THINGS } from './decor.js';
+import { Sounds } from './sounds.js';
+import { Files } from './files.js';
 import * as P from './panel.js';
 import { lang, setLang, onLang, t, pick } from './strings.js';
 
 const $ = s => document.querySelector(s), test = new URLSearchParams(location.search).has('test');
 const m = new Machine(), scene = new Scene($('#panel'), m, { lang, keep: test }), input = new Input(scene, m), coach = new Coach($('#coach'), m, scene);
-const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands), decor = new Decor(scene, m);
-Object.assign(globalThis, { r8: { decor, hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
+const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands), decor = new Decor(scene, m), sounds = new Sounds($('#sounds'), m), files = new Files($('#files'), m);
+Object.assign(globalThis, { r8: { sounds, files, decor, hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
 
 // ---- language, pages
 $('#lang').onclick = () => setLang(lang === 'zh' ? 'en' : 'zh');
@@ -65,7 +67,8 @@ const favourite = () => { let n; try { n = localStorage.getItem('hands'); } catc
 for (const [k, l] of Object.entries(LOOKS)) look.add(new Option('', k)); onLang(() => { [...look.options].forEach(o => { o.text = o.value ? pick(LOOKS[o.value].name) : t('不用', 'Off'); }); });
 look.onchange = () => { wear(look.value); look.blur(); };
 addEventListener('gamepadconnected', () => { if (!view.o.visible && here) wear(favourite()); });
-addEventListener('blur', () => pads.clear()); addEventListener('page', e => { here = e.detail === 'play'; if (!here) pads.clear(); });
+addEventListener('blur', () => pads.clear()); addEventListener('page', e => { here = e.detail === 'play'; input.enabled = here; if (!here) { pads.clear(); input.release(); } });
+$('#projects').onclick = () => files.show();
 coach.hands = hands; coach.wear = () => { if (!view.o.visible) wear(favourite()); };
 function label(h, e) {                                      // beside the ring: what the finger would press, or what it moves
   const c = h.on, f = h.stack.at(-1), moving = f && f.pin.c && /fader|knob|wheel/.test(f.pin.c.kind), s = !h.next ? t('手指用完了', 'No finger left') : c && P.fn(c, lang) ? P.fn(c, lang) + (moving && c === f.pin.c && c.kind === 'fader' ? ' ' + m.faders[c.fader] : '') : '';

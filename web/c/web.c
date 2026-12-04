@@ -74,6 +74,35 @@ void EXPORT(web_sample)(int trk, int slot)         /* the track plays this sampl
     if (trk < 0 || trk >= DM_TRACKS || slot < 0 || slot >= APP_NAMES || !app_name[slot]) return;
     E.pat->trk[trk].engine = ENG_SAMPLE; params_default(E.pat->trk[trk].param, ENG_SAMPLE); E.pat->trk[trk].param[S_SAMPLE] = param_raw_enum(slot, SMP_SLOTS);
 }
+/* The page's own way to give a track a sound: level, pan, sends, LFO and steps stay, RHYTHM + F2 takes it back. The locks of the source pages mean
+   something else for another kind of sound, so they go with it, as in ui.c. */
+void EXPORT(web_put)(int trk, int fm, int n, u32 ms)
+{
+    char m[32], *d = m; const char *s; track_t *t; u16 def[DM_PARAMS]; u32 mute = (u32)E.mute;
+    if (trk < 0 || trk >= DM_TRACKS || n < 0 || n >= (fm ? FM_PRESETS : APP_NAMES) || (!fm && !app_name[n])) return;
+    t = &E.pat->trk[trk]; pj_keep(ui_pattern_now());
+    if (t->engine != (fm ? ENG_FM : ENG_SAMPLE)) for (int k = 0; k < DM_STEPS; k++) for (int i = 0; i < 16; i++) t->step[k].lock[i] = LOCK_NONE;
+    if (fm) fm_preset(t, n);
+    else {
+        params_default(def, ENG_SAMPLE);
+        for (int i = 0; i < DM_PARAMS; i++) if (i < P_LEVEL || i == P_VEL || i == P_VOICE || (i >= P_DRIVE && i <= P_SRR)) t->param[i] = def[i];
+        t->param[S_SAMPLE] = param_raw_enum(n, SMP_SLOTS); t->engine = ENG_SAMPLE;
+    }
+    ui_pattern(); E.mute = mute;                                                         /* the faders have to pick up again; the mutes stay */
+    *d++ = 'T'; *d++ = (char)('1' + trk); *d++ = ':'; *d++ = ' '; for (s = fm ? fm_preset_name[n] : app_name[n]; *s && d < m + 21; ) *d++ = *s++; *d = 0; ui_message(m, ms);
+}
+int  EXPORT(web_algo)(int trk) { const track_t *t = &E.pat->trk[trk & 7]; return t->engine == ENG_FM ? param_enum(ENG_FM, F_ALGO, t->param[F_ALGO]) : -1; }
+const char *EXPORT(web_text)(int trk, int id) { static char d[8]; const track_t *t = &E.pat->trk[trk & 7]; param_text(d, t->engine, id % DM_PARAMS, t->param[id % DM_PARAMS]); return d; }      /* a parameter as the display writes it */
+
+/* ---- project files, for the page that lists them: web_name is where the name goes */
+static char pname[PJ_NAME];
+char *EXPORT(web_name)(void) { return pname; }
+int  EXPORT(web_open)(u32 ms)                       /* that project takes the place of the one that is open, which is saved first. Nothing may be playing. 1: done */
+{
+    if (E.seq.running) return 0;
+    if (pj_name()[0]) { off_ms = ms; if (pj_flush(ui_pattern_now(), ui_state(), off_clock) != PJ_OK) return 0; }
+    return ui_load(pname, ms);
+}
 void EXPORT(web_note)(int trk, int note, int pitch, int vel) { if (vel > 0) ctl_on(trk, note, pitch, vel); else ctl_off(trk, note); }
 int  EXPORT(web_param)(int trk, int id) { return E.pat->trk[trk & 7].param[id % DM_PARAMS]; }
 int  EXPORT(web_lock)(int trk, int step, int id) { return E.pat->trk[trk & 7].step[step & 63].lock[id % DM_PARAMS]; }          /* LOCK_NONE: none */

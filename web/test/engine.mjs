@@ -33,6 +33,14 @@ const again = new Disk(); for (const [n, blocks, i, d] of saved.values()) (again
 const z = machine(again); check('a fresh machine opens the project that was used last, with the step in it', z.web_open_last(5) === 1 && z.web_trig(0, 2) === (before ? 0 : 1));
 const file = disk.get('P01'), other = new Disk(); other.put('P01', file); const q = machine(other);
 check(`the file (${file.length} bytes) starts as on the R8's card and can be brought back whole`, String.fromCharCode(...file.slice(0, 4)) === 'R8DP' && q.web_open_last(5) === 1 && q.web_trig(0, 2) === (before ? 0 : 1));
+// the page puts a sound on a track: the steps stay, the undo key brings the old sound back; and it opens a project by its name
+{
+  const d = new Disk(), m = machine(d); m.web_new_project(0); const trig = [0, 8, 16].map(k => m.web_trig(1, k)).join(), old = m.web_param(1, 0), lev = m.web_param(1, 28); m.web_put(1, 1, 9, 10);
+  check('a sound is put on a track: FM, the same steps, the same level', m.web_algo(1) >= 0 && [0, 8, 16].map(k => m.web_trig(1, k)).join() === trig && m.web_param(1, 28) === lev);
+  m.web_key(0x07, 1, 20); m.web_key(0x0B, 1, 21); m.web_key(0x0B, 0, 22); m.web_key(0x07, 0, 23); check('PATTERN + F2 takes it back', m.web_algo(1) === -1 && m.web_param(1, 0) === old);
+  m.web_put(1, 0, 7, 30); check('and a sample', m.web_algo(1) === -1 && m.web_param(1, 0) !== old); m.web_off(40); d.flush(); const whole = d.get('P01'); d.put('P02', whole); m.web_put(1, 1, 3, 50); const name = n => new Uint8Array(m.memory.buffer, m.web_name(), 9).set([...n.padEnd(9, '\0')].map(c => c.charCodeAt(0)));
+  name('P02'); check('another project is opened, and the one before it was saved', m.web_open(60) === 1 && m.web_algo(1) === -1); name('P01'); check('with its last change', m.web_open(70) === 1 && m.web_algo(1) >= 0); name('P55'); check('one that is not there is refused', m.web_open(80) === 0);
+}
 // the first visit to the page: a project is made at power-on, and what is in memory must stay there
 const fresh = new Disk(), f = machine(fresh); check('at the first start a project is made and the demo still plays', f.web_open_last(0) === 0 && f.web_new_project(0) === 1);
 f.web_key(0x21, 1, 1); let top = 0; for (let b = 0; b < 3000; b++) { f.web_poll(b >> 1); for (const v of new Float32Array(f.memory.buffer, f.web_render(), 128)) top = Math.max(top, Math.abs(v)); } check(`with sound (${top.toFixed(2)})`, top > 0.2);

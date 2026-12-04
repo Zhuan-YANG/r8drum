@@ -43,6 +43,7 @@ export class Machine extends EventTarget {
   take(m) {
     if (m.t === 'state') { const { t, midi, ...s } = m; Object.assign(this.state, s); if (s.screen) this.seq++; if (midi) this.tell('midi', midi); this.tell('state'); }
     else if (m.t === 'piece') this.writing = Promise.allSettled([this.writing, store.putPiece(m.name, m.blocks, m.i, m.data)]);
+    else if (m.t === 'files' || m.t === 'file') this.tell(m.t, m);
     else if (m.t === 'up') { this.presets = m.presets; this.samples = m.samples; this.tell('up'); }
     else if (m.t === 'off') this.gone?.();
   }
