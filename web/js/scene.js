@@ -3,8 +3,7 @@
 import * as T from '../vendor/three/three.module.js';
 import * as P from './panel.js';
 
-export const wx = x => (x - 800) / 100, wz = y => (y - 560) / 100;         // photo -> world
-export const px = X => X * 100 + 800, py = Z => Z * 100 + 560;             // and back
+const { wx, wz, px, py } = P;
 const INK = '#d9d9d4', TAPE = '#efe6c4';
 
 function rounded(w, h, r) {

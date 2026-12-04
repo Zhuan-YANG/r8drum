@@ -37,6 +37,14 @@ export const lessons = [
     { say: ['松开。橙色的灯表示这一步锁了参数。', 'Let go. An orange light: this step has a lock.'], point: () => [], done: m => ![0, 1, 2, 3, 4, 5, 6, 7].some(k => m.down.has(K.STEP(k))) },
     { say: ['每个推子都能这样锁。FLT 页的 <b>推子 1</b> 是滤波器，试试。', 'Every fader can be locked like this. On the FLT page <b>FADER 1</b> is the filter: try it.'], end: true, point: () => ['SOFT2'] },
   ] },
+  { name: ['橡皮手', 'Rubber hands'], hands: true, steps: [
+    { say: ['用<b>左摇杆</b>把左手移到 <b>STEP 1</b>。没有手柄就用 <b>W A S D</b>。', 'Move the left hand to <b>STEP 1</b> with the <b>left stick</b>, or with <b>W A S D</b>.'], why: ['白框是下一根手指要按的地方。', 'The white outline is where the next finger will land.'], point: () => ['ST1'], done: (m, e, [L]) => L.on?.name === 'ST1' },
+    { say: ['扣 <b>LT</b>，或者按 <b>E</b>：手指按下去，钉在那里。', 'Pull <b>LT</b>, or press <b>E</b>: the finger goes down and stays there.'], why: ['扣得越快，敲 pad 就越重。', 'The faster you pull, the harder a pad is hit.'], point: () => ['ST1'], done: (m, e, [L]) => L.stack.some(f => f.pin.c?.name === 'ST1') },
+    { say: ['右手移到 <b>推子 1</b>，用 <b>RT</b> 或 <b>U</b> 按住，再上下推摇杆。', 'Move the right hand to <b>FADER 1</b>, hold it with <b>RT</b> or <b>U</b>, then push the stick up and down.'], why: ['左手还按着 STEP 1，所以只改这一步。', 'The left hand still holds STEP 1, so only this step changes.'], point: () => ['FADER1'], done: (m, e, [L, R]) => [L, R].some(h => h.stack.some(f => f.pin.c?.name === 'FADER1' && Math.abs(f.pin.v - f.pin.v0) > 12)) },
+    { say: ['<b>LB</b> / <b>RB</b>，或者 <b>Q</b> / <b>O</b>，抬起最后按下的手指。', '<b>LB</b> / <b>RB</b>, or <b>Q</b> / <b>O</b>, lift the finger that went down last.'], point: () => [], done: (m, e, [L, R]) => !L.stack.length && !R.stack.length },
+    { say: ['现在拧麻花：按下两根手指，然后用摇杆<b>绕着它们画圈</b>。', 'Now make a pretzel: put two fingers down, then move the stick <b>round and round them</b>.'], why: ['每只手有五根手指。', 'There are five fingers on each hand.'], point: () => [], done: (m, e, h) => h.some(h => Math.abs(h.twist) > 3.6) },
+    { say: ['<b>按住</b> LB 或 RB（<b>Q</b> / <b>O</b>），全部放开。', '<b>Hold</b> LB or RB (<b>Q</b> / <b>O</b>) and let go of everything.'], end: true, point: () => [] },
+  ] },
 ];
 
 export class Coach {
@@ -50,7 +58,7 @@ export class Coach {
     this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
     this.say = this.el.querySelector('.say'); this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null;
     this.go.onclick = () => this.m.power(true).catch(() => {});
-    for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { this.n = +b.value; this.i = 0; this.seen(); this.build(); };
+    for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { this.n = +b.value; this.i = 0; this.seen(); if (lessons[this.n].hands) this.wear?.(); this.build(); };
     this.el.querySelectorAll('.lessons button').forEach((b, i) => b.setAttribute('aria-pressed', i === this.n));
     const l = lessons[this.n];
     this.track.innerHTML = l.bars ? `<div class="bars">${[1, 2, 3, 4, 5, 6, 7, 8].map(b => `<span class="${b > 4 ? 'act' : ''}">${b}${b === 5 ? ' ' + t('静音 1 3 6', 'mute 1 3 6') : b === 7 ? ' FILL' : ''}</span>`).join('')}<i hidden></i></div>` : `<div class="steps">${l.steps.map(() => '<i></i>').join('')}</div>`;
@@ -62,7 +70,7 @@ export class Coach {
     if (!m.on) now = { say: [m.starting ? '……' : '这是真的 R8DRUM 程序，跑在浏览器里。翻开 <b>POWER</b>，或者按下面的按钮。', m.starting ? '…' : 'This is the real R8DRUM program, running in your browser. Flip <b>POWER</b>, or use the button.'], point: ['POWER'] };
     else if (l.live) { now = l.live(m); const i = this.track.querySelector('i'), p = m.state.info[INFO.POS]; i.hidden = p < 0; i.style.left = p / 1.28 + '%'; }
     else {
-      let s = l.steps[this.i]; if (!s.end && s.done(m, this.e)) { this.i++; this.seen(); s = l.steps[this.i]; }
+      let s = l.steps[this.i]; if (!s.end && s.done(m, this.e, this.hands?.hands)) { this.i++; this.seen(); s = l.steps[this.i]; }
       now = { ...s, point: s.point(m) }; this.track.querySelectorAll('i').forEach((e, k) => e.className = k < this.i || s.end ? 'done' : k === this.i ? 'now' : '');
     }
     this.s.point(this.quiet ? [] : now.point);

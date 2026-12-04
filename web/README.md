@@ -11,6 +11,21 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 
 **What the build needs.** No SDK. `clang` (Apple's will do) writes LLVM bitcode for wasm32, and a wasm linker turns it into code: `wasm-ld`, or the `rust-lld` that comes with a Rust toolchain. Set `WASM_CC` and `WASM_LD` for others. The tests use `jsc`, which is part of macOS.
 
+## Rubber hands
+
+Connect a gamepad and press a button, or choose a look under **Hands**.
+
+| | Left hand | Right hand |
+| --- | --- | --- |
+| Move | left stick, or W A S D | right stick, or I J K L or the arrows |
+| Next finger down | LT, or E | RT, or U |
+| Last finger up (held: all) | LB, or Q | RB, or O |
+
+- Fingers go down in the order index, middle, ring, little, thumb, and stay on what they pressed while the hand goes on. They come up in the reverse order, so a combination works like brackets: hold a step, take a fader, let go of the fader, let go of the step.
+- While a hand holds a fader, its stick pushes that fader up and down (all faders that the hand holds). On the wheel, circles of the stick turn it.
+- How fast the trigger is pulled is how hard a pad is hit.
+- Put two fingers down and move the stick round and round them.
+
 ## How it works
 
 | File | What it does |
@@ -23,6 +38,9 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 | `js/panel.js` | One table of every control: place, key ID, what it does in R8DRUM, which computer key works it |
 | `js/scene.js` | The model, made from that table |
 | `js/input.js` | Mouse, touch, keyboard |
+| `js/hands.js` | Two rubber hands: which fingers are down on what, and how they stretch, twist and spring back. No drawing, so `test/hands.mjs` can play with them |
+| `js/handmesh.js` | What they look like: one hand sculpted as a distance field, in three looks, whose skin follows the fingers |
+| `js/gamepad.js` | A gamepad, or the computer's keys in its place |
 | `js/coach.js` | The lessons, which watch what the player does |
 | `js/strings.js` | Chinese and English |
 | `vendor/three` | three.js 0.187.0, MIT, unchanged |

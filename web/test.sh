@@ -8,3 +8,4 @@ SRC=; for f in $(cat "$D/core.files"); do SRC="$SRC $D/$f"; done
 cc -std=gnu99 -O2 -ffp-contract=off -I"$D" -Ic -o out/native test/native.c c/web.c $SRC
 ./out/native < test/perform.txt > out/native.bin
 "$JSC" -m test/engine.mjs
+"$JSC" -m test/hands.mjs

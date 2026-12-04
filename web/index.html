@@ -21,6 +21,14 @@
   <section id="stage">
     <canvas id="panel" tabindex="0" aria-label="Zoom R8"></canvas>
     <div id="tip" hidden></div>
+    <div id="atl" class="at" hidden></div><div id="atr" class="at" hidden></div>
+    <table id="legend" hidden>
+      <tr><td></td><th data-zh="左手" data-en="Left hand"></th><th data-zh="右手" data-en="Right hand"></th></tr>
+      <tr><th data-zh="移动" data-en="Move"></th><td><kbd data-zh="左摇杆" data-en="Left stick"></kbd><kbd>W A S D</kbd></td><td><kbd data-zh="右摇杆" data-en="Right stick"></kbd><kbd>I J K L</kbd></td></tr>
+      <tr><th data-zh="按下一根手指" data-en="Finger down"></th><td><kbd>LT</kbd><kbd>E</kbd></td><td><kbd>RT</kbd><kbd>U</kbd></td></tr>
+      <tr><th data-zh="抬起最后一根" data-en="Last one up"></th><td><kbd>LB</kbd><kbd>Q</kbd></td><td><kbd>RB</kbd><kbd>O</kbd></td></tr>
+      <tr><th data-zh="全部抬起" data-en="All up"></th><td colspan="2" data-zh="按住抬起键" data-en="Hold the same key"></td></tr>
+    </table>
     <div id="fault" hidden></div>
   </section>
   <section id="dock">
@@ -32,6 +40,7 @@
         <span class="seg" id="out"><button type="button" value="main" data-zh="线路输出" data-en="Line out"></button><button type="button" value="phones" data-zh="耳机" data-en="Phones"></button></span>
       </div>
       <label class="row"><span class="label" data-zh="音量" data-en="Volume"></span><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <label class="row"><span class="label" data-zh="橡皮手" data-en="Hands"></span><select id="look"><option value=""></option></select></label>
       <label class="row check"><input type="checkbox" id="tape" checked><span data-zh="功能标签" data-en="Labels for R8DRUM"></span></label>
       <label class="row check"><input type="checkbox" id="letters"><span data-zh="电脑键盘对应的键" data-en="Computer keys"></span></label>
       <label class="row check"><input type="checkbox" id="hold"><span data-zh="点一下就锁住按键" data-en="A click locks a key down"></span></label>

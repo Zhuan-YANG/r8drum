@@ -46,6 +46,29 @@ def t_lesson(c, p):
     p.open(); c.js('document.querySelectorAll(".lessons button")[1].click()'); n = lambda: c.js('r8.coach.i')
     p.click('RHYTHM', 'right'); p.click('PAD2'); p.click('RHYTHM', 'right'); c.sleep(0.1); a = n() == 1; p.click('PAD1'); c.sleep(0.1); p.click('ST1'); p.click('ST4'); c.sleep(0.1); p.click('PLAY'); c.sleep(0.1); a &= n() == 4; p.shot('lesson')
     p.click('PAD2'); p.click('ST5'); c.sleep(0.1); p.click('PAD3'); [p.click('ST' + k) for k in '1357']; c.sleep(0.2); p.click('F4'); c.sleep(0.2); check('the lesson follows what is done, to its end', a and n() == 7, n())
+GO = '''(i, n) => new Promise(ok => { const h = r8.hands.hands[i], c = r8.P.byName[n], pad = window.fake, go = () => { const X = r8.P.wx(c.x), Z = c.kind === 'fader' ? r8.P.wz(r8.P.faderY(r8.m.faders[c.fader])) : r8.P.wz(c.y),
+    dx = X - h.cur[0], dz = Z - h.cur[1], d = Math.hypot(dx, dz), k = d < .12 ? 0 : Math.min(1, .3 + d * .5) / d; pad.axes[2 * i] = dx * k; pad.axes[2 * i + 1] = dz * k; if (k) requestAnimationFrame(go); else setTimeout(ok, 150); }; go(); })'''
+def t_hands(c, p):
+    # a gamepad that is not there: the page asks the browser for it like for any other
+    p.open(); c.js('localStorage.removeItem("hands")'); check('no hands without a gamepad', not c.js('r8.view.o.visible'))
+    c.js('window.fake = { connected: true, index: 0, id: "test", mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }; navigator.getGamepads = () => [window.fake]; dispatchEvent(new Event("gamepadconnected"))'); c.sleep(0.5)
+    check('its first button brings the hands in', c.js('r8.view.o.visible && r8.view.look === "rubber"'))
+    def go(i, n): c.js(f'({GO})({i}, "{n}")')
+    def button(b, down, fast=True): c.js(f'fake.buttons[{b}] = {{ value: {1 if down else 0}, pressed: {str(bool(down)).lower()} }}'); c.sleep(0.04)
+    def pull(i): button(6 + i, 1); button(6 + i, 0)
+    def lift(i, all=False): button(4 + i, 1); c.sleep(0.5 if all else 0); button(4 + i, 0)
+    go(1, 'PLAY'); p.shot('hands'); pull(1); c.sleep(0.2); check('RT on PLAY plays', p.info(PLAYING) == 1 and c.js('r8.m.down.size') == 1); lift(1); check('RB lets go', c.js('r8.m.down.size') == 0)
+    go(1, 'SOFT1'); pull(1); lift(1); go(1, 'PAD2'); pull(1); lift(1); go(0, 'ST7'); pull(0); go(1, 'FADER1'); pull(1); c.js('fake.axes[3] = .6'); c.sleep(0.5); c.js('fake.axes[3] = 0'); p.shot('hands-lock'); v = c.js('r8.m.faders[0]'); lift(1); lift(0); c.sleep(0.1)
+    check(f'one hand holds STEP 7, the other pushes FADER 1 to {v}: orange', c.js('r8.P.led.status(r8.m.state.lights, 6)') == 3 and v < 90)
+    go(1, 'REPEAT'); pull(1); [(go(0, n), pull(0), lift(0)) for n in ('PAD1', 'PAD3', 'PAD6')]; c.sleep(0.1); p.shot('hands-mute'); check('one hand on MUTE, three pads with the other', p.info(MUTE) == 0x25, hex(p.info(MUTE))); lift(1)
+    for n in ('ST3', 'ST5'): go(0, n); pull(0)
+    c.js('''new Promise(ok => { const h = r8.hands.hands[0], X = r8.P.wx(447), Z = r8.P.wz(540), go = () => { const a = Math.atan2(-(h.cur[1] - Z), h.cur[0] - X) + .5, x = X + 1.5 * Math.cos(a) - h.cur[0], z = Z - 1.5 * Math.sin(a) - h.cur[1], d = Math.hypot(x, z); fake.axes[0] = x / d * .85; fake.axes[1] = z / d * .85; if (h.wind < 7.5) requestAnimationFrame(go); else { fake.axes[0] = fake.axes[1] = 0; ok(); } }; go(); })''')
+    go(1, 'F2'); pull(1); go(1, 'FADER7'); pull(1); p.shot('hands-twisted'); check('two held keys and a stick that goes round: twisted', c.js('r8.hands.hands[0].twist') > 4 and c.js('r8.m.down.size') == 3, round(c.js('r8.hands.hands[0].twist'), 1))
+    ms = c.js('(() => { const t = performance.now(); for (let i = 0; i < 100; i++) { r8.hands.advance(1 / 60); r8.view.update(); } return (performance.now() - t) / 100; })()'); check(f'the hands take {ms:.2f} ms a frame', ms < 3)
+    lift(0, True); lift(1, True); check('LB and RB held: everything up', c.js('r8.m.down.size + r8.m.pads.size') == 0)
+    c.js('fake.connected = false'); c.js('document.querySelector("#look").value = "glove"; document.querySelector("#look").onchange()'); c.key('KeyD', True); c.sleep(0.5); c.key('KeyD', False); x = c.js('r8.hands.hands[0].cur[0]'); c.key('KeyA', True); c.sleep(0.4); c.key('KeyA', False); check('the computer keys move a hand too', c.js('r8.hands.hands[0].cur[0]') < x - 0.5)
+    c.key('KeyE', True); c.key('KeyE', False); n = c.js('r8.hands.hands[0].stack.length'); p.shot('hands-glove'); c.key('KeyQ', True); c.key('KeyQ', False); check('E down, Q up, and EFFECT stays what it was', n == 1 and c.js('r8.hands.hands[0].stack.length') == 0)
+    c.js('document.querySelectorAll(".lessons button")[3].click()'); c.sleep(0.2); p.shot('hands-lesson'); c.js('document.querySelector("#look").value = ""; document.querySelector("#look").onchange()'); check('and away with them', not c.js('r8.view.o.visible'))
 def t_looks(c, p):
     c.cmd('Emulation.setEmulatedMedia', features=[{'name': 'prefers-color-scheme', 'value': 'light'}]); p.open(); c.js('document.querySelector("#letters").click()'); c.mouse('move', *p.at('FADER4')); p.shot('light'); c.js('document.querySelector("#letters").click()')
     c.size(390, 844, 2); c.sleep(0.4); p.shot('phone'); check('no sideways scrolling on a phone', c.js('document.documentElement.scrollWidth') <= 390, c.js('document.documentElement.scrollWidth')); c.size(1440, 900, 2); c.sleep(0.3)

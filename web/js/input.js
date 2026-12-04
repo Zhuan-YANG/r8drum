@@ -4,7 +4,7 @@ import * as P from './panel.js';
 
 export class Input extends EventTarget {
   constructor(scene, machine) {
-    super(); this.s = scene; this.m = machine; this.p = new Map(); this.locked = new Set(); this.keys = new Map(); this.enabled = true; this.lockMode = false;
+    super(); this.s = scene; this.m = machine; this.p = new Map(); this.locked = new Set(); this.keys = new Map(); this.enabled = true; this.lockMode = false; this.first = null;
     const el = scene.el; el.style.touchAction = 'none';
     el.addEventListener('pointerdown', e => this.begin(e)); el.addEventListener('pointermove', e => this.move(e));
     for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, e => this.end(e));
@@ -47,7 +47,9 @@ export class Input extends EventTarget {
     this.roll = (this.roll || 0) - d / 24; const n = Math.trunc(this.roll); this.roll -= n; this.m.wheel(n);                // anywhere else: the wheel
   }
   key(e, down) {
-    if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || (e.target.closest?.('button, a, summary') && /^(Enter|Space)$/.test(e.code))) return;
+    const on = e.target, own = on.matches?.('input[type=checkbox], button, a, summary') ? /^(Enter|Space)$/ : on.matches?.('input[type=range], select') ? /^(Arrow|Enter|Space|Home|End|Page)/ : on.matches?.('input, textarea') ? /./ : null;
+    if (e.metaKey || e.ctrlKey || e.altKey || own?.test(e.code)) return;                                                // what the focus is on needs that key itself
+    if (this.enabled && this.first?.(e.code, down)) { e.preventDefault(); return; }                                     // the hands have their keys before the panel
     if (!down) { const c = this.keys.get(e.code); if (c) { this.keys.delete(e.code); this.m.press(c, false); } return; }
     if (!this.enabled) return;
     if (e.code === 'BracketLeft' || e.code === 'BracketRight') { this.m.wheel(e.code === 'BracketLeft' ? -1 : 1); e.preventDefault(); return; }

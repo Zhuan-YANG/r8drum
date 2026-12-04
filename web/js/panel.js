@@ -2,6 +2,8 @@
 // tutorials, the MIDI view and the hands. Positions are pixels of images/r8.jpg (1600 x 1077), straightened a little; y grows towards the player.
 // id: for keys, what the panel sends (writeup, appendix A; ui.h). fn: what it does in R8DRUM, [zh, en]. code: the computer key that works it.
 export const W = 1600, H = 1077, BODY = { x: 18, y: 42, w: 1564, h: 1004 };
+export const wx = x => (x - 800) / 100, wz = y => (y - 560) / 100;         // photo -> world of the 3D model, where a unit is 100 pixels
+export const px = X => X * 100 + 800, py = Z => Z * 100 + 560;             // and back
 export const col = k => 180 + 89 * k;                       // the nine columns: faders 1-8, MASTER
 
 const C = [];

@@ -2,12 +2,16 @@ import { Machine } from './machine.js';
 import { Scene, keyLabel } from './scene.js';
 import { Input } from './input.js';
 import { Coach } from './coach.js';
+import { Hands } from './hands.js';
+import { HandsView, LOOKS } from './handmesh.js';
+import { Controls } from './gamepad.js';
 import * as P from './panel.js';
-import { lang, setLang, onLang, t } from './strings.js';
+import { lang, setLang, onLang, t, pick } from './strings.js';
 
 const $ = s => document.querySelector(s), test = new URLSearchParams(location.search).has('test');
 const m = new Machine(), scene = new Scene($('#panel'), m, { lang, keep: test }), input = new Input(scene, m), coach = new Coach($('#coach'), m, scene);
-Object.assign(globalThis, { r8: { m, scene, input, coach, P } });           // for the curious, and for the tests
+const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands);
+Object.assign(globalThis, { r8: { hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
 
 // ---- language, pages
 $('#lang').onclick = () => setLang(lang === 'zh' ? 'en' : 'zh');
@@ -37,12 +41,40 @@ m.addEventListener('error', e => { $('#fault').hidden = false; $('#fault').textC
 // ---- the name of what the mouse is on
 const tip = $('#tip');
 input.addEventListener('hover', ({ detail: c }) => {
-  tip.hidden = !c || !P.fn(c, lang); if (tip.hidden) return;
+  tip.hidden = !c || (view.o.visible && pads.used === 'pad') || !P.fn(c, lang); if (tip.hidden) return;
   const own = P.fn(c, lang), printed = c.text && c.text.toUpperCase() !== own.toUpperCase() ? `<small>${c.text}</small>` : ''; tip.innerHTML = own + printed + (c.code ? `<kbd>${keyLabel(c.code)}</kbd>` : '');
   const [x, y] = scene.screen((c.x - 800) / 100, 0.3, ((c.kind === 'fader' ? P.faderY(m.faders[c.fader]) - 62 : c.y - c.h / 2) - 560) / 100); tip.style.left = Math.max(60, Math.min(scene.el.clientWidth - 60, x)) + 'px'; tip.style.top = Math.max(30, y - 6) + 'px';
 });
 input.addEventListener('dead', () => scene.point([])); // the ring comes back with the next tick of the coach
 input.addEventListener('dead', () => setTimeout(() => coach.tick(), 120));
+
+// ---- the rubber hands: from the list, with the first button of a gamepad, or with their lesson
+const marks = ['#atl', '#atr'].map($), look = $('#look'); let poll = 0, here = true;
+hands.tell = (what, h) => {
+  const i = hands.hands.indexOf(h); if (what === 'full') pads.rumble(i);
+  if (what === 'power') m.power().catch(() => {}); if (what === 'press' && h.stack.at(-1).pin.c) input.used(h.stack.at(-1).pin.c);
+};
+function wear(name) {
+  const on = !!name, was = view.o.visible; look.value = name; view.show(name); input.first = on ? (code, down) => here && pads.key(code, down, performance.now()) : null; $('#legend').hidden = !on; tip.hidden = true;
+  if (!on) { pads.clear(); for (const e of marks) e.hidden = true; } if (on !== was) input.release();
+  clearInterval(poll); poll = on ? setInterval(() => { if (here) pads.poll(navigator.getGamepads?.() || [], performance.now()); }, 4) : 0;              // more often than the picture, for the sake of the rhythm
+  try { if (on) localStorage.setItem('hands', name); } catch { }
+}
+const favourite = () => { let n; try { n = localStorage.getItem('hands'); } catch { } return n in LOOKS ? n : 'rubber'; };
+for (const [k, l] of Object.entries(LOOKS)) look.add(new Option('', k)); onLang(() => { [...look.options].forEach(o => { o.text = o.value ? pick(LOOKS[o.value].name) : t('不用', 'Off'); }); });
+look.onchange = () => { wear(look.value); look.blur(); };
+addEventListener('gamepadconnected', () => { if (!view.o.visible && here) wear(favourite()); });
+addEventListener('blur', () => pads.clear()); addEventListener('page', e => { here = e.detail === 'play'; if (!here) pads.clear(); });
+coach.hands = hands; coach.wear = () => { if (!view.o.visible) wear(favourite()); };
+function label(h, e) {                                      // beside the ring: what the finger would press, or what it moves
+  const c = h.on, f = h.stack.at(-1), moving = f && f.pin.c && /fader|knob|wheel/.test(f.pin.c.kind), s = !h.next ? t('手指用完了', 'No finger left') : c && P.fn(c, lang) ? P.fn(c, lang) + (moving && c === f.pin.c && c.kind === 'fader' ? ' ' + m.faders[c.fader] : '') : '';
+  e.hidden = !s; if (!s) return; if (e.textContent !== s) e.textContent = s;
+  const [x, y] = scene.screen(c ? P.wx(c.x) : h.cur[0], 0.3, c ? c.kind === 'fader' ? P.wz(P.faderY(m.faders[c.fader])) - 0.75 : P.wz(c.y - c.h / 2) - 0.1 : h.cur[1] - 0.3); e.style.transform = `translate(${x}px, ${Math.max(26, y)}px) translate(-50%, -100%)`;
+}
+
+// ---- some browsers don't take a gamepad's button for the click that they want before there is sound
+const wake = () => m.ctx?.resume(); for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (m.ctx?.state === 'suspended') wake(); });
+m.addEventListener('power', () => setTimeout(() => { if (m.on && m.ctx.state === 'suspended') { const f = $('#fault'); f.hidden = false; f.textContent = t('浏览器要你先点一下页面，才会出声。', 'The browser wants one click on the page before it plays sound.'); m.ctx.onstatechange = () => { if (m.ctx.state === 'running') f.hidden = true; }; } }, 600));
 
 // ---- the desk
 const pressed = () => { for (const b of $('#out').children) b.setAttribute('aria-pressed', b.value === m.monitor); };
@@ -52,6 +84,6 @@ $('#tape').onchange = e => scene.reprint({ tape: e.target.checked }); $('#letter
 
 // ---- every frame
 let last = performance.now();
-function frame(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (!scene.el.closest('.page').hidden) scene.frame(dt); requestAnimationFrame(frame); }
+function frame(now) { const dt = Math.min(0.1, (now - last) / 1000); last = now; if (here) { if (view.o.visible) { pads.tick(dt, now); hands.advance(dt); view.update(); hands.hands.forEach((h, i) => label(h, marks[i])); } scene.frame(dt); } requestAnimationFrame(frame); }
 new ResizeObserver(() => scene.resize()).observe(scene.el.parentElement);
 page(); show(); requestAnimationFrame(frame);
