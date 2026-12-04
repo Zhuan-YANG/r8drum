@@ -24,6 +24,25 @@ static const param_t both[32] = {
     { "TRIG",  K_ENUM, 0, 4, 0 },          { "PHASE", K_LIN, 0, 1, 0 },              { "SYNC",  K_ENUM, 0, 2, 0 },   { "FADE",  K_EXP, 0.001f, 13.28771f, 0 } };
 
 const param_t *param_info(int engine, int id) { return id >= 16 ? &both[id - 16] : engine == ENG_FM ? &fm[id] : &samp[id]; }
+/* Both lists hold what follows the two they share at the top; the rest of the shared ones come last */
+static const s8 d_first[8] = { P_CUTOFF, P_RESO, P_LEVEL, P_PAN, P_DRIVE, P_BITS, P_SRR, P_FENV };
+static const s8 d_samp[7] = { S_START, S_END, S_LOOP, S_PENV, S_PDEC, S_FADEIN, S_WIDTH };
+static const s8 d_fm[15] = { F_LEVELA, F_LEVELB, F_FEEDBK, F_DETUNE, F_RATIOC, F_RATIOA, F_RATIOB, F_ADEC, F_AEND, F_AATK, F_BDEC, F_BEND, F_BATK, F_PENV, F_PDEC };
+static const s8 d_last[12] = { P_CHO, P_DLY, P_REV, P_VEL, P_FATK, P_FDEC, P_FSUS, P_FREL, P_ATK, P_DEC, P_SUS, P_REL };
+int lfo_dests(int engine) { return 2 + 8 + (engine == ENG_FM ? 15 : 7) + 12; }
+int lfo_dest(int engine, int n)
+{
+    int k = engine == ENG_FM ? 15 : 7;
+    if (n < 1) return LFO_NONE;
+    if (n == 1) return LFO_PITCH;
+    n -= 2; if (n < 8) return d_first[n];
+    n -= 8; if (n < k) return engine == ENG_FM ? d_fm[n] : d_samp[n];
+    n -= k; return n < 12 ? d_last[n] : LFO_NONE;
+}
+static const float ratios[32] = { 0.25f, 0.5f, 0.75f, 1, 1.25f, 1.5f, 1.75f, 2, 2.5f, 3, 3.5f, 4, 4.5f, 5, 5.5f, 6, 6.5f, 7, 8, 9, 10, 11, 12, 13, 14, 16, 1.414f, 1.732f, 2.76f, 5.404f, 8.933f, 13.34f };    /* the last six are not whole: bells, metal */
+float fm_ratio(int n) { return ratios[n < 0 ? 0 : n > 31 ? 31 : n]; }
+const float lfo_steps[LFO_RATES] = { 256, 128, 64, 48, 32, 24, 16, 12, 8, 6, 4, 3, 2, 1.5f, 1, 0.5f };
+int lfo_rate(int raw) { return raw * LFO_RATES / (PARAM_MAX + 1); }
 float param_value(int engine, int id, int raw)
 {
     const param_t *p = param_info(engine, id);
@@ -77,7 +96,9 @@ int param_text(char *d, int engine, int id, int raw)
         int n = param_enum(engine, id, raw);
         const char *s = id == P_FTYPE ? ftype[n] : id == P_VOICE ? voice[n] : id == P_ROUTE ? route[n] : id == P_LWAVE ? wave[n] : id == P_LTRIG ? trig[n] : id == P_LSYNC ? onoff[n]
             : id == P_CHOKE && !n ? "-" : id == S_MODE && engine == ENG_SAMPLE ? mode[n] : 0;
-        if (s) e = str(e, s); else e = num(e, id == P_CHOKE ? n : n + 1);
+        if (id == P_LDEST) { int t = lfo_dest(engine, n); s = t == LFO_PITCH ? "PITCH" : t == LFO_NONE ? "-" : param_info(engine, t)->name; }
+        if (engine == ENG_FM && id >= F_RATIOC && id <= F_RATIOB) { int r = rnd(fm_ratio(n) * 100); e = num(e, r / 100); if (r % 100) { *e++ = '.'; *e++ = (char)('0' + r / 10 % 10); if (r % 10) *e++ = (char)('0' + r % 10); } }
+        else if (s) e = str(e, s); else e = num(e, id == P_CHOKE ? n : n + 1);
     } else if (p->kind == K_EXP) {
         if (id == P_CUTOFF) { if (v < 1000) e = num(e, rnd(v)); else { int t = rnd(v * 0.01f); e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } *e++ = 'k'; } }
         else if (id == P_LSPEED) { int t = rnd(v * 100); e = num(e, t / 100); if (t < 1000) { *e++ = '.'; *e++ = (char)('0' + t / 10 % 10); } }

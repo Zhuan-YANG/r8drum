@@ -109,6 +109,7 @@ static void tx_align(void)
    = headphones, then serializer 4 = line out. The slot that tx_align calls the first one comes out of the RIGHT jacks (measured with
    an audio interface, hardware, 2026-12-04), so right goes first. */
 #define RING 128                                    /* frames */
+#define AHEAD (2 * DM_BLK)                          /* render when no more than this is left: a block in which many notes start may take longer than it lasts */
 static u32 ring[RING * 4];
 static volatile u32 rw, rr;                         /* frames written by the low level, read by the high level */
 
@@ -132,7 +133,7 @@ interrupt void dm_hi_isr(void)
         au_late++;
         for (int i = 0; i < 16; i++) REG(DATAPORT) = 0;
     }
-    if (n <= DM_BLK) ISR = 1u << LO;                /* room for another block */
+    if (n <= AHEAD) ISR = 1u << LO;                 /* room for another block */
     u32 dt = TSCL - t0;
     au_hi_sum += dt; if (dt > au_hi_max) au_hi_max = dt;
 }
@@ -176,8 +177,9 @@ interrupt void dm_lo_isr(void)
     __asm(" NOP");
     _enable_interrupts();
     u32 t0 = TSCL, h0 = au_hi_sum;
-    while (rw - rr <= DM_BLK) render();
+    while (rw - rr <= AHEAD) render();
     u32 dt = TSCL - t0 - (au_hi_sum - h0);
+    if ((s32)dt < 0) dt = 0;                        /* the high level came between reading the two, and there was nothing to do */
     au_lo_sum += dt; if (dt > au_lo_max) au_lo_max = dt;
     _disable_interrupts();
     __asm(" NOP");
@@ -190,7 +192,7 @@ int audio_start(engine_t *e)
     E = e;
     rw = rr = 0; pad_rd = pad_q_w;
     au_ints = au_blocks = au_underruns = au_late = au_fixes = au_hi_max = au_hi_sum = au_lo_max = au_lo_sum = 0;
-    while (rw < 2 * DM_BLK) render();               /* something to send from the first tick */
+    while (rw <= AHEAD) render();               /* something to send from the first tick */
     if (!mcasp_init()) { M(XGBLCTL) = 0; M(WFIFOCTL) = 0x1002; return 0; }
     REG(TIMER1 + 0x20) = 0;                         /* timer 1: 12-bit half, continuous, 24 MHz / 3000 = 8 kHz -> event 40 */
     REG(TIMER1 + 0x24) |= 1;

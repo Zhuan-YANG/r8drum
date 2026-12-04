@@ -58,11 +58,26 @@ Every track has 48 parameters in six groups of eight. All of them can be locked,
 
 ### 2.3 Engines
 
-**SAMPLE.** 16-bit mono or stereo, any rate from 8 to 96 kHz, 4-point Hermite interpolation. Samples play from RAM.
+**SAMPLE.** 16-bit mono or stereo, any rate from 8 to 96 kHz, 4-point interpolation. Samples play from RAM. The loop crossfade needs something before the loop's start, so it has no effect with the loop point at 0.
 
-**FM.** Four sine operators: carrier(s) C and modulators A, B1 and B2, in eight algorithms. A and B each have an attack/decay/end-level envelope that scales their level. One operator has feedback. Notes are phase-coherent from the trigger, so a kick sounds the same on every hit.
+**FM.** Four sine operators in eight algorithms: the carrier C, the modulator A, and the pair B1 and B2, which share a ratio, a level and an envelope and can be detuned against each other. B2 has the feedback; high feedback is noise. A and B each have an attack/decay/end-level envelope that scales their level. Note 0 is middle C at ratio 1. Phases start at zero with every note, so a kick sounds the same on every hit. An FM note without a length ends after one step, unless its sustain is 0: then it dies away by itself. Fourteen presets set the source, filter and amplifier pages. The two sounds of a track (SAMPLE and FM) are kept apart while the pattern stays the same one.
 
-Each voice then passes through drive, bit and rate reduction, filter, amplifier and pan.
+| Algorithm | What modulates what | Heard |
+| --- | --- | --- |
+| 1 | B2 → B1 → A → C | C |
+| 2 | B2 → B1; A and B1 → C | C |
+| 3 | B1 and B2 → A → C | C |
+| 4 | B2 → A and B1; A and B1 → C | C |
+| 5 | B2 → B1 → A | C and A |
+| 6 | B2 → A; A and B1 → C | C |
+| 7 | A → C; B2 → B1 | C and B1 |
+| 8 | nothing | all four |
+
+Where an operator is heard, its level is a loudness, else the depth of its modulation.
+
+Each voice then passes through drive (up to 30 dB into a soft clip), bit reduction (16 to 1.5 bits), rate reduction (frames held 1 to 64 long), filter, amplifier and pan. The filter is a state-variable filter that stays stable while it moves: −3 dB at the cutoff, full resonance peaks 18 dB above the passband, which falls by 9 dB meanwhile.
+
+**LFO.** One per track. It moves the stored value of any one parameter (full depth: half the range up and down), or the pitch directly (±24 semitones). FREE runs on, TRIG starts again with every note, ONE runs once, HOLD takes its value at the note and keeps it. With SYNC the speed is a note length, from 16 bars to 1/32, and FREE keeps in step with the song. Its settings can be locked; the step that started last counts.
 
 ## 3. Sequencer
 
@@ -182,6 +197,7 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | MASTER status key | **FUNC**, held |
 | FUNC + step | Make that step the track's last |
 | FUNC + pad | Select a track without playing it |
+| FUNC + SRC | Change the track between SAMPLE and FM |
 | Hold step + REC, PLAY, STOP | Copy, clear, paste that step |
 | FUNC + REC, PLAY, STOP | Copy, clear, paste the track |
 | RHYTHM + REC, PLAY, STOP | Copy, clear, paste the pattern. Clearing removes the steps and keeps the sounds |
@@ -209,8 +225,8 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | --- | --- | --- |
 | SRC, SAMPLE | Sample (loaded slots only), play mode | Tune, start, end, loop point, pitch envelope amount and decay, fade in, velocity to start |
 | SRC 2, SAMPLE | The same | Loop crossfade, velocity to tune, start jitter, stereo width, –, –, –, – |
-| SRC, FM | Algorithm | Ratio C, ratio A, ratio B, detune, feedback, level A, level B, – |
-| SRC 2, FM | Algorithm | A attack, decay, end; B attack, decay, end; pitch envelope amount, decay |
+| SRC, FM | Preset (not lockable), algorithm | Ratio C, ratio A, ratio B, detune, feedback, level A, level B, – |
+| SRC 2, FM | The same | A attack, decay, end; B attack, decay, end; pitch envelope amount, decay |
 | FLT | Type | Cutoff, resonance, envelope amount, –, attack, decay, sustain, release |
 | AMP | Voice mode | Attack, decay, sustain, release, level, pan, velocity amount, – |
 | FX | Route, choke group | Drive, bit depth, rate reduction, chorus, delay, reverb sends, –, – |
@@ -245,6 +261,8 @@ Pads that strike in the same scan arrive as one message with one shared velocity
 | 6 | The keys under the display, the current page inverted. While a step is held: its selected note's number, pitch, velocity and micro offset |
 | 7 | The selected track's 64 steps, two pixels each, with the current page, the length and the play position |
 
+The look of the screens is provisional: a style closer to Elektron's machines waits for the design rules being worked out separately.
+
 ## 8. Architecture
 
 ### 8.1 Interrupts
@@ -278,10 +296,12 @@ The app sets the audio clock to 44.1 kHz when it starts: the stock firmware leav
 
 | Work | CPU |
 | --- | --- |
-| 16 stereo sample voices, no filter or effects yet | 15% |
-| One FM voice, oscillators only | 1% |
+| 16 stereo sample voices, plain | 20% |
+| 16 stereo sample voices: moving LP24, drive, bits, rate reduction, LFO | 60% |
+| 16 FM voices, the same | 55% |
 | Reverb | 3% |
-| 32 notes starting in one 32-frame block | 56% of that block |
+| 32 plain notes starting in one 32-frame block | 49% of that block |
+| 32 FM notes with all of it starting in one block | 89% of that block |
 
 ### 8.4 Source files
 

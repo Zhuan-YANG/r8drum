@@ -27,6 +27,8 @@ static int inf_on, inf_f, inf_id, inf_trk; static u32 inf_t;             /* the 
 static u32 flash_seen[8], flash_t[8];
 static u32 tap_t[4]; static int tap_n; static int tempo_used;
 static struct { int kind; step_t step; track_t trk; pattern_t pat; } clip;               /* 1 a step, 2 a track, 3 a pattern */
+static int preset[DM_TRACKS];                             /* the FM preset loaded last, for the list */
+static struct { int pat; track_t t; } other[DM_TRACKS];   /* each track as it was with its other engine; pat -1: none */
 static u8 shadow[1024]; static int shadow_ok;
 
 static track_t *T(void) { return &E->pat->trk[trk]; }
@@ -54,11 +56,11 @@ static int mix(void) { return mode_mix && step_key < 0; }                /* hold
    held step or to the pattern and the machine. Faders take quantities, the wheel takes choices from a list. Two items share a
    control with another: the fader of TUNE sets semitones and the wheel then adds cents (S_FINE), the fader of REPEAT sets how
    often and the wheel then over how many steps (V_SPAN). */
-enum { V_PROB = 64, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, V_COND, V_SPAN, V_SWING, V_QUANT, V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI };
+enum { V_PROB = 64, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, V_COND, V_SPAN, V_SWING, V_QUANT, V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI, V_PRESET };
 static const struct { const char *name, *full; s16 lo, hi; } vt[] = {
     { "PROB", "PROBABILITY", 1, 100 }, { "LEN", "NOTE LENGTH", 0, 127 }, { "REP", "REPEAT", 1, 8 }, { "RAMP", "REPEAT RAMP", -100, 100 }, { "VEL", "VELOCITY", 1, 127 },
     { "PITCH", "NOTE PITCH", -24, 24 }, { "COND", "CONDITION", 0, 43 }, { "SPAN", "REPEAT SPAN", 0, 3 }, { "SWING", "SWING", 50, 80 }, { "QUANT", "REC QUANTIZE", 0, 100 },
-    { "MASTR", "MASTER LENGTH", 0, 1024 }, { "PADS", "PAD RESPONSE", 0, 3 }, { "CLKIN", "CLOCK IN", 0, 1 }, { "CLKOU", "CLOCK OUT", 0, 1 }, { "NOTES", "NOTES TO MIDI", 0, 1 } };
+    { "MASTR", "MASTER LENGTH", 0, 1024 }, { "PADS", "PAD RESPONSE", 0, 3 }, { "CLKIN", "CLOCK IN", 0, 1 }, { "CLKOU", "CLOCK OUT", 0, 1 }, { "NOTES", "NOTES TO MIDI", 0, 1 }, { "PRSET", "PRESET", 0, FM_PRESETS - 1 } };
 static const s8 fsrc[2][2][8] = {
     { { S_TUNE, S_START, S_END, S_LOOP, S_PENV, S_PDEC, S_FADEIN, S_VSTART }, { S_XFADE, S_VTUNE, S_JITTER, S_WIDTH, -1, -1, -1, -1 } },
     { { F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB, -1 }, { F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC } } };
@@ -66,7 +68,7 @@ static const s8 fpage[6][8] = {
     { P_CUTOFF, P_RESO, P_FENV, -1, P_FATK, P_FDEC, P_FSUS, P_FREL }, { P_ATK, P_DEC, P_SUS, P_REL, P_LEVEL, P_PAN, P_VEL, -1 },
     { P_DRIVE, P_BITS, P_SRR, P_CHO, P_DLY, P_REV, -1, -1 },          { P_LSPEED, P_LDEPTH, P_LPHASE, P_LFADE, -1, -1, -1, -1 },
     { V_PROB, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, -1, -1 },         { V_SWING, V_QUANT, -1, -1, -1, -1, -1, -1 } };
-static const s8 lsrc[2][5] = { { S_SAMPLE, S_MODE, -1, -1, -1 }, { F_ALGO, -1, -1, -1, -1 } };
+static const s8 lsrc[2][5] = { { S_SAMPLE, S_MODE, -1, -1, -1 }, { V_PRESET, F_ALGO, -1, -1, -1 } };
 static const s8 lpage[6][5] = { { P_FTYPE, -1, -1, -1, -1 }, { P_VOICE, -1, -1, -1, -1 }, { P_ROUTE, P_CHOKE, -1, -1, -1 }, { P_LDEST, P_LWAVE, P_LTRIG, P_LSYNC, -1 },
     { V_COND, -1, -1, -1, -1 }, { V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI } };
 static int is_fm(void) { return T()->engine == ENG_FM; }
@@ -97,7 +99,7 @@ static int vget(int id)                                  /* V_ items of the step
     const step_t *st = step_key >= 0 ? &T()->step[step_key] : 0; const note_t *n = st ? &st->n[note_sel] : 0;
     switch (id) {
     case V_SWING: return E->pat->swing; case V_QUANT: return E->quant; case V_MASTER: return E->pat->master; case V_PAD: return ctl_cfg.pad;
-    case V_CLKIN: return ctl_cfg.clk_in; case V_CLKOUT: return ctl_cfg.clk_out; case V_MIDI: return ctl_cfg.note_out >> trk & 1;
+    case V_CLKIN: return ctl_cfg.clk_in; case V_CLKOUT: return ctl_cfg.clk_out; case V_MIDI: return ctl_cfg.note_out >> trk & 1; case V_PRESET: return preset[trk];
     }
     if (!st) return 0;
     switch (id) {
@@ -114,6 +116,7 @@ static void vset(int id, int v)
     case V_SWING: E->pat->swing = (u8)v; return; case V_QUANT: E->quant = v; return; case V_MASTER: E->pat->master = (u16)v; return; case V_PAD: ctl_cfg.pad = (u8)v; return;
     case V_CLKIN: ctl_cfg.clk_in = (u8)v; return; case V_CLKOUT: ctl_cfg.clk_out = (u8)v; return;
     case V_MIDI: ctl_cfg.note_out = (u8)((ctl_cfg.note_out & ~(1 << trk)) | v << trk); return;
+    case V_PRESET: preset[trk] = v; fm_preset(T(), v); return;
     }
     if (step_key < 0) return;
     step_t *st = &T()->step[step_key]; note_t *n = &st->n[note_sel];
@@ -310,6 +313,28 @@ static void set_page(int a, int b)                       /* a key under the disp
     if (step_key < 0) mode_mix = 0;
     inf_on = 0; wf = wk = -1; pickup();
 }
+/* FUNC + SRC: the track's other engine. The source parameters and their locks mean something else there, so both versions are kept (while the
+   pattern stays the same one): the track's sound and the locks of its source pages change places. */
+static void switch_engine(u32 ms)
+{
+    static const u8 first[DM_TRACKS] = { 0, 2, 3, 4, 6, 5, 12, 8 };                 /* a preset that suits the kit's track */
+    track_t *t = T(); int to = is_fm() ? ENG_SAMPLE : ENG_FM; char m[32], *e;
+    static track_t was; was = *t;
+    if (other[trk].pat == cur && other[trk].t.engine == to) {
+        for (int i = 0; i < DM_PARAMS; i++) t->param[i] = other[trk].t.param[i];
+        for (int k = 0; k < DM_STEPS; k++) for (int i = 0; i < 16; i++) t->step[k].lock[i] = other[trk].t.step[k].lock[i];
+        t->engine = (u8)to;
+    } else {
+        for (int k = 0; k < DM_STEPS; k++) for (int i = 0; i < 16; i++) t->step[k].lock[i] = LOCK_NONE;
+        if (to == ENG_FM) { preset[trk] = first[trk]; fm_preset(t, preset[trk]); }
+        else { u16 d[DM_PARAMS]; params_default(d, ENG_SAMPLE); for (int i = 0; i < DM_PARAMS; i++) if (i < P_LEVEL || i == P_VEL || i == P_VOICE || (i >= P_DRIVE && i <= P_SRR)) t->param[i] = d[i]; t->param[S_SAMPLE] = param_raw_enum(trk, SMP_SLOTS); t->engine = ENG_SAMPLE; }
+    }
+    other[trk].pat = cur; other[trk].t = was;
+    if (pgsel > PG_SRC2) pgsel = PG_SRC1;
+    if (step_key < 0) mode_mix = 0;
+    lsel[PG_SRC1] = lsel[PG_SRC2] = 0; wheel_end(); inf_on = 0; pickup();
+    e = num(cat(m, "T"), trk + 1); cat(cat(e, to == ENG_FM ? ": FM " : ": SAMPLE "), to == ENG_FM ? fm_preset_name[preset[trk]] : ""); ui_message(m, ms);
+}
 static void side_page(int p)                             /* ENTER: STEP, TOOL: SETUP; again: back */
 {
     if (pgsel == p && !mix()) { if (pg_from >= 0) pgsel = pg_from; else { pgsel = PG_SRC1; if (step_key < 0) mode_mix = -pg_from; } }
@@ -342,6 +367,7 @@ static void cursor(int id)
     if (wf < 0 && list_param(i) >= 0) lsel[pgsel] = i;
     wf = -1; if (pgsel != PG_STEP) info(-1, trk, list_param(list_now()));
 }
+static void forget(void);
 static void rhythm_key(int id, int s, u32 ms)            /* keys with RHYTHM held */
 {
     static u32 asked;
@@ -350,7 +376,7 @@ static void rhythm_key(int id, int s, u32 ms)            /* keys with RHYTHM hel
     else if (id == KEY_F5) {                             /* twice: the demo, in place of this pattern */
         if (asked && ms - asked < 1500) {
             pattern_clear(E->pat); kit_demo(E->pat); if (!ctl_cfg.clk_in) ctl_tempo(KIT_DEMO_BPM);
-            E->mute = 0; step_key = -1; page = 0; wheel_end(); pickup(); show_bank(bank); ui_message("DEMO LOADED", ms); asked = 0;
+            E->mute = 0; forget(); step_key = -1; page = 0; wheel_end(); pickup(); show_bank(bank); ui_message("DEMO LOADED", ms); asked = 0;
         } else { asked = ms; ui_message("DEMO: F5 AGAIN", ms); }
     } else clip_key(id, ms);
 }
@@ -406,7 +432,7 @@ void ui_key(int id, int down, u32 ms)
     case KEY_ENTER: if (step_key >= 0) step_edit = 1; side_page(PG_STEP); break;
     case KEY_TRACK: case KEY_PAN: if (step_key < 0) { int v = id == KEY_PAN ? 2 : 1; mode_mix = mode_mix == v ? 0 : v; if (pgsel >= PG_STEP) pgsel = PG_SRC1; inf_on = 0; wf = -1; pickup(); } break;
     case KEY_TOOL: side_page(PG_SET); break;
-    case KEY_SOFT1: set_page(PG_SRC1, PG_SRC2); break;
+    case KEY_SOFT1: if (func && step_key < 0) switch_engine(ms); else set_page(PG_SRC1, PG_SRC2); break;
     case KEY_SOFT1 + 1: set_page(PG_FLT, PG_FLT); break;
     case KEY_SOFT1 + 2: set_page(PG_AMP, PG_AMP); break;
     case KEY_SOFT1 + 3: set_page(PG_FX, PG_LFO); break;
@@ -469,6 +495,7 @@ void ui_wheel(int d)
     }
     int id = wf >= 0 ? wf : list_param(list_now());
     if (of_step(id) && step_key < 0) { ui_message("HOLD A STEP", ui_ms); return; }
+    if (id == V_PRESET && step_key >= 0) { ui_message("PRESETS CANNOT LOCK", ui_ms); return; }
     if (id >= V_PROB) {
         if (id == V_REP) vset(V_SPAN, vget(V_SPAN) + d);
         else if (id == V_MASTER && fast > 1) { int v = vget(id) + 16 * d; vset(id, v < 0 ? 0 : v / 16 * 16); }       /* whole bars */
@@ -486,9 +513,11 @@ void ui_wheel(int d)
             int n = (c + 2450) / 100 - 24;               /* the fine part stays within -50..49 */
             if (n > 24) n = 24;
             set_raw(S_TUNE, param_raw_int(t->engine, S_TUNE, n)); set_raw(S_FINE, param_raw_int(t->engine, S_FINE, c - 100 * n));
+        } else if (id == P_LSPEED && param_enum(t->engine, P_LSYNC, get_raw(t, st, P_LSYNC))) {
+            int n = lfo_rate(raw) + d; set_raw(id, param_raw_enum(n < 0 ? 0 : n >= LFO_RATES ? LFO_RATES - 1 : n, LFO_RATES));
         } else if (pi->kind == K_ENUM) {
-            int n = param_enum(t->engine, id, raw) + d, c = (int)pi->hi;
-            set_raw(id, param_raw_enum(n < 0 ? 0 : n >= c ? c - 1 : n, c));
+            int n = param_enum(t->engine, id, raw) + d, c = id == P_LDEST ? lfo_dests(t->engine) : (int)pi->hi;
+            set_raw(id, param_raw_enum(n < 0 ? 0 : n >= c ? c - 1 : n, (int)pi->hi));
         } else set_raw(id, raw + d * 16 * fast);
     }
     for (int f = 0; f < 8; f++) if (page_param(f) == id) picked &= (u8)~(1 << f);
@@ -519,6 +548,10 @@ static int value_text(char *d, const track_t *t, const step_t *st, int id, int f
         if (a % 100) { *e++ = '.'; *e++ = (char)('0' + a % 100 / 10); if (full) *e++ = (char)('0' + a % 10); }
         *e = 0; return (int)(e - d);
     }
+    if (id == P_LSPEED && param_enum(t->engine, P_LSYNC, get_raw(t, st, P_LSYNC))) {
+        static const char *const len[LFO_RATES] = { "16BAR", "8BAR", "4BAR", "3BAR", "2BAR", "1.5BR", "1BAR", "3/4", "1/2", "3/8", "1/4", "3/16", "1/8", "3/32", "1/16", "1/32" };
+        return (int)(cat(d, len[lfo_rate(raw)]) - d);
+    }
     return param_text(d, t->engine, id, raw);
 }
 static int vtext(char *d, int id, int full)
@@ -537,6 +570,7 @@ static int vtext(char *d, int id, int full)
     case V_PAD: e = cat(e, pad[v & 3]); break;
     case V_CLKIN: e = cat(e, v ? "USB" : "INT"); break;
     case V_CLKOUT: case V_MIDI: e = cat(e, v ? "ON" : "OFF"); break;
+    case V_PRESET: e = cat(e, fm_preset_name[v]); break;
     default: e = num(e, v); if (id == V_PROB || id == V_SWING || id == V_QUANT) e = cat(e, "%");
     }
     return (int)(e - d);
@@ -562,11 +596,7 @@ static const char *const lname[2][16] = {
 static const char *const lboth[32] = {
     "FILTER TYPE", "CUTOFF", "RESONANCE", "FILTER ENV", "FILT ATTACK", "FILT DECAY", "FILT SUSTAIN", "FILT RELEASE", "ATTACK", "DECAY", "SUSTAIN", "RELEASE", "LEVEL", "PAN", "VEL AMOUNT", "VOICE MODE",
     "DRIVE", "BIT CRUSH", "RATE CRUSH", "CHORUS SEND", "DELAY SEND", "REVERB SEND", "OUTPUT", "CHOKE GROUP", "LFO SPEED", "LFO DEPTH", "LFO DEST", "LFO WAVE", "LFO TRIG", "LFO PHASE", "LFO SYNC", "LFO FADE IN" };
-static int live(int eng, int id)                         /* does the engine use it yet? (milestones 4 and 5 bring the rest) */
-{
-    if (id < 16) return eng == ENG_SAMPLE && (id < 8 || id == S_LOOP);
-    return (id >= P_ATK && id <= P_VOICE) || id == P_ROUTE || id == P_CHOKE;
-}
+static int live(int id) { return id != P_CHO && id != P_DLY && id != P_REV; }                           /* does the engine use it yet? (the effects come with milestone 5) */
 static void info_text(char *t)
 {
     const track_t *tr = &E->pat->trk[inf_trk]; const step_t *st = step_key >= 0 && inf_trk == trk ? &tr->step[step_key] : 0;
@@ -574,7 +604,7 @@ static void info_text(char *t)
     int n = item_text(v, tr, st, inf_id, 1), par = inf_id < DM_PARAMS;
     if (mix()) { *e++ = 'T'; *e++ = (char)('1' + inf_trk); *e++ = ' '; e = cat(e, tr->engine == ENG_FM ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 11) e = t + 11; *e++ = ' '; e = cat(e, inf_id == P_PAN ? "PAN" : inf_id == P_ROUTE ? "TO" : "LEVEL"); }
     else e = cat(e, !par ? vt[inf_id - V_PROB].full : inf_id < 16 ? lname[tr->engine == ENG_FM][inf_id] : lboth[inf_id - 16]);
-    if (par && !live(tr->engine, inf_id)) { s = "NOT YET"; n = 7; }
+    if (par && !live(inf_id)) { s = "NOT YET"; n = 7; }
     else if (par && inf_f >= 0 && recording()) { s = "REC LOCK"; n = 8; }
     while (e < t + 20 - n) *e++ = ' ';
     e = cat(t + 20 - n, s);
@@ -590,11 +620,11 @@ static void list_row(u8 *fb, const u8 (*font)[6])
     else if (pgsel == PG_SET) cat(e, "SETUP");
     else if (pgsel == PG_STEP && !st) cat(e, "STEP: HOLD ONE");
     else for (int i = 0; list_param(i) >= 0; i++) {
-        int id = list_param(i), n = item_text(v, tr, st, id, 0); if (n > 8) v[n = 8] = 0;
-        if (id == P_CHOKE) e = cat(e, "CHOKE "); else if (id == P_LDEST) e = cat(e, "TO "); else if (id == V_COND) e = cat(e, "CONDITION ");
+        int id = list_param(i), n = item_text(v, tr, st, id, 0), w = id == V_PRESET ? 9 : 8; if (n > w) v[n = w] = 0;
+        if (id == P_CHOKE) e = cat(e, "CHOKE "); else if (id == P_LDEST) e = cat(e, "TO "); else if (id == V_COND) e = cat(e, "CONDITION "); else if (id == F_ALGO && is_fm()) e = cat(e, "ALG ");
         if (i == now && wf < 0) { x0 = (int)(e - t); x1 = x0 + n; }
         e = cat(e, v); if (id < DM_PARAMS && locked(st, tr, id)) *e++ = '*';
-        *e++ = ' '; if (id == S_SAMPLE && !is_fm()) while (e < t + 13) *e++ = ' ';
+        *e++ = ' '; if (id == V_PRESET || (id == S_SAMPLE && !is_fm())) while (e < t + 13) *e++ = ' ';
         *e = 0;
     }
     if (keys) { int n = 0; while (t[n]) n++; while (n && t[n - 1] == ' ') n--; if (n <= 16) { while (n < 17) t[n++] = ' '; cat(t + 17, "KEYS"); } }
@@ -730,7 +760,8 @@ void ui_lights(ui_lights_t *l, u32 ms)
     l->tempo = E->seq.running && E->seq.now >= SEQ_ONE && ((E->seq.now - SEQ_ONE) >> 40 & 3) == 0;
 }
 int ui_pattern_now(void) { return cur; }
-void ui_pattern(void) { step_key = -1; page = 0; E->mute = 0; wheel_end(); pickup(); }
+static void forget(void) { for (int i = 0; i < DM_TRACKS; i++) other[i].pat = -1; }
+void ui_pattern(void) { forget(); step_key = -1; page = 0; E->mute = 0; wheel_end(); pickup(); }
 void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, int now)
 {
     E = e; names = n; pats = patterns; npat = count; cur = now; queued = -1; e->pat = &pats[cur];
@@ -738,6 +769,8 @@ void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, 
     trk = 0; pgsel = PG_SRC1; pg_from = -1; page = 0; mode_mix = 1; step_key = -1; note_sel = 0; fknown = picked = fmoved = 0; wf = wk = cur_step = -1; cur_used = stale = 0; wheel_t = 0;
     for (int i = 0; i < PG_N; i++) lsel[i] = 0;
     keys = oct = shift = scale = f2_used = 0; bank = 0; bank_used = 0; rec_step = -1;
+    for (int i = 0; i < DM_TRACKS; i++) preset[i] = 0;
+    forget();
     msg_on = inf_on = 0; tap_n = 0; clip.kind = 0; shadow_ok = 0;
     for (int i = 0; i < 8; i++) { flash_seen[i] = e->trigs[i]; flash_t[i] = 0u - 1000u; }
 }

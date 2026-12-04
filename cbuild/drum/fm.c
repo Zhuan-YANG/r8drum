@@ -45,19 +45,27 @@ static float op_fb(u32 *pph, u32 inc, float fb, float z, float lev, float dlev, 
     return z;
 }
 static void add(const float *restrict a, float *restrict b, int n) { for (int j = 0; j < n; j++) b[j] += a[j]; }
+static int quiet(const fm_t *f, int i) { return f->lev[i] == 0.0f && f->dlev[i] == 0.0f; }
 void fm_render(fm_t *f, int algo, float *restrict out, int n)
 {
-    float o3[DM_BLK], o2[DM_BLK], o1[DM_BLK], z[DM_BLK], m[DM_BLK];
-    for (int j = 0; j < n; j++) z[j] = 0.0f;
-    f->z1 = op_fb(&f->ph[3], f->inc[3], f->fb, f->z1, f->lev[3], f->dlev[3], o3, n);
-    /* who modulates operators 2, 1 and 0 (bits: 1 = op 1, 2 = op 2, 3 = op 3), and who is heard */
+    static const float z[DM_BLK];                   /* zeros: no modulation */
+    float o3[DM_BLK], o2[DM_BLK], o1[DM_BLK], m[DM_BLK]; const float *p3 = o3, *p2 = o2, *p1 = o1;
+    /* who modulates operators 2, 1 and 0 (bits: 1 = op 1, 2 = op 2, 3 = op 3), and who is heard. An operator without a level is left out. */
     static const u8 m2[8] = { 8, 8, 0, 8, 8, 0, 8, 0 }, m1[8] = { 4, 0, 12, 8, 4, 8, 0, 0 }, m0[8] = { 2, 6, 2, 6, 0, 2 | 4, 2, 0 }, hr[8] = { 1, 1, 1, 1, 3, 1, 5, 15 };
-    op(&f->ph[2], f->inc[2], m2[algo] ? o3 : z, f->lev[2], f->dlev[2], o2, n);
-    if (m1[algo] == 12) { for (int j = 0; j < n; j++) m[j] = o2[j] + o3[j]; }
-    op(&f->ph[1], f->inc[1], m1[algo] == 12 ? m : m1[algo] == 8 ? o3 : m1[algo] == 4 ? o2 : z, f->lev[1], f->dlev[1], o1, n);
-    if (m0[algo] == 6) { for (int j = 0; j < n; j++) m[j] = o1[j] + o2[j]; }
-    op(&f->ph[0], f->inc[0], m0[algo] == 6 ? m : m0[algo] == 2 ? o1 : z, f->lev[0], f->dlev[0], out, n);
-    if (hr[algo] & 2) add(o1, out, n);
-    if (hr[algo] & 4) add(o2, out, n);
-    if (hr[algo] & 8) add(o3, out, n);
+    if (quiet(f, 3)) { f->ph[3] += f->inc[3] * (u32)n; p3 = z; f->z1 = 0.0f; }
+    else if (f->fb != 0.0f) f->z1 = op_fb(&f->ph[3], f->inc[3], f->fb, f->z1, f->lev[3], f->dlev[3], o3, n);
+    else { op(&f->ph[3], f->inc[3], z, f->lev[3], f->dlev[3], o3, n); f->z1 = 0.0f; }
+    if (quiet(f, 2)) { f->ph[2] += f->inc[2] * (u32)n; p2 = z; } else op(&f->ph[2], f->inc[2], m2[algo] ? p3 : z, f->lev[2], f->dlev[2], o2, n);
+    if (quiet(f, 1)) { f->ph[1] += f->inc[1] * (u32)n; p1 = z; }
+    else {
+        const float *q = m1[algo] == 8 ? p3 : m1[algo] == 4 ? p2 : z;
+        if (m1[algo] == 12) { if (p3 == z) q = p2; else if (p2 == z) q = p3; else { for (int j = 0; j < n; j++) m[j] = o2[j] + o3[j]; q = m; } }
+        op(&f->ph[1], f->inc[1], q, f->lev[1], f->dlev[1], o1, n);
+    }
+    const float *q = m0[algo] == 2 ? p1 : z;
+    if (m0[algo] == 6) { if (p1 == z) q = p2; else if (p2 == z) q = p1; else { for (int j = 0; j < n; j++) m[j] = o1[j] + o2[j]; q = m; } }
+    op(&f->ph[0], f->inc[0], q, f->lev[0], f->dlev[0], out, n);
+    if (hr[algo] & 2 && p1 != z) add(o1, out, n);
+    if (hr[algo] & 4 && p2 != z) add(o2, out, n);
+    if (hr[algo] & 8 && p3 != z) add(o3, out, n);
 }

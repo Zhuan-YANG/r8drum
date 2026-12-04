@@ -12,7 +12,7 @@ mkdir -p out
     -I"$CGT/include" -I. -I$F -I../synth --obj_directory=out --asm_directory=out -k \
     $F/entry.asm vectors.asm ../synth/hw.c ../synth/lcd.c ../synth/panel.c ../synth/battery.c \
     $F/fat.c $F/clock.c $F/reload.c $F/tramp.asm $F/usb.c $F/msc.c $F/sd.c $F/aio.c $F/forth.c $F/core.c \
-    engine.c seq.c pattern.c params.c kit.c control.c ui.c audio.c main.c ../r8lib.c \
+    engine.c strip.c fm.c seq.c pattern.c params.c kit.c control.c ui.c audio.c main.c ../r8lib.c \
     -z l2.cmd --library=../out/r8rts.lib -o out/drum.out -m out/drum.map
 "$CGT/bin/dis6x" out/drum.out > out/drum.dis
 if grep -qE "\.fphead|SPLOOP" out/drum.dis; then echo "error: compact instructions or SPLOOP" >&2; exit 1; fi

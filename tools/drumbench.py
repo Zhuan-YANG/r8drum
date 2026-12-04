@@ -5,7 +5,7 @@
     python3 tools/drumbench.py setup "<device>" 1,2 3,4          remember the interface, the inputs wired to the R8's line out
                                                                  (left, right) and to its headphone out
     python3 tools/drumbench.py levels                            record a steady pattern and show the four levels
-    python3 tools/drumbench.py run [stereo timing isolation midi clock load]  the tests, all by default
+    python3 tools/drumbench.py run [stereo timing isolation midi clock load strip]  the tests, all by default
 
 The R8 must be running R8DRUM, connected by USB. Build the two helpers first:
     for t in multirec midiio; do swiftc -O -o tools/out/$t tools/$t.swift; done
@@ -135,9 +135,19 @@ def t_clock(r):
         f = fit(on, [i * 15 / bpm for i in range(len(on))]); print('  following %d BPM: %d steps after the first, worst %s' % (bpm, len(on), '%.2f ms from even' % (f[0] * 1000) if f else '-'))
         check('clock in at %d BPM: steps within 3 ms of even, from the second on' % bpm, bool(f) and len(on) >= int(8 * bpm / 15) - 3 and f[0] < 0.003)
 def t_load(r):
-    fresh(r); r(': V 9 1 DO 16383 31 I PARAM! LOOP ; V'); r(': D 9 1 DO 17 1 DO 0 60 0 I J NOTE! 3 60 0 I J NOTE! 7 60 0 I J NOTE! 12 60 0 I J NOTE! LOOP LOOP ; D'); r(': L 9 1 DO 5160 28 I PARAM! LOOP ; L'); r('40 9 FADER!')
+    fresh(r); r(': V 9 1 DO 16383 31 I PARAM! LOOP ; V'); r(': D 9 1 DO 17 1 DO 0 60 0 I J NOTE! 3 60 0 I J NOTE! 7 60 0 I J NOTE! 12 60 0 I J NOTE! LOOP LOOP ; D'); r(': L 9 1 DO 129 28 I PARAM! LOOP ; L'); r('40 9 FADER!')
     r('3000 BPM!'); a = r.stat(); r('DM-PLAY'); time.sleep(10); b = r.stat(); r('DM-STOP'); print('  %d notes in 10 s, CPU %d %%, longest block %d us of 726' % (b['notes'] - a['notes'], b['cpu%'], b['lo-max-us']))
     check('32 notes on every step at 300 BPM for 10 s: no underrun, nothing late or lost', all(a[k] == b[k] for k in ('underruns', 'late', 'lost', 'dropped')) and b['lo-max-us'] < 726)
+    fresh(r)
+def t_strip(r):
+    """the heaviest sound there is: eight FM tracks, four notes on every step, a moving LP24, drive, bits, rate reduction and an LFO; at -60 dB"""
+    fresh(r)
+    for t in range(1, 9): r('29 1 KEY! 90 %d PAD! 35 1 KEY! 35 0 KEY! 29 0 KEY!' % t)                  # FUNC + pad selects, FUNC + SRC makes it FM
+    r(': V 9 1 DO 16383 31 I PARAM! 129 28 I PARAM! LOOP ; V'); r(': W 9 1 DO 4000 16 I PARAM! 8000 17 I PARAM! 8000 18 I PARAM! 12000 19 I PARAM! 14000 21 I PARAM! LOOP ; W')
+    r(': X 9 1 DO 6000 32 I PARAM! 6000 33 I PARAM! 6000 34 I PARAM! 1000 42 I PARAM! 12000 41 I PARAM! 14000 25 I PARAM! 8000 26 I PARAM! LOOP ; X')
+    r(': D 9 1 DO 17 1 DO 0 60 0 I J NOTE! 3 60 0 I J NOTE! 7 60 0 I J NOTE! 12 60 0 I J NOTE! LOOP LOOP ; D', 8); r('3000 BPM!'); a = r.stat(); r('DM-PLAY'); time.sleep(2); r('DM-STAT'); time.sleep(8); b = r.stat(); r('DM-STOP')
+    print('  %d notes in 10 s, CPU %d %%, %d voices, longest block %d us of 726' % (b['notes'] - a['notes'], b['cpu%'], b['voices'], b['lo-max-us']))
+    check('16 FM voices with everything, 32 notes on every step at 300 BPM: no underrun, nothing late or lost', all(a[k] == b[k] for k in ('underruns', 'late', 'lost', 'dropped')))
     fresh(r)
 
 def selftest():
@@ -164,6 +174,6 @@ if __name__ == '__main__':
         with R8() as r: t_levels(r)
     elif a[:1] == ['run']:
         with R8() as r:
-            for t in a[1:] or ['stereo', 'timing', 'isolation', 'midi', 'clock', 'load']: print(t); globals()['t_' + t](r)
+            for t in a[1:] or ['stereo', 'timing', 'isolation', 'midi', 'clock', 'load', 'strip']: print(t); globals()['t_' + t](r)
     else: sys.exit(__doc__)
     if a[0] in ('selftest', 'run'): print('FAILURES:', fails or 'none'); sys.exit(1 if fails else 0)

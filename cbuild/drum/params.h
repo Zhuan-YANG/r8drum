@@ -27,6 +27,14 @@ enum { K_LIN, K_EXP, K_BIP, K_INT, K_ENUM };       /* lo..hi even; lo * 2^(0..hi
                                                       K_BIP rounded to whole numbers; 0..hi-1 */
 typedef struct { const char *name; u8 kind; float lo, hi; u16 def; } param_t;
 const param_t *param_info(int engine, int id);
+/* LFO destinations, in the order of the list: none, the pitch, then parameters */
+enum { LFO_NONE = -1, LFO_PITCH = -2 };
+int   lfo_dest(int engine, int n);                 /* LFO_.. or the parameter; LFO_NONE beyond the end */
+int   lfo_dests(int engine);
+float fm_ratio(int n);                             /* of the 32 in the list */
+#define LFO_RATES 16
+extern const float lfo_steps[LFO_RATES];           /* SYNC: the length of a cycle in steps, from slow to fast */
+int   lfo_rate(int raw);                           /* SPEED as an index into them */
 float param_value(int engine, int id, int raw);    /* in the parameter's own unit */
 int   param_enum(int engine, int id, int raw);     /* K_ENUM and K_INT */
 int   param_text(char *d, int engine, int id, int raw);    /* at most 6 characters and a 0; returns the length */

@@ -40,6 +40,44 @@ u32 kit_make(s16 *mem, sample_t *smp, u32 fs)
     }
     return (u32)(w - mem);
 }
+/* FM sounds to start from. Values as the panel has them: ratios by their place in the list (3 = 1:1), levels and amounts 0-127 (a fader's
+   position), times in ms, the pitch envelope in semitones, the note in semitones from middle C by the carrier's ratio. */
+const char *const fm_preset_name[FM_PRESETS] = { "KICK", "KICK HARD", "SNARE", "HAT", "OPEN HAT", "TOM", "CLANG", "COWBELL", "BELL", "BASS", "BASS HARD", "E PIANO", "PLUCK", "PAD" };
+static const struct { u8 algo, rc, ra, rb, det, fb, la, lb; s16 aa, ad; u8 ae; s16 ba, bd; u8 be; s8 pe; s16 pd; s16 atk, dec; u8 sus; s16 rel; u8 poly, ft, drive; u16 cut; } presets[FM_PRESETS] = {
+    /*            algo rc ra rb det fb  la   lb   A: atk dec  end  B: atk dec end  pitch       amp: atk dec  sus rel  poly ft drive cut */
+    /* KICK */      { 0, 0, 3, 3, 0,  0,  30,   0,  0,  60,   0,   0,  40,  0,  36,  90,  0,  500,   0,  60, 0, FT_LP12,  20, 20000 },
+    /* KICK HARD */ { 4, 0, 1, 7, 0, 40,  50,  60,  0,  90,   0,   0,  25,  0,  48,  60,  0,  380,   0,  60, 0, FT_LP12,  70, 20000 },
+    /* SNARE */     { 6, 1, 4, 30, 40, 127, 45, 96,  0,  70,   0,   0, 260, 10,  18,  50,  0,  260,   0,  60, 0, FT_LP12,  30, 20000 },
+    /* HAT */       { 2, 18, 29, 31, 90, 127, 100, 100, 0, 60, 80,  0,  60, 90,   0,  20,  0,   70,   0,  30, 0, FT_HP,     0,  6000 },
+    /* OPEN HAT */  { 2, 18, 29, 31, 90, 127, 100, 100, 0, 300, 80, 0, 300, 90,   0,  20,  0,  450,   0,  60, 0, FT_HP,     0,  6000 },
+    /* TOM */       { 0, 1, 3, 4, 0,  0,  40,  20,  0,  70,   0,   0,  50,  0,  14, 120,  0,  420,   0,  60, 0, FT_LP12,  10, 20000 },
+    /* CLANG */     { 1, 3, 28, 29, 30, 20, 70, 50, 0, 400,  10,   0, 250,  0,   0,  20,  0,  700,   0, 100, 0, FT_LP12,   0, 20000 },
+    /* COWBELL */   { 4, 7, 10, 4, 0, 50,  90,  55,  0, 300,  40,   0, 100, 20,   0,  20,  0,  300,   0,  60, 0, FT_BP,    30,  1200 },
+    /* BELL */      { 5, 3, 10, 30, 12, 0,  45,  30,  0, 1800,  0,  0, 900,  0,   0,  20,  0, 2500,   0, 400, 1, FT_LP12,   0, 20000 },
+    /* BASS */      { 0, 1, 3, 3, 4, 30,  62,  20,  0, 250,  30,   0, 200, 10,   0,  20,  0,  900,  90,  60, 0, FT_LP24,   0,  2500 },
+    /* BASS HARD */ { 3, 1, 3, 1, 8, 70,  75,  60,  0, 180,  50,   0, 300, 50,   0,  20,  0,  700, 100,  60, 0, FT_LP24,  50,  1800 },
+    /* E PIANO */   { 6, 3, 25, 3, 6,  0,  34,  40,  0, 350,   0,   0, 900, 60,   0,  20,  0, 1800,   0, 250, 1, FT_LP12,   0,  9000 },
+    /* PLUCK */     { 1, 3, 7, 9, 10, 20,  60,  40,  0, 120,   0,   0,  80,  0,   0,  20,  0,  400,   0, 150, 1, FT_LP12,   0, 12000 },
+    /* PAD */       { 4, 3, 3, 3, 40, 20,  50,  30, 600, 2000, 70, 900, 2000, 60, 0,  20, 400, 2000, 110, 900, 1, FT_LP12,   0,  5000 } };
+static u16 timed(int id, int ms)                        /* the stored value of a time (or of the cutoff, in Hz): the table's K_EXP curve backwards, by halving */
+{
+    float v = id == P_CUTOFF ? (float)ms : (float)ms * 0.001f; int lo = 0, hi = PARAM_MAX;
+    while (lo < hi) { int m = (lo + hi + 1) / 2; if (param_value(ENG_FM, id, m) <= v) lo = m; else hi = m - 1; }
+    return (u16)lo;
+}
+void fm_preset(track_t *t, int n)
+{
+    u16 *p = t->param;
+    if (n < 0 || n >= FM_PRESETS) return;
+    p[F_ALGO] = param_raw_enum(presets[n].algo, 8); p[F_RATIOC] = param_raw_enum(presets[n].rc, 32); p[F_RATIOA] = param_raw_enum(presets[n].ra, 32); p[F_RATIOB] = param_raw_enum(presets[n].rb, 32);
+    p[F_DETUNE] = FADER_RAW(presets[n].det); p[F_FEEDBK] = FADER_RAW(presets[n].fb); p[F_LEVELA] = FADER_RAW(presets[n].la); p[F_LEVELB] = FADER_RAW(presets[n].lb);
+    p[F_AATK] = timed(F_AATK, presets[n].aa); p[F_ADEC] = timed(F_ADEC, presets[n].ad); p[F_AEND] = FADER_RAW(presets[n].ae); p[F_BATK] = timed(F_BATK, presets[n].ba); p[F_BDEC] = timed(F_BDEC, presets[n].bd); p[F_BEND] = FADER_RAW(presets[n].be);
+    p[F_PENV] = (u16)(presets[n].pe ? 8257 + presets[n].pe * 8126 / 48 : 8192); p[F_PDEC] = timed(F_PDEC, presets[n].pd);
+    p[P_FTYPE] = param_raw_enum(presets[n].ft, 6); p[P_CUTOFF] = timed(P_CUTOFF, presets[n].cut); p[P_RESO] = 0; p[P_FENV] = 8192;
+    p[P_ATK] = timed(P_ATK, presets[n].atk); p[P_DEC] = timed(P_DEC, presets[n].dec); p[P_SUS] = FADER_RAW(presets[n].sus); p[P_REL] = timed(P_REL, presets[n].rel);
+    p[P_VOICE] = param_raw_enum(presets[n].poly, 2); p[P_DRIVE] = FADER_RAW(presets[n].drive); p[P_BITS] = p[P_SRR] = 0;
+    t->engine = ENG_FM;                             /* last: the audio interrupt may read at any time */
+}
 void kit_tracks(pattern_t *p)
 {
     static const u8 lev[8] = { 100, 92, 78, 78, 88, 90, 88, 72 };

@@ -4,6 +4,8 @@
    interrupt on the R8; other code changes a pattern or a setting by writing single words. */
 #include "seq.h"
 #include "params.h"
+#include "strip.h"
+#include "fm.h"
 
 #define SMP_SLOTS 128
 #define SMP_GUARD 64                    /* zero frames needed before and after a sample's data (interpolation, overrun) */
@@ -11,6 +13,7 @@ typedef struct { const s16 *data; u32 frames; u32 rate; u32 ch; } sample_t;   /*
 
 enum { BUS_ML, BUS_MR, BUS_PL, BUS_PR, BUSES };                               /* MAIN, PHONES */
 enum { V_OFF, V_ATT, V_DEC, V_REL };
+enum { C_FTYPE, C_CUT, C_RESO, C_FENV, C_DRIVE, C_BITS, C_SRR, C_PAN, C_TUNE, C_FINE, C_WIDTH, C_LEVA, C_LEVB, C_FDBK, C_DETUN, C_RATC, C_RATA, C_RATB, C_N };
 typedef struct {
     u8 stage, trk, loop, ch;
     int at;                             /* frames of this block already rendered */
@@ -22,7 +25,21 @@ typedef struct {
     float vel, g[BUSES], last[BUSES];   /* gains at the last rendered frame, and its output (for click-free cuts) */
     s32 gate;                           /* frames until the note is released; < 0: no limit */
     u32 age; int note;                  /* order of starting; MIDI/pad note held, or -1 */
+    u8 eng, oneshot, done, fstage, fresh;   /* ENG_..; ignores releases; the sample has ended, the filter still rings; the filter envelope's stage; not rendered yet */
+    u32 xfade;                          /* frames of the loop's crossfade */
+    float fadein, dfade;                /* the source's fade in: gain, per frame */
+    float fe, fatk, fdec, fsus, frel;   /* filter envelope */
+    int ftype; float fhz, freso; svf_c fc[2]; float fz[2][2][2];         /* filter: what its coefficients were made for, them, its states [stage][channel] */
+    srr_t srr;
+    fm_t fm; float ma, mb, aatk, adec, aend, batk, bdec, bend; u8 as, bs;   /* FM: the two modulator envelopes: value, rates, end level, attack over */
+    int craw[C_N]; float cval[C_N];     /* parameters read in every block: stored value and what it means */
 } voice_t;
+
+typedef struct {                        /* one per track */
+    const step_t *st;                   /* the step that started last: its locks count for the LFO too */
+    float ph, fade, r0, r1, held;       /* phase 0..1, fade in, the random waves' two values, HOLD's value */
+    int dest, add; float pitch;         /* for this block: the parameter it moves (or LFO_NONE) and by how much (stored scale); semitones */
+} lfo_t;
 
 typedef struct {
     seq_t seq;
@@ -31,6 +48,7 @@ typedef struct {
     sample_t smp[SMP_SLOTS];
     voice_t v[DM_VOICES];
     float res[BUSES];                   /* what is left of cut voices, fading out */
+    lfo_t lfo[DM_TRACKS]; u32 rng;
     u32 memo_k[DM_TRACKS][DM_PARAMS]; float memo_v[DM_TRACKS][DM_PARAMS];   /* each parameter's last decoded value (engine.c) */
     u32 age;
     float master, master_t, cue, cue_t; /* line-out gain; phones: 0 = MAIN bus, 1 = PHONES bus (the BALANCE knob) */
