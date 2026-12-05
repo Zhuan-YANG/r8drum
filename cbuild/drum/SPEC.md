@@ -4,7 +4,7 @@ A drum machine for the Zoom R8: eight tracks, each a sample player or an FM voic
 
 R8DRUM is an app (`R8APPS/DRUM.BIN`) started by the launcher firmware. It is built on the Forth core (`cbuild/forth`), so `RELOAD`, USB storage and the Forth prompt keep working. It never writes the flash.
 
-**Status of this document.** This is the design for version 1. Milestone 2 is written and passes its tests in the simulator, but has not run on an R8 yet. Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
+**Status of this document.** This is the design for version 1. Milestones 0 to 5 and the saving of milestone 6 are built (section 10). Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
 
 ## 1. Terms
 
@@ -135,22 +135,24 @@ Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a 
 
 ```
  track ─ route ─┬─> MAIN bus ───> compressor ──┬─> MASTER fader ─> soft limit ─> line out
-   │            └─> PHONES bus ─> same gain* ──┴─> BALANCE ──────> soft limit ─> headphones
-   └─ sends ──> chorus, delay, reverb ─ return route ─> MAIN and/or PHONES bus
+   │            └─> PHONES bus ─> same gain ───┴─> BALANCE ──────> soft limit ─> headphones
+   └─ sends ──> chorus, delay, reverb ──> both buses
 ```
 
-Their settings belong to the pattern, like its sounds, and are saved with it. A pattern from before they existed gets the defaults.
+Their settings belong to the pattern, like its sounds, and are saved with it. A pattern from before they existed, or with values that meant something else, gets the defaults.
 
-- **Reverb:** input diffusion into an eight-line modulated feedback delay network. Pre-delay (0–200 ms), size, decay (0.2–30 s), damping, modulation, low cut, level; return route.
-- **Delay:** follows the tempo. Feedback (up to 105%, with a soft ceiling in the loop), width, low cut and high cut in the loop, send to reverb, level; time from 1/64 to two bars with dotted and triplet values, stereo or ping-pong, return route. A new time is faded to in 12 ms without a change of pitch. A time longer than the memory (5.9 s) is halved until it fits.
-- **Chorus:** two moving taps a side. Rate, depth, width, feedback, low cut, send to reverb, level; return route.
-- **Compressor:** threshold (−60 to 0 dB), ratio (1:1 to a limiter), attack (0.2–40 ms), release (10 ms – 1 s), knee, make-up, dry/wet, a high-pass in the sidechain; what it listens to (MAIN or one track), headphones too or not. It starts at 1:1, which is off. The display shows the gain reduction. A track it listens to counts before its LEVEL, so a silent track can make the others pump.
-- **\* Headphone link.** One detector listens to the MAIN bus or the sidechain track, and its gain is applied to both buses. With every track on BOTH, the two outputs are identical before the MASTER fader. With PHONES TOO off, the headphones are not compressed.
-- **Sends** go after level and pan, by the square of the amount. They can be locked and moved by the LFO. Effects return to both outputs unless told otherwise. A track that is only on PHONES sends nothing to an effect that also returns to MAIN, so it is never in the main mix in any form; an effect that returns to PHONES only takes it.
+- **Chorus:** two moving taps a side. Speed 0.05–5 Hz, depth, feedback, width, low cut, send to reverb, level.
+- **Delay:** follows the tempo. Time from 1/64 to two bars with dotted and triplet values, stereo or ping-pong; feedback, width, low cut and high cut in the loop, send to reverb, level. At full feedback the sound goes on without growing. A new time is faded to in 12 ms without a change of pitch. A time longer than the memory (5.9 s) is halved until it fits.
+- **Reverb:** input diffusion into an eight-line modulated feedback delay network. Decay (0.2–20 s), size, pre-delay (0–200 ms), modulation, low cut, high cut (down is darker), level. Size and pre-delay are faded to when they change.
+- **Compressor:** threshold (OFF at the top, then 0 to −40 dB), ratio (1.5:1 to a limiter, 4:1 at the start), attack (0.1–100 ms), release (20 ms – 1 s), make-up (0–18 dB), dry/wet, a low cut for what it listens to, and whether that is MAIN or one track. The knee is always 6 dB. The display shows the gain reduction. A track it listens to counts before its LEVEL, so a silent track can make the others pump.
+- **One gain for both outputs.** One detector listens, and its gain is applied to both buses. With every track on BOTH, the two outputs are identical before the MASTER fader.
+- **Sends** go after level and pan, by the square of the amount (half way is −12 dB). They can be locked and moved by the LFO. What the effects return goes to both buses. **A track that is only on PHONES sends nothing**, so no part of it is ever in the main mix.
+- **Throw.** While EFFECT and a track's pad are held, that track goes into the current effect at full level, whatever its send says. The pad plays nothing then. It ends with the pad.
 - An effect that nothing is sent to sleeps after its tail has ended and costs nothing.
 - **Soft limit.** The last thing before both outputs: nothing below 0.7 of full scale is touched, nothing passes full scale.
 - **Metronome.** FUNC + TEMPO turns it on and off, SETUP has its level. A click on every beat of the pattern, a higher one on the bar. It is always on the PHONES bus, so BALANCE fades it as printed, and on MAIN too unless the METRONOME switch is at PHONES ONLY (GP8[10] is 1 there, **hardware**, 2026-12-03). The compressor does not touch it.
-- **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end). A setting that turns this off, so that the headphone jack carries the PHONES bus alone as a second output, is still to come.
+- **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end).
+- **PHONE JACK**, on SETUP, belongs to the project: `MON` is the monitor described so far. With `OUT2` the headphone jack is a second output: only the tracks on PHONES or BOTH, without effects and compressor, and BALANCE does nothing (turning it says so).
 
 ## 5. USB MIDI
 
@@ -233,11 +235,14 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | RHYTHM + REW, FF | The previous, next pattern, like RHYTHM + pad. Alone REW and FF do nothing |
 | TRACK | The mixer, and back to the parameter page. Holding a step in the mixer shows the parameter page, so that locks always work |
 | PAN/EQ | The pan view, like the mixer: the faders are the eight positions, the wheel chooses where the selected track goes. Again: back to the parameter page |
-| EFFECT | The effects, and back. The keys under the display choose reverb, delay, chorus or compressor; the same key again shows what the eight tracks send to it, on the eight faders. With a step held: that step's sends |
+| EFFECT | The last effect and view (at power-on the delay's sends), and back to where it was pressed. It acts when it is released within half a second, so that it can be held |
+| Keys under the display, in the effects | Chorus, delay, reverb, compressor. The first press shows its **sends**, a fader per track with pickup, the same key again its **sound**. The compressor has only a sound. With a step held: the FX page with that step's sends |
+| Hold EFFECT + pad | Throw that track into the current effect (section 4). With the compressor: into the last of the others |
+| Hold EFFECT + REC, PLAY, STOP | Copy, set to the defaults, paste the sound of that effect. RHYTHM + F2 undoes it |
 | FUNC + TEMPO | Metronome on and off |
 | PROJECT | The PROJECT page, and back (section 6) |
 | RHYTHM + F4, F3, F2 | Keep a checkpoint of the pattern, go back to it, undo (section 6) |
-| TOOL | The SETUP page, and back: swing, quantize strength, master length, pad response, clock in and out, the track's notes to MIDI |
+| TOOL | The SETUP page, and back: swing, quantize strength, master length, pad response, clock in and out, the track's notes to MIDI, metronome level, headphone jack |
 | ON/OFF 1, 2 | Sample recording page; input monitoring |
 | TEMPO | Tap tempo. Held, with the wheel: BPM |
 | Footswitch | Play/stop |
@@ -256,14 +261,15 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | FX | Route, choke group | Drive, bit depth, rate reduction, chorus, delay, reverb sends, –, – |
 | LFO | Destination, wave, trigger mode, tempo sync | Speed, depth, start phase, fade in, –, –, –, – |
 | STEP (ENTER) | Condition; after the repeat fader: the steps it is spread over | Probability, length, repeat, repeat ramp, velocity, note pitch, –, – |
-| SETUP (TOOL) | Master length, pad response, clock in, clock out, notes to MIDI, metronome | Swing, quantize strength, –, –, –, –, –, – |
-| EFFECT: reverb | Return route | Pre-delay, size, decay, damping, modulation, low cut, –, level |
-| delay | Time, stereo or ping-pong, return route | Feedback, width, low cut, high cut, send to reverb, –, –, level |
-| chorus | Return route | Rate, depth, width, feedback, low cut, send to reverb, –, level |
-| compressor | What it listens to, headphones too | Threshold, ratio, attack, release, knee, make-up, dry/wet, sidechain high-pass |
+| SETUP (TOOL) | Master length, pad response, clock in, clock out, notes to MIDI, metronome, headphone jack | Swing, quantize strength, –, –, –, –, –, – |
+| EFFECT: chorus | – | Speed, depth, feedback, width, low cut, –, to reverb, level |
+| delay | Time, stereo or ping-pong | Feedback, width, –, –, low cut, high cut, to reverb, level |
+| reverb | – | Decay, size, pre-delay, modulation, low cut, high cut, –, level |
+| compressor | What it listens to | Threshold, ratio, attack, release, low cut of what it hears, –, make-up, dry/wet |
 
 - Tune and fine are one control. The fader sets semitones, the wheel then moves in cents and carries into the semitones. The display shows the sum, as in +12.25.
-- After a fader has moved, the wheel refines its parameter (underlined). It goes back to the list with a cursor key, another track's pad, a page key, or by pressing or releasing a step. So the first thing the wheel does on a held step is always the list.
+- After a fader has moved, the wheel refines its parameter (underlined). It goes back to the list with a cursor key, another track's pad, a page key, or by pressing or releasing a step. So the first thing the wheel does on a held step is always the list. A page without a list starts with the wheel on fader 1.
+- In the effects the most used control is on fader 1. Faders 5 and 6 are the low and high cut, 7 is what goes on to the reverb, 8 is how much there is.
 - A cursor key on a held step gives the wheel to that note's time or velocity until the step is released. Keys are never released at exactly the moment the wheel stops, so clicks that belong to a turn already ended (a step or TEMPO released) are dropped, for at most 0.4 s.
 - A note's own pitch is set in KEYS mode or on the STEP page. The TUNE lock tunes the whole step.
 - No gesture needs a step, FUNC and a fader at once: two hands cannot hold status 1 and MASTER and still move a control.
@@ -281,15 +287,22 @@ Pads that strike in the same scan arrive as one message with one shared velocity
 
 ### Display
 
+The display is a map of the controls: what stands over a fader belongs to it, and what stands over a key is what the key does.
+
 | Rows | Content |
 | --- | --- |
-| 0 | Pattern (and the one that waits, `A1>A2`), BPM, transport, CPU load |
-| 1–4 | The eight parameters of the current page: name and value, with a pickup arrow. While a step is held, its locked values are inverted. In the mixer: a bar per track, dotted while muted, with a line across it where the fader stands until it has picked the level up |
-| 5 | Track number and the page's lists, the one the wheel turns inverted, `*` after a locked one. While a control moves: its full name and value |
-| 6 | The keys under the display, the current page inverted. While a step is held: its selected note's number, pitch, velocity and micro offset |
-| 7 | The selected track's 64 steps, two pixels each, with the current page, the length and the play position |
+| 0–8 | The bar, inverted: the pattern, `*` while the card does not have it and `!` after a card error (while playing, the one that waits, `A1>A2`); the track and the page; what the wheel chooses now. While a control moves: its full name and value, with an arrow while a fader has not picked the value up. Messages also come here |
+| 10–25 | Pictures of what the faders below them do: the sample with start, end and loop, the envelopes, the filter's response, the LFO's wave, the FM operators, the echoes, the reverb's tail, the compressor's curve and gain reduction. And the page's lists, the one the wheel turns inverted, `*` after a locked one |
+| 27–39 | A bar for each fader. Values with a centre grow from it. A line across shows where the real fader stands until it has picked the value up. Dotted: this fader has no use here |
+| 41–45 | Their names, three letters. Inverted: locked on the held step. Underlined: the wheel refines this one |
+| 49–53 | The four keys under the display, the current page inverted |
+| 56–63 | The selected track's 64 steps, two pixels each: trigs tall, with a dot if they have locks or conditions; the playing step, the length, and a line under the page the status keys show |
 
-The look of the screens is provisional: a style closer to Elektron's machines waits for the design rules being worked out separately.
+- The mixer, the pan view and the sends have eight tall bars over the faders, with the track numbers under them, the selected one inverted. A muted track is dotted.
+- The bar over a fader that is moving is inverted, so the hand and the eye find each other.
+- While LEFT or RIGHT is used on a held step, a window shows the note's place on a ruler from half a step early to half a step late. UP and DOWN show its velocity the same way.
+- A note sign after the track's number means that the pads are KEYS.
+- `TOP?` on the Forth prompt prints the bar as text, `LCD-DUMP` the whole display.
 
 ## 8. Architecture
 
@@ -334,19 +347,23 @@ The app sets the audio clock to 44.1 kHz when it starts: the stock firmware leav
 | 32 plain notes starting in one 32-frame block | 49% of that block |
 | 32 FM notes with all of it starting in one block | 89% of that block |
 
+On the R8 (2026-12-04, all 16 FM voices with everything, 32 notes on every step at 300 BPM): 55% without effects, 70% with all three sends, 73% with the compressor as well, no underruns. The margin to the 75% is small.
+
 ### 8.4 Source files
 
 The engine is portable C with no R8 code, so the same files build for the R8 and for a computer, as `cbuild/blippoo/bp.c` does.
 
 | File | Content |
 | --- | --- |
-| `params.[ch]` | The 48 parameters: names, ranges, curves, display |
+| `params.[ch]` | The 48 parameters and those of the effects: names, ranges, curves, values as text |
 | `pattern.h`, `seq.[ch]` | Data structures; clock, polymetre, conditions, event queue, songs |
-| `voice_smp.c`, `voice_fm.c`, `strip.c` | The engines; envelopes, filter, drive, LFO, voice allocation |
-| `fx_*.c` | Reverb, delay, chorus, compressor |
-| `engine.[ch]` | Renders 32 frames into the MAIN and PHONES buses |
-| `audio.c`, `vectors.asm`, `nest.asm` | McASP and the two interrupt levels |
-| `ui.c`, `leds.c`, `project.c`, `samples.c`, `main.c` | Interface, files, core hooks, Forth words for diagnosis |
+| `engine.[ch]`, `fm.[ch]`, `strip.[ch]` | Voices and their allocation, envelopes, LFO, samples; FM; filter, drive, bit and rate reduction. Renders 32 frames into the MAIN and PHONES buses |
+| `fx.[ch]`, `fx_reverb.[ch]` | Delay, chorus, compressor, limiter; reverb |
+| `control.[ch]` | What joins the panel, MIDI and the engine: clock, pads, transport |
+| `audio.c`, `vectors.asm` | McASP and the two interrupt levels |
+| `ui.[ch]`, `gfx.[ch]` | The panel and the pages; drawing |
+| `project.[ch]`, `card.c` | Projects and how they are saved |
+| `kit.[ch]`, `main.c` | The built-in sounds and the demo; core hooks, Forth words for diagnosis |
 | `host.c`, `test_*.c` | Rendering and unit tests on a computer |
 
 Shared files that change, each with its existing tests run again:
@@ -357,7 +374,7 @@ Shared files that change, each with its existing tests run again:
 
 ## 9. Not in version 1
 
-DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, undo, time-stretching, and streaming samples from the card. The project format carries a version number so these can be added.
+DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, more than one step of undo, time-stretching, locks on the effects' own sound (their sends can be locked), and streaming samples from the card. The project format carries a version number so these can be added.
 
 ## 10. Milestones
 

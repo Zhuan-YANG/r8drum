@@ -61,22 +61,17 @@ class R8:
         fd = fs.open_port(self.port)
         try: fs.read_reply(fd, 0.05); os.write(fd, line.encode() + b'\r'); return fs.read_reply(fd, wait)
         finally: os.close(fd)
-    def header(self):
-        """the top line of the display, e.g. 'A1  128.0 STOP    2% '"""
-        src = open(os.path.join(HERE, '..', 'cbuild', 'forth', 'font.h')).read().split('FONT6', 1)[1]
-        g = [bytes(int(v, 0) for v in m.group(1).split(',')) for m in re.finditer(r'\{([^{}]*)\}', src)]
-        inv = {bytes(v ^ 0xFF for v in b): chr(32 + i) for i, b in enumerate(g) if len(b) == 6}
-        row = bytes.fromhex(re.findall(r'[0-9A-F]{256}', self('LCD-DUMP').upper())[0]); return ''.join(inv.get(row[c:c + 6], '?') for c in range(0, 126, 6))
+    def header(self): return re.sub(r'.*TOP\?\s*(.*?)\s*(ok)?\s*$', r'\1', self('TOP?').replace('\r', '').replace('\n', ' '))     # the display's top line, e.g. 'A1*|T1 KICK|128.0'
     def pattern(self, n):
-        subprocess.run([os.path.join(HERE, 'out', 'midiio'), 'send', 'R8DRUM', '10', 'CF%02X' % n], check=True); time.sleep(0.3); h = self.header()
-        if h[:3] != 'ABCDEFGH'[n // 8] + str(n % 8 + 1) + ' ': sys.exit('the R8 did not change to that pattern: ' + h)
+        subprocess.run([os.path.join(HERE, 'out', 'midiio'), 'send', 'R8DRUM', '10', 'CF%02X' % n], check=True); time.sleep(0.3)
+        if self.stat().get('pattern') != n: sys.exit('the R8 did not change to that pattern: ' + self.header())
     def __enter__(self):
-        h = self.header(); self.was = ('ABCDEFGH'.index(h[0]) * 8 + int(h[1]) - 1, h[3:9].split()[0])
-        if 'STOP' not in h: sys.exit('the R8 is playing: stop it first (%s)' % h)
+        h = self.stat(); self.was = (h['pattern'], h['tempo'])
+        if h['playing']: sys.exit('the R8 is playing: stop it first')
         m = re.search(r'FADERS\D*((?:\d+\s+){8}(\d+))', self('FADERS')); self.master = int(m.group(2)) if m else 100
         self.pattern(63); return self
     def __exit__(self, *e):
-        self('DM-STOP'); self('DM-STOP'); self('DM-CLEAR'); self('%d 9 FADER!' % self.master); self('%d BPM!' % round(float(self.was[1]) * 10)); self.pattern(self.was[0]); print('back on', self.header())
+        self('DM-STOP'); self('DM-STOP'); self('DM-CLEAR'); self('%d 9 FADER!' % self.master); self('%d BPM!' % self.was[1]); self.pattern(self.was[0]); print('back on', self.header())
     def stat(self): return {k: int(v) for k, v in re.findall(r'([a-z%-]+) (-?\d+)', self('DM-STAT'))}
 class Ear:
     """a recording running while the R8 plays"""

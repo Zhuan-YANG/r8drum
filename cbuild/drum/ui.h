@@ -31,8 +31,9 @@ void ui_fader(int f, int v);                                          /* 0-7, 0.
 void ui_wheel(int d);
 void ui_service(u32 ms);                                              /* often: messages that time out, the pattern that has changed, what the pads play */
 void ui_draw(u8 *fb, const u8 (*font)[6], int cpu, int *dirty);       /* 1024 bytes, 8 rows of 128 columns, bit 0 = top; dirty: bit per changed row */
+extern char ui_top[48];                                               /* the top line of the display as text, its parts with | between: for tests */
 void ui_lights(ui_lights_t *l, u32 ms);
-void ui_message(const char *s, u32 ms);                               /* on the bottom rows for 1.5 s */
+void ui_message(const char *s, u32 ms);                               /* on the top line for 1.5 s */
 int  ui_held(int id);
 int  ui_track(void);
 const char *ui_name(int engine, int id);                              /* a parameter's full name; from DM_PARAMS on the effects' */

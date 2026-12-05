@@ -10,17 +10,13 @@ def check(n, c):
     print(('PASS ' if c else 'FAIL ') + n, flush=True)
     if not c: fails.append(n)
 F = fat32img.Fat32(spc=8); F.mkdir('ZOOM_R8'); F.add('ZOOM_R8/KEEP.TXT', b'x' * 3000); image, nblk = F.image()
-FONT = [bytes(int(x, 0) for x in m.group(1).split(',')) for m in re.finditer(r'\{([^{}]*)\}', open(os.path.join(W, 'cbuild', 'forth', 'font.h')).read().split('FONT6', 1)[1])]
-INV = {}
-for i, g in enumerate(FONT):
-    if len(g) == 6: INV[g] = chr(32 + i); INV.setdefault(bytes(x ^ 0xFF for x in g), chr(32 + i))
 class Stop(Exception): pass
 def power_on(img, flow):
     sim = S.Sim(); _, _, syms, _ = S.load_elf(sim, os.path.join(W, 'cbuild', 'drum', 'out', 'drum.out')); B = r8board.Board(sim, fs=48000, clock=True); C = r8sd.SdModel(sim, blocks=nblk + 1024, hc=True, image=img); B.ext[0x88] = 1
     sim.mocks[syms['delay_us']] = lambda s: None; sim.mocks[syms['kit_make']] = lambda s: s.R.__setitem__(S.ridx(0, 4), 0); B.panel_pos = [0] * 8 + [100]
     class M: pass
     m = M(); m.sim, m.B, m.C, m.syms = sim, B, C, syms; m.u32 = lambda n: sim.rd32(syms[n])
-    m.rows = lambda: [''.join(INV.get(bytes(B.lcd[r * 128 + c: r * 128 + c + 6]), '#') for c in range(0, 126, 6)) for r in range(7)]
+    m.rows = lambda: bytes(sim.read(syms['ui_top'], 48)).split(b'\0')[0].decode('latin1')                 # the display's top line as text
     m.now = lambda: sim.cycle / B.cpu_hz
     def wait(sec):
         end = sim.cycle + sec * B.cpu_hz
@@ -48,15 +44,15 @@ def first(m):
     while m.B.pin(0x88, 16) and m.sim.cycle < end: yield
     m.off = not m.B.pin(0x88, 16); raise Stop
 m = power_on(image, first)
-for k in ('r0', 'r1', 'r2'): print('  ' + k + '  ' + '|'.join(x.rstrip() for x in getattr(m, k)))
+for k in ('r0', 'r1', 'r2'): print('  ' + k + '  ' + getattr(m, k))
 print('   audio began after %.2f s; %d blocks written' % (m.started, m.C.blocks_written))
-check('started on a card without a project: the star says that nothing is safe, and nothing is written', m.r0[0].startswith('A1* 128.0') and m.quiet)
-check('PROJECT, SAVE: the first project', 'NO PROJECT' in m.r1[1] and 'P01' in m.r2[1] and 'OPEN' in m.r2[1]); check('the power switch turns the R8 off', m.off); check('no card protocol errors', not m.C.errors)
+check('started on a card without a project: the star says that nothing is safe, and nothing is written', m.r0 == 'A1*|T1 KICK|128.0' and m.quiet)
+check('PROJECT, SAVE: the first project', m.r1 == 'A1*|PROJECT|MEMORY' and m.r2 == 'SAVED AS P01'); check('the power switch turns the R8 off', m.off); check('no card protocol errors', not m.C.errors)
 def second(m):
     while not m.u32('au_running'): yield
     m.started = m.now(); yield from m.wait(0.08); m.r0 = m.rows(); m.pat = m.sim.read(PAT, 62408); raise Stop
-n = power_on(m.C.image, second); print('  r0  ' + '|'.join(x.rstrip() for x in n.r0)); print('   audio began after %.2f s' % n.started)
-check('on again: the project opens by itself, with the last step from just before the power went', n.pat == m.pat and m.pat.count(0) < len(m.pat)); check('and the display says that it is on the card', n.r0[0].startswith('A1') and n.r0[0][2] in ' *' and 'P01' in n.r0[5] + n.r0[4]); check('no card protocol errors', not n.C.errors)
+n = power_on(m.C.image, second); print('  r0  ' + n.r0); print('   audio began after %.2f s' % n.started)
+check('on again: the project opens by itself, with the last step from just before the power went', n.pat == m.pat and m.pat.count(0) < len(m.pat)); check('and the display says which one', n.r0 == 'PROJECT P01'); check('no card protocol errors', not n.C.errors)
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'part.img')
     with open(p, 'wb') as f:

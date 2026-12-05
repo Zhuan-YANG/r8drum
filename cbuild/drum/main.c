@@ -91,6 +91,8 @@ static void panel(u32 ms)
     for (int f = 0; f < 8; f++) if (ch >> f & 1) ui_fader(f, fader[f]);
     if (panel_evq_w - ev_rd > 64) ev_rd = panel_evq_w - 64;
     while (ev_rd != panel_evq_w) { u32 e = panel_evq[ev_rd++ & 63]; ui_key((int)(e & 0xFF), (e & PANEL_PRESS) != 0, ms); }
+    static u32 bal; u32 b = panel_balance;
+    if (b > bal + 2 || bal > b + 2) { bal = b; if (E.out2 && ms > 3000) ui_message("OUT2: NO BALANCE", ms); }       /* the knob does nothing then (the first report comes at the start) */
     if (wd) ui_wheel(wd);                           /* after the keys: one pressed for the wheel counts from its first click */
     if (pad_q_w - pad_rd2 > 32) pad_rd2 = pad_q_w - 32;
     while (pad_rd2 != pad_q_w) { u32 m = pad_q[pad_rd2++ & 31]; ui_pad((int)(m >> 8) - 1, (int)(m & 0x7F), ms); }
@@ -148,6 +150,7 @@ static void w_stat(void)                            /* ( -- ) load, voices, erro
     puts_("hi-max-us "); forth_dot((int)(au_hi_max / 360)); puts_("lo-max-us "); forth_dot((int)(au_lo_max / 360)); au_hi_max = au_lo_max = 0;
     puts_("\r\n underruns "); forth_dot((int)au_underruns); puts_("late "); forth_dot((int)au_late); puts_("align "); forth_dot((int)au_fixes);
     puts_("notes "); forth_dot((int)au_notes); puts_("steals "); forth_dot((int)E.steals); puts_("dropped "); forth_dot((int)E.seq.dropped); puts_("lost "); forth_dot((int)ctl_lost);
+    puts_("\r\n pattern "); forth_dot(ui_pattern_now()); puts_("tempo "); /* times ten */ forth_dot((int)ctl_bpm10); puts_("playing "); forth_dot(E.seq.running != 0); puts_("\r\n ");
     puts_("midi-in "); forth_dot((int)ctl_in_n); puts_("midi-out "); forth_dot((int)ctl_out_n); puts_("ghosts "); forth_dot((int)ui_ghosts()); puts_("hz "); forth_dot((int)hz); puts_("clock-fixes "); forth_dot((int)hz_bad);
 }
 static void w_play(void) { ctl_play(); }
@@ -159,8 +162,9 @@ static void w_hit(void)                             /* ( velocity track -- ) as 
     int t = forth_pop(), v = forth_pop();
     if (forth_failed() || t < 1 || t > 8) return;
     ui_pad(t - 1, v, now_ms());
+    E.thrown[t - 1] = v > 0 && ui_held(KEY_EFFECT) ? (u8)(1 << ctl_keys.fx % SENDS) : 0;
     int k = ctl_keys.mode == PADS_KEYS, tr = k ? ctl_keys.trk : t - 1;
-    if (v > 0) { if (!ui_held(KEY_REPEAT) && !ui_held(KEY_MASTER) && !ui_held(KEY_RHYTHM) && ctl_keys.mode != PADS_SILENT) ctl_on(tr, 127 + t, k ? ctl_keys.pitch[t - 1] : 0, v > 127 ? 127 : v); } else ctl_off(tr, 127 + t);
+    if (v > 0) { if (!ui_held(KEY_REPEAT) && !ui_held(KEY_MASTER) && !ui_held(KEY_RHYTHM) && !ui_held(KEY_EFFECT) && ctl_keys.mode != PADS_SILENT) ctl_on(tr, 127 + t, k ? ctl_keys.pitch[t - 1] : 0, v > 127 ? 127 : v); } else ctl_off(tr, 127 + t);
 }
 static void w_fader(void) { int f = forth_pop(), v = forth_pop(); if (!forth_failed() && v >= 0 && v < 128) { if (f == 9) { fader[8] = (u8)v; fader_known |= 1u << 8; } else ui_fader(f - 1, v); } }    /* ( value fader -- ) 9 = MASTER */
 static void w_wheel(void) { int d = forth_pop(); if (!forth_failed()) ui_wheel(d); }
@@ -171,6 +175,12 @@ static void w_param(void)                           /* ( raw param track -- ) */
     if (forth_failed() || t < 1 || t > 8 || p < 0 || p >= DM_PARAMS || v < 0 || v > PARAM_MAX) return;
     E.pat->trk[t - 1].param[p] = (u16)v;
 }
+static void w_fx(void)                              /* ( raw number -- ) one of the pattern's effect values (FXR_.., FXD_.., FXH_.., FXC_.. in params.h) */
+{
+    int n = forth_pop(), v = forth_pop();
+    if (!forth_failed() && n >= 0 && n < FX_MARK && v >= 0 && v <= PARAM_MAX) E.pat->fx[n] = (u16)v;
+}
+static void w_top(void) { puts_("\r\n "); puts_(ui_top); puts_("\r\n"); }       /* ( -- ) the top line of the display as text */
 static void w_note(void)                            /* ( pitch velocity micro step track -- ) put a note on a step, from 1 */
 {
     int t = forth_pop(), s = forth_pop(), m = forth_pop(), v = forth_pop(), p = forth_pop();
@@ -221,9 +231,9 @@ static void start(void)
 {
     usb_up = 1;
     ev_rd = panel_evq_w; pad_rd2 = pad_q_w; sent_ok = 0;
-    panel_request();                                /* fader positions, answered into the interrupt */
     if (clk_set_rate(44100)) puts_(" the clock chip did not answer ");
     up = audio_start(&E);
+    panel_request();                                /* fader positions: only now, when the interrupt takes the answer, which is longer than the UART's FIFO */
     if (!up) puts_(" no audio clock ");
 }
 int main(void)
@@ -232,7 +242,7 @@ int main(void)
     forth_word("DM-STAT", w_stat); forth_word("DM-PLAY", w_play); forth_word("DM-STOP", w_stop); forth_word("BPM!", w_bpm);
     forth_word("KEY!", w_key); forth_word("PAD!", w_hit); forth_word("FADER!", w_fader); forth_word("WHEEL!", w_wheel); forth_word("BALANCE!", w_balance);
     forth_word("PARAM!", w_param); forth_word("NOTE!", w_note); forth_word("LEN!", w_len); forth_word("DM-CLEAR", w_clear); forth_word("DM-DEMO", w_demo);
-    forth_word("LCD-DUMP", w_lcd); forth_word("CLOCK-IN", w_clkin); forth_word("NOTE-OUT", w_noteout); forth_word("PAD-RESPONSE", w_pad);
+    forth_word("LCD-DUMP", w_lcd); forth_word("TOP?", w_top); forth_word("FX!", w_fx); forth_word("CLOCK-IN", w_clkin); forth_word("NOTE-OUT", w_noteout); forth_word("PAD-RESPONSE", w_pad);
     start();
     core_run();
 }

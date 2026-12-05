@@ -24,7 +24,7 @@ typedef struct {
     u32 opened;                                         /* the project with the highest number is loaded at start */
     u16 bpm10; u8 cur, mute;
     u8 clk_in, clk_out, note_in, cc_in, note_out, pad, quant, scale;
-    s8 oct, shift; u8 metro, rsv[5];
+    s8 oct, shift; u8 metro, phone, rsv[4];
     midimap_t map[MIDIMAPS];                            /* what a MIDI controller does */
 } pj_state_t;
 

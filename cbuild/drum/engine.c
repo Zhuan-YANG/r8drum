@@ -51,7 +51,7 @@ void eng_init(engine_t *e, u32 fs)
     fm_init(); e->rng = 0x1234567u;
     for (int t = 0; t < DM_TRACKS; t++) { lfo_t *l = &e->lfo[t]; l->st = 0; l->ph = 0; l->fade = 1; l->r0 = l->r1 = l->held = 0; l->dest = LFO_NONE; l->add = 0; l->pitch = 0; }
     e->fs = fs; e->pat = 0; e->age = 0; e->mute = 0; e->rec = 0; e->quant = 0; e->steals = e->active = 0; e->note_out = 0;
-    e->master = e->master_t = 1.0f; e->cue = e->cue_t = 0.0f; e->fx_on = 0; e->bpm10 = 0; e->metro = e->metro_ph = 0; e->metro_lev = 0.5f; e->menv = e->mph = e->minc = 0.0f;
+    e->master = e->master_t = 1.0f; e->cue = e->cue_t = 0.0f; e->fx_on = 0; e->bpm10 = 0; e->out2 = 0; for (int t = 0; t < DM_TRACKS; t++) e->thrown[t] = 0; e->metro = e->metro_ph = 0; e->metro_lev = 0.5f; e->menv = e->mph = e->minc = 0.0f;
     for (int i = 0; i < SMP_SLOTS; i++) { e->smp[i].data = 0; e->smp[i].frames = 0; e->smp[i].rate = fs; e->smp[i].ch = 1; }
     for (int i = 0; i < DM_VOICES; i++) { e->v[i].stage = V_OFF; e->v[i].at = 0; e->v[i].age = 0; }
     for (int i = 0; i < DM_TRACKS; i++) e->trigs[i] = 0;
@@ -115,14 +115,14 @@ static void lfo_note(engine_t *e, int t, const step_t *st)      /* a note starts
 }
 
 /* ---- one voice */
-static void set_sends(engine_t *e, voice_t *v, float l, float r, int route)       /* after level and pan, by the square of the amount. Only to effects that are heard where the track is; a track that is only on PHONES
-   sends nothing to an effect that also comes back on MAIN, so that it is never in the main mix in any form */
+static void set_sends(engine_t *e, voice_t *v, float l, float r, int route)       /* after level and pan, by the square of the amount. A track that is only on PHONES stays dry: the effects are on MAIN */
 {
     static const u8 id[SENDS] = { P_CHO, P_DLY, P_REV };
+    u32 thr = e->thrown[v->trk];
     v->sends = 0;
     if (!e->fx_on) return;
     for (int i = 0; i < SENDS; i++) {
-        int ret = e->fx.v.route[i]; float a = (route == ROUTE_PHONES ? ret == 2 : (ret & (route + 1)) != 0) ? cval(e, v, C_CHO + i, id[i]) : 0.0f; a *= a;
+        float a = route == ROUTE_PHONES ? 0.0f : thr >> i & 1 ? 1.0f : cval(e, v, C_CHO + i, id[i]); a *= a;
         v->tsg[i][0] = a * l; v->tsg[i][1] = a * r;
         if (a > 0.0f || v->sg[i][0] != 0.0f || v->sg[i][1] != 0.0f) v->sends |= (u8)(1 << i);
     }
@@ -475,11 +475,11 @@ void eng_render(engine_t *e, float out[BUSES][DM_BLK])
     for (int i = 0; i < DM_VOICES; i++) if (e->v[i].stage != V_OFF) { voice_run(e, &e->v[i], out, DM_BLK); e->v[i].at = 0; act++; }
     e->active = act;
     for (int b = 0; b < BUSES; b++) { float *restrict o = out[b]; const float *restrict x = both[b & 1]; for (int j = 0; j < DM_BLK; j++) o[j] += x[j]; }
-    if (e->fx_on && e->pat) { fx_sends(&e->fx, send, out); fx_comp(&e->fx, key_trk >= 0 ? key : 0, out); }
+    if (e->fx_on && e->pat) { e->fx.out2 = e->out2; fx_sends(&e->fx, send, out); fx_comp(&e->fx, key_trk >= 0 ? key : 0, out); }
     metronome(e, out, from);
-    float m = e->master, dm = (e->master_t - m) * 0.03f, c = e->cue, dc = (e->cue_t - c) * 0.03f;   /* ~25 ms glide */
+    float m = e->master, dm = (e->master_t - m) * 0.03f, c = e->cue, ct = e->out2 ? 1.0f : e->cue_t, dc = (ct - c) * 0.03f;   /* ~25 ms glide */
     if (dm < 1e-6f && dm > -1e-6f) { m = e->master_t; dm = 0.0f; }
-    if (dc < 1e-6f && dc > -1e-6f) { c = e->cue_t; dc = 0.0f; }
+    if (dc < 1e-6f && dc > -1e-6f) { c = ct; dc = 0.0f; }
     dm *= 1.0f / DM_BLK; dc *= 1.0f / DM_BLK;
     for (int s = 0; s < 2; s++) {
         float *restrict a = out[BUS_ML + s], *restrict p = out[BUS_PL + s], gm = m, gc = c;

@@ -20,7 +20,7 @@ volatile u32 pad_down;                                       /* bit per pad 0..3
 volatile u8 pad_vel[32];                                     /* velocity of the last hit (kept after release) */
 volatile u16 pad_q[32]; volatile u32 pad_q_w;                /* every pad message: pad << 8 | velocity (0 = release) */
 void (*panel_raw)(u8 b);                                     /* if set: every received byte, before parsing */
-static u8 status, nd, d0, d1, dk, c1_hi;
+static u8 status, nd, d0, d1, dk;
 
 static void tx(u8 b) { while (!(REG(UART2 + 0x14) & 0x20)) ; REG(UART2) = b; }
 static void txs(const u8 *p, int n) { while (n--) tx(*p++); }
@@ -53,11 +53,16 @@ void panel_poll(void)
         u8 b = (u8)REG(UART2);
         if (panel_raw) panel_raw(b);
         if (b & 0x80) { status = b; nd = 0; dk = 0; continue; }
-        if (status == 0xE0) {                                /* snapshot */
-            int k = dk++ - 11;
-            if (k == -1) panel_balance = b;                  /* byte 11: the BALANCE knob */
-            if (k >= 0 && k < NFADERS) { fader[k] = b; fader_changed |= 1u << k; fader_known |= 1u << k; }   /* always apply */
-            if (dk == 21) c1_hi = b; else if (dk == 22) panel_c1 = (u32)c1_hi << 7 | b;   /* bytes 21-22: C1 */
+        if (status == 0xE0) {                                /* snapshot: used only when all of it has come. It is longer than the UART's
+                                                                FIFO, so some is lost if nobody polls meanwhile, and what follows would
+                                                                be taken for other faders (hardware, 2026-12-04) */
+            static u8 snap[22];
+            if (dk < 22) snap[dk++] = b;
+            if (dk != 22) continue;
+            dk = 23;
+            panel_balance = snap[10];                        /* byte 11: the BALANCE knob */
+            for (int k = 0; k < NFADERS; k++) { fader[k] = snap[11 + k]; fader_changed |= 1u << k; fader_known |= 1u << k; }   /* always apply */
+            panel_c1 = (u32)snap[20] << 7 | snap[21];        /* bytes 21-22: C1 */
             continue;
         }
         if (nd == 0) { d0 = b; nd = 1; }

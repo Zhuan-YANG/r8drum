@@ -79,9 +79,11 @@ int ctl_midi_out(u32 *p)
 
 /* ---- audio side */
 static s8 pad_trk[8];                               /* the track each held pad sounds on, or -1: its release goes there */
-void ctl_pads(int p, int strike, int quiet)
+void ctl_pads(int p, int strike, int how)
 {
     if (p < 0 || p > 7) return;
+    int quiet = how != PAD_PLAY;
+    E->thrown[p] = strike && how == PAD_THROW ? (u8)(1 << (ctl_keys.fx % SENDS)) : 0;          /* ends with the pad, whichever key goes up first */
     if (pad_trk[p] >= 0 && (!strike || !quiet)) { eng_off(E, pad_trk[p], 128 + p); pad_trk[p] = -1; }
     if (!strike || quiet || ctl_keys.mode == PADS_SILENT) return;
     int k = ctl_keys.mode == PADS_KEYS, t = k ? ctl_keys.trk : p;

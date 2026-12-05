@@ -19,11 +19,12 @@ int  ctl_midi_out(u32 *pkt);                        /* the next packet for the c
 /* ---- audio side: call before eng_render, once per block */
 void ctl_init(engine_t *e, u32 bpm10);
 void ctl_block(void);
-void ctl_pads(int pad, int strike, int quiet);      /* a pad as the panel reports it, 0 = released; quiet: a held key gives the pads another meaning */
+enum { PAD_PLAY, PAD_QUIET, PAD_THROW };            /* PAD_QUIET: a held key gives the pads another meaning; PAD_THROW: into an effect, for as long as the pad is down */
+void ctl_pads(int pad, int strike, int how);        /* a pad as the panel reports it, 0 = released */
 
 /* What the pads play (written by the main loop) */
 enum { PADS_TRACKS, PADS_KEYS, PADS_SILENT };
-typedef struct { u8 mode, trk; s8 pitch[8]; } ctl_keys_t;
+typedef struct { u8 mode, trk; s8 pitch[8]; u8 fx; } ctl_keys_t;           /* fx: where PAD_THROW sends to (SEND_..) */
 extern volatile ctl_keys_t ctl_keys;
 
 /* ---- settings (written by the main loop) and state (for the display) */

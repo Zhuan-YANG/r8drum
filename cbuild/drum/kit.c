@@ -175,6 +175,6 @@ void kit_demo(pattern_t *p)
        and chords breathe with it */
     set(p, 1, P_REV, FADER_RAW(46)); set(p, 4, P_REV, FADER_RAW(58)); set(p, 7, P_REV, FADER_RAW(66)); set(p, 7, P_DLY, FADER_RAW(44)); set(p, 7, P_CHO, FADER_RAW(60)); set(p, 6, P_DLY, FADER_RAW(74)); set(p, 6, P_REV, FADER_RAW(40));
     p->trk[1].step[31].lock[P_REV] = FADER_RAW(110); p->trk[1].step[31].lock[P_DLY] = FADER_RAW(90);      /* the last strike of the roll rings on into the drop */
-    p->fx[FXC_SRC] = param_raw_enum(1, 9); p->fx[FXC_THR] = FADER_RAW(90); p->fx[FXC_RATIO] = FADER_RAW(50); p->fx[FXC_ATK] = FADER_RAW(80); p->fx[FXC_REL] = FADER_RAW(72); p->fx[FXC_MAKE] = FADER_RAW(8);
+    p->fx[FXC_SRC] = param_raw_enum(1, 9); p->fx[FXC_THR] = FADER_RAW(71); p->fx[FXC_RATIO] = FADER_RAW(38); p->fx[FXC_ATK] = FADER_RAW(74); p->fx[FXC_REL] = FADER_RAW(62); p->fx[FXC_MAKE] = FADER_RAW(11);
     set(p, 0, P_LEVEL, FADER_RAW(94)); set(p, 1, P_LEVEL, FADER_RAW(90)); set(p, 2, P_LEVEL, FADER_RAW(90)); set(p, 6, P_LEVEL, FADER_RAW(88));
 }

@@ -15,6 +15,8 @@ def cmd(s, w=10):
     os.write(fd, s.encode() + b'\r'); r = fs.read_reply(fd, w)
     return r.decode('latin1') if isinstance(r, bytes) else r
 def bpm():
+    m = re.search(r'tempo (\d+)', cmd('DM-STAT'))
+    if m: return int(m.group(1))                                     # older builds only show it on the display
     W = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cbuild', 'forth', 'font.h')
     f = [bytes(int(x, 0) for x in m.group(1).split(',')) for m in re.finditer(r'\{([^{}]*)\}', open(W).read().split('FONT6', 1)[1])]
     inv = {bytes(x ^ 0xFF for x in g): chr(32 + i) for i, g in enumerate(f) if len(g) == 6}

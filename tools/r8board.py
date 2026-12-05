@@ -18,6 +18,7 @@ class Board:
         self.lcd = bytearray(1024); self.page = 0; self.col = 0; self.lcd_cmds = []
         self.rx = []                       # (cycle, byte) the panel sends
         self.tx = []                       # bytes the firmware sends to the panel
+        self.uart_fifo = None               # 16 = as in the DSP: bytes that arrive while that many wait to be read are lost
         self.panel_pos = [0] * 9           # physical fader positions (1-8, MASTER), reported on a snapshot request
         self.samples = []                  # (cycle, slot value) written to McASP XBUF
         self.mcasp_start = None            # cycle of the first XBUF write: slot clock starts there
@@ -129,6 +130,10 @@ class Board:
     def uart(self, sim, a, size, v):
         o = a & 0xfff
         if v is None:
+            if self.uart_fifo:
+                n = 0
+                while n < len(self.rx) and self.rx[n][0] <= sim.cycle: n += 1
+                del self.rx[self.uart_fifo:n]
             if o == 0x14: return 0x60 | (1 if self.rx and self.rx[0][0] <= sim.cycle else 0)
             if o == 0x00 and self.rx and self.rx[0][0] <= sim.cycle: return self.rx.pop(0)[1]
             return 0

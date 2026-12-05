@@ -37,12 +37,10 @@ def kit_make(s):
     s.R[S.ridx(0, 4)] = kn
 sim.mocks[syms['kit_make']] = kit_make
 res = {}; U.start(r8usb.mac_enumeration(res))
-B.panel_pos = [0, 0, 0, 0, 0, 0, 0, 0, 100]
-FONT = [bytes(int(x, 0) for x in m.group(1).split(',')) for m in re.finditer(r'\{([^{}]*)\}', open(os.path.join(W, 'cbuild', 'forth', 'font.h')).read().split('FONT6', 1)[1])]
-INV = {g: chr(32 + i) for i, g in enumerate(FONT) if len(g) == 6}; INVI = {bytes(x ^ 0xFF for x in g): c for g, c in INV.items()}
-def lcd_rows():
-    return [''.join(INV.get(bytes(B.lcd[r * 128 + c: r * 128 + c + 6]), INVI.get(bytes(B.lcd[r * 128 + c: r * 128 + c + 6]), '#')) for c in range(0, 126, 6)) for r in range(7)]
+B.panel_pos = [0, 0, 0, 0, 0, 0, 0, 9, 100]; B.uart_fifo = 16
+def shot(name): B.png(os.path.join(OUT, 'drum_%s.png' % name))                                # what the LCD itself shows
 u32 = lambda n: sim.rd32(syms[n])
+def top(): return bytes(sim.read(syms['ui_top'], 48)).split(b'\0')[0].decode('latin1')      # the display's top line as text
 def s24(v): v = (v >> 8) & 0xFFFFFF; return (v - (1 << 24) if v & 0x800000 else v) / 8388607
 def now_s(): return sim.cycle / B.cpu_hz
 def wait_s(sec):
@@ -63,10 +61,11 @@ out = {}
 def flow():
     while not u32('au_running') or u32('au_blocks') < 12: yield
     out['t_start'] = now_s()
-    while 'MIXER' not in lcd_rows()[5]: yield
-    out['screen'] = lcd_rows()
+    while 'KICK' not in top(): yield
+    yield from wait_s(0.01); out['screen'] = top(); shot('start')
     while not res.get('done') and not U.errors and now_s() < 1: yield
     yield from wait_s(0.004)
+    out['faders'] = [list(sim.read(syms['fader'], 9))]; send([0xE0] + [0] * 11 + [50, 60, 1, 120]); yield from wait_s(0.004); out['faders'].append(list(sim.read(syms['fader'], 9)))
     yield from forth('DM-CLEAR'); yield from wait_s(0.004)
     # a pad
     n = len(B.samples); send([0xF0, 0, 1, 100]); t0 = now_s() + 0.0002; yield from wait_s(0.012)
@@ -76,7 +75,7 @@ def flow():
     # steps and LEDs: step 1, step 6; then a lock on step 1 (TUNE, fader 1)
     send([0x8F, 3]); yield from wait_s(0.004); send([0x8F, 4]); yield from wait_s(0.004); send([0x9A, 3]); yield from wait_s(0.004); send([0x9A, 4]); yield from wait_s(0.035)
     out['led1'] = (step_led(0), step_led(1), step_led(5))
-    send([0x8F, 3]); yield from wait_s(0.004); send([0xC3, 100]); yield from wait_s(0.045); out['lock_screen'] = lcd_rows(); send([0x8F, 4]); yield from wait_s(0.035)
+    send([0x8F, 3]); yield from wait_s(0.004); send([0xC3, 100]); yield from wait_s(0.045); out['lock_screen'] = top(); shot('lock'); send([0x8F, 4]); yield from wait_s(0.035)
     out['led2'] = step_led(0)
     # play at 300 BPM (a step is 50 ms)
     yield from forth('3000 BPM!'); U.midi_in.clear(); n = len(B.samples); send([0xA1, 3, 0xA1, 4]); yield from wait_s(0.03)
@@ -87,7 +86,8 @@ def flow():
     yield from forth('8191 38 2 PARAM!'); n = len(B.samples); U.midi_out.append(bytes([9, 0x91, 60, 110])); yield from wait_s(0.015); out['midi2'] = peaks(n, len(B.samples))
     yield from forth('DM-STOP'); yield from wait_s(0.01); n = len(B.samples); U.midi_out.append(bytes([9, 0x99, 36, 110])); yield from wait_s(0.012); out['midi10'] = peaks(n, len(B.samples))
     # the panel from Forth, and 16 voices at once
-    yield from forth('164 1 KEY!'.replace('164', '36')); yield from wait_s(0.045); out['flt_screen'] = lcd_rows()
+    yield from forth('36 1 KEY!'); yield from wait_s(0.045); out['flt_screen'] = top(); shot('filter')
+    yield from forth('1 1 KEY!'); n = u32('au_notes'); yield from forth('100 5 PAD!'); yield from wait_s(0.045); out['throw'] = (top(), u32('au_notes') - n); shot('throw'); yield from forth('0 5 PAD!'); yield from forth('1 0 KEY!')
     yield from forth(': V 9 1 DO 16383 31 I PARAM! LOOP ; V'); yield from forth(': H 9 1 DO 100 I PAD! 90 I PAD! LOOP ; H'); h0, l0, a0, t0 = u32('au_hi_sum'), u32('au_lo_sum'), u32('au_ints'), sim.cycle; yield from wait_s(0.02)
     out['load'] = ((u32('au_hi_sum') - h0) / (sim.cycle - t0), (u32('au_lo_sum') - l0) / (sim.cycle - t0)); out['rate'] = (u32('au_ints') - a0) / ((sim.cycle - t0) / B.cpu_hz)
     # the worst case: four notes on every step of every track at 300 BPM, so that 32 notes start in one block
@@ -118,15 +118,16 @@ except Stop: pass
 except StopIteration: print('FAIL the test script ended early')
 print(f'  run: {sim.cycle:,} cycles ({now_s():.3f} simulated s) in {time.time() - t:.0f} s; {sim.ints_taken} interrupts')
 g = out.get
-for k in ('screen', 'lock_screen', 'flt_screen'): print('  %s:' % k); [print('    |' + r + '|') for r in g(k, [])]
+for k in ('screen', 'lock_screen', 'flt_screen'): print('  %s: %s' % (k, g(k)))
 print('  pad to sound %.2f ms; peaks (phones, line): pad %s play %s' % (g('lat_ms', -1), g('pad'), g('play')))
 print('  load: high level %.1f %%, low level %.1f %% of the CPU; %d timer interrupts/s; %s' % (100 * g('load', (0, 0))[0], 100 * g('load', (0, 0))[1], g('rate', 0), g('nums')))
 print('  worst case: %d notes in 0.125 s, the high level interrupted the low one %d times, longest block %.0f us of 726, %s' % (g('notes', 0), g('nest', 0), g('nums', {}).get('au_lo_max', 0) / 360, (g('stat') or '').strip().replace('\r\n', ' |')))
-check('start screen: pattern, tempo, the mixer', g('screen') and 'A1* 128.0 STOP' in g('screen')[0] and 'T1 KICK' in g('screen')[5] and 'MIXER' in g('screen')[5])
+check('start screen: pattern, tempo, the mixer', g('screen') == 'A1*|T1 KICK|128.0')
+check('the faders are where they are after the start, and an answer with bytes missing changes nothing', g('faders') == [B.panel_pos] * 2)
 check('the audio clock is set to 44.1 kHz', B.fs == 44100)
 check('a pad strike sounds on both outputs within 3 ms', 0 < g('lat_ms', 99) < 3 and g('pad')[0] > 0.1 and g('pad')[1] > 0.1)
 check('status keys: steps 1 and 6 green, step 2 dark', g('led1') == (2, 0, 2))
-check('held step 1 + fader 1: locked TUNE on the screen, step 1 orange', g('lock_screen') and '+1' in g('lock_screen')[1] and g('lock_screen')[5].startswith('TUNE') and '+14' in g('lock_screen')[5] and g('led2') == 3)
+check('held step 1 + fader 1: locked TUNE on the screen, step 1 orange', g('lock_screen') and g('lock_screen').startswith('TUNE') and '+14' in g('lock_screen') and g('led2') == 3)
 check('PLAY: the first step and the PLAY LED light, then the second step', g('play_led') and g('play_led')[2] & 4 and g('led_run') == (3, 1) and g('play')[0] > 0.1)
 check('USB: enumerates with five interfaces, no protocol errors', not U.errors and res.get('cfg', {}).get('data', b'')[4:5] == b'\x05' and len(res['cfg']['data']) == 198)
 mp = g('midi_play', [])
@@ -137,7 +138,8 @@ check('clock ticks are even to 1.5 ms', len(gaps) > 8 and all(abs(x - 8.333) < 1
 check('MIDI out: Stop', any(p[1] == 0xFC for p in g('midi_stop', [])))
 check('MIDI in, channel 2, track routed to PHONES: heard there, and nothing on the line out', g('midi2') and g('midi2')[0] > 0.1 and g('midi2')[1] < 1e-4)
 check('MIDI in, channel 10, note 36: the kick on both', g('midi10') and min(g('midi10')) > 0.1)
-check('KEY! from Forth changes the page', g('flt_screen') and 'CUTOF' in g('flt_screen')[1])
+check('KEY! from Forth changes the page', g('flt_screen') and 'FILTER' in g('flt_screen'))
+check('EFFECT held + a pad: thrown into the delay, and no note', g('throw') and 'DELAY' in g('throw')[0] and 'THROW' in g('throw')[0] and g('throw')[1] == 0)
 check('32 notes at once: the high level interrupts the low one, timer interrupts keep their 8000 a second', g('nest', 0) >= 6 and abs(g('rate2', 0) - 8000) < 100 and g('notes', 0) >= 96)
 nm = g('nums', {})
 check('no underruns, the ring never ran empty, nothing lost', nm.get('au_underruns') == 0 and nm.get('au_late') == 0 and nm.get('ctl_lost') == 0 and B.late == 0)

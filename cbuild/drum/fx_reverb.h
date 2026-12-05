@@ -9,13 +9,14 @@
 typedef struct {
     float *mem;                                     /* RV_MEM floats, zeroed by rv_init */
     float *line[RV_LINES], *ap[4], *pre;
-    u32 len[RV_LINES], aplen[4];                    /* lengths now, in frames */
+    u32 len[RV_LINES], aplen[4], predelay;          /* lengths now, in frames */
+    u32 nlen[RV_LINES], naplen[4], npre; int fade;  /* a new size or pre-delay: the lengths to come, and how far the crossfade to them is (0 = none) */
+    float fs, size, pdl, size_w, pdl_w, decay;      /* what the lengths belong to, and what is wanted */
     u32 w;                                          /* write counter, shared */
     float lp[RV_LINES], hp[2], g[RV_LINES], damp, lowcut, lfo, lfo_inc, mod;
-    u32 predelay;
 } reverb_t;
 void rv_init(reverb_t *r, float *mem, float fs);
-/* size 0..1, decay in seconds (-60 dB), damping 0..1, mod 0..1, pre-delay in seconds */
-void rv_set(reverb_t *r, float fs, float size, float decay, float damp, float mod, float predelay);
+/* size 0..1, decay in seconds (-60 dB), damping 0..1, mod 0..1, pre-delay in seconds. Size and pre-delay are faded to, so they can be moved while it sounds */
+void rv_set(reverb_t *r, float size, float decay, float damp, float mod, float predelay);
 void rv_render(reverb_t *r, const float *restrict in, float *restrict l, float *restrict rr);   /* DM_BLK frames; adds to l and rr */
 #endif

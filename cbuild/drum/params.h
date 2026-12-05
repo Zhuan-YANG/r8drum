@@ -19,15 +19,18 @@ enum {                                  /* the first two pages of an FM track */
     F_ALGO, F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB,
     F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC
 };
-/* The effects' parameters, per pattern (pattern_t.fx): 0..PARAM_MAX like the tracks' */
+/* The effects' parameters, per pattern (pattern_t.fx): 0..PARAM_MAX like the tracks'. The FX._RSV ones are not used: where an effect comes back, the
+   compressor's knee, and whether it works on the headphones were parameters once and are fixed now (SPEC.md section 4) */
 enum {
-    FXR_PRE, FXR_SIZE, FXR_DEC, FXR_DAMP, FXR_MOD, FXR_LOCUT, FXR_LEVEL, FXR_ROUTE,                  /* reverb */
-    FXD_FDBK, FXD_WIDTH, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL, FXD_TIME, FXD_MODE, FXD_ROUTE,     /* delay */
-    FXH_RATE, FXH_DEPTH, FXH_WIDTH, FXH_FDBK, FXH_LOCUT, FXH_REV, FXH_LEVEL, FXH_ROUTE,              /* chorus */
-    FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_KNEE, FXC_MAKE, FXC_MIX, FXC_HPF, FXC_SRC, FXC_LINK,    /* compressor */
+    FXR_PRE, FXR_SIZE, FXR_DEC, FXR_HICUT, FXR_MOD, FXR_LOCUT, FXR_LEVEL, FXR_RSV,                    /* reverb */
+    FXD_FDBK, FXD_WIDTH, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL, FXD_TIME, FXD_MODE, FXD_RSV,       /* delay */
+    FXH_RATE, FXH_DEPTH, FXH_WIDTH, FXH_FDBK, FXH_LOCUT, FXH_REV, FXH_LEVEL, FXH_RSV,                /* chorus */
+    FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_RSV, FXC_MAKE, FXC_MIX, FXC_HPF, FXC_SRC, FXC_RSV2,    /* compressor */
     FX_N
 };
-#define FX_MARK 63                       /* pattern_t.fx[FX_MARK] = 1: the values are there (patterns from before the effects have zeros) */
+#define FX_MARK 63                       /* pattern_t.fx[FX_MARK] = FX_VERSION: the values are there and mean what they mean now. Else they are set to the defaults */
+#define FX_VERSION 2
+#define THR_OFF (PARAM_MAX - 64)         /* from here up the compressor's threshold is OFF */
 #define DLY_TIMES 16
 extern const float dly_steps[DLY_TIMES];
 enum { MODE_ONE, MODE_GATE, MODE_LOOP, MODE_ONE_R, MODE_GATE_R, MODE_LOOP_R };
