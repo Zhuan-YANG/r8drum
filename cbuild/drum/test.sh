@@ -25,7 +25,9 @@ cc -std=c99 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover -o out/
 ./out/test_control
 cc -std=gnu99 -O2 -Wall -Wno-misleading-indentation -fsanitize=undefined -fno-sanitize-recover -o out/test_project test_project.c project.c kit.c engine.c strip.c fm.c fx.c fx_reverb.c seq.c pattern.c params.c -lm
 ./out/test_project
-cc -std=gnu99 -O2 -Wall -Wno-misleading-indentation -fsanitize=undefined -fno-sanitize-recover -o out/test_ui test_ui.c ui.c project.c control.c engine.c strip.c fm.c fx.c fx_reverb.c kit.c seq.c pattern.c params.c -lm
+cc -std=gnu99 -O2 -Wall -Wno-misleading-indentation -fsanitize=undefined -fno-sanitize-recover -o out/test_ui test_ui.c ui.c midimap.c project.c control.c engine.c strip.c fm.c fx.c fx_reverb.c kit.c seq.c pattern.c params.c -lm
 ./out/test_ui
+cc -std=gnu99 -O2 -Wall -Wno-misleading-indentation -fsanitize=undefined -fno-sanitize-recover -o out/test_midimap test_midimap.c $(cat core.files) -lm
+./out/test_midimap
 cc -std=c99 -O2 -Wall -Wextra -o out/host host.c engine.c strip.c fm.c fx.c fx_reverb.c kit.c seq.c pattern.c params.c -lm
 ./out/host out/main.wav out/phones.wav 16

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stddef.h>
 #include "project.h"
 #include "kit.h"
 static int fails;
@@ -12,8 +13,13 @@ static pattern_t P[64], C[64], blank, Q[64], D[64]; static u32 work[PJ_WORK / 4]
 static void boot(void) { pending = 0; dead = 0; cut = -1; memset(&S, 0, sizeof S); S.bpm10 = 1280; for (int i = 0; i < 64; i++) P[i] = C[i] = blank; pj_init(P, 64, C, &blank, work); }
 static void run(int t) { for (int e = (int)ms + t; (int)ms < e; ms++) pj_service(ms, S.cur, &S); }
 static u32 clk(void) { return ms++; }
-static void edit(int p) { step_t *st = &P[p].trk[rnd() % 8].step[rnd() % 64]; if (rnd() % 4 == 0) step_clear(st); else step_add(st, (int)(rnd() % 49) - 24, 1 + rnd() % 127, (int)(rnd() % 255) - 127, rnd() % 20); if (rnd() % 3 == 0) st->lock[rnd() % 48] = (u16)(rnd() & 16383); }
+static void edit(int p) { step_t *st = &P[p].trk[rnd() % 8].step[rnd() % 64]; if (rnd() % 4 == 0 && step_on(st)) step_clear(st); else step_add(st, (int)(rnd() % 49) - 24, 1 + rnd() % 127, (int)(rnd() % 255) - 127, rnd() % 20); if (rnd() % 3 == 0) st->lock[rnd() % 48] = (u16)(rnd() & 16383); }
 static int same(const pattern_t *a, const pattern_t *b) { return !memcmp(a, b, sizeof *a); }
+static u32 crc(const u8 *b, u32 n) { u32 c = ~0u; while (n--) { c ^= *b++; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1)); } return ~c; }
+static void shorten(u8 *head, u8 *data, u32 n)           /* a saved thing as a version would have written it that knew only its first n bytes */
+{
+    u32 *h = (u32 *)head; h[6] = n; h[7] = crc(data, n); for (u32 i = n; i < 1024; i++) data[i] = (u8)rnd(); h[127] = crc(head, 508);
+}
 
 int main(void)
 {
@@ -40,6 +46,13 @@ int main(void)
     memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); edit(1); S.cur = 1; run(700); /* a save is under way */ pj_next_name(n); ok = !strcmp(n, "P02") && pj_create(n, &S, 0) == PJ_OK; edit(1); memcpy(D, P, sizeof P); pj_flush(S.cur, &S, clk); boot(); CHECK("saved under a new name, that one is opened next time", ok && pj_last(n) == PJ_OK && !strcmp(n, "P02") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, D, sizeof P));
     run(6000); CHECK("the old one is as it was, and can be opened again", pj_open("P01", &S, 0) == PJ_OK && !memcmp(P, Q, sizeof(pattern_t)) && same(&P[2], &Q[2])); run(6000); edit(0); run(3000); memcpy(Q, P, sizeof P); boot(); CHECK("and is then the last one", pj_last(n) == PJ_OK && !strcmp(n, "P01"));
     pj_open(n, &S, 0); run(6000); CHECK("a project that does not exist leaves the open one alone", pj_open("NIX", &S, 0) == PJ_NOFILE && !strcmp(pj_name(), "P01")); S.cur = 0; edit(0); Q[0] = P[0]; run(4000); ok = pj_status() == PJ_SAVED; boot(); pj_open("P01", &S, 0); CHECK("which goes on being saved", ok && same(&P[0], &Q[0]));
+
+    /* ---- the state has grown since: a file from before the MIDI map */
+    { pj_flush(S.cur, &S, clk); run(2000); memset(S.map, 0x55, sizeof S.map); S.bpm10 = 1234; pj_flush(S.cur, &S, clk); run(6000); boot(); pj_open("P01", &S, 0); ok = S.bpm10 == 1234; for (u32 i = 0; i < sizeof S.map; i++) ok &= ((u8 *)S.map)[i] == 0x55; CHECK("the MIDI map is kept with the project", ok);
+      u32 old = (u32)offsetof(pj_state_t, map); int cut_ = 0; run(6000);
+      for (int s = 0; s < 2; s++) { u8 *h = F[0].b + (128 + 16384 * s) * 512; if (((u32 *)h)[6] == sizeof S) { shorten(h, h + 512, old); cut_++; } }
+      boot(); ok = pj_open("P01", &S, 0) == PJ_OK && S.bpm10 == 1234 && !strcmp(pj_name(), "P01"); for (u32 i = 0; i < sizeof S.map; i++) ok &= !((u8 *)S.map)[i]; CHECK("a state from an older version is read, and what it did not have is 0", ok && cut_ == 2);
+      run(9000); boot(); ok = pj_open("P01", &S, 0) == PJ_OK && S.bpm10 == 1234; CHECK("and is then written in the new length", ok); run(6000); Q[0] = P[0]; }
 
     /* ---- card out, another card, a computer */
     S.cur = 0; run(6000); present = 0; edit(0); Q[0] = P[0]; run(8000); ok = pj_status() != PJ_SAVED; present = 1; run(8000); CHECK("the card was out for a while: saved when it is back", ok && pj_status() == PJ_SAVED);

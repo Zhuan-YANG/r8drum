@@ -42,6 +42,7 @@ void app_pad(int pad, int strike, u32 ms)
     ctl_pads(pad, strike, app_pad_how(held));        /* the engine first, as on the R8: then the panel may change what is selected */
     ui_pad(pad, strike, ms);
 }
+void app_midi(u32 pkt, u32 ms) { if (!midimap_in(pkt, ms)) ctl_midi_in(pkt); }
 void app_poll(u32 ms)
 {
     static u32 last;

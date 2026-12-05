@@ -31,6 +31,9 @@ void app_render(engine_t *e, int master, int balance, float out[BUSES][DM_BLK]);
 /* What a pad does while these keys are held (bit id & 31 of word id >> 5): the third argument of ctl_pads */
 int  app_pad_how(const volatile u32 *held);
 
+/* A USB-MIDI packet from outside: the player's own assignment first (midimap.h), then the fixed one */
+void app_midi(u32 pkt, u32 ms);
+
 /* A pad, for hosts with one thread: the sound and the panel. strike as the panel reports it (hard is about 108), 0 = released */
 void app_pad(int pad, int strike, u32 ms);
 /* Often, after the events: saving a little, messages that time out, the pattern that has changed */

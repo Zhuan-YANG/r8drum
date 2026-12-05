@@ -4,6 +4,7 @@
    saved by itself a little at a time. Portable: the card is behind the pio_ functions, which card.c has for the R8 and the test for a
    computer. Main loop only. */
 #include "pattern.h"
+#include "midimap.h"
 
 /* ---- the card */
 enum { PJ_OK, PJ_NOCARD, PJ_NOFILE, PJ_EXISTS, PJ_FULL, PJ_IO, PJ_OTHER, PJ_BAD, PJ_FORMAT };      /* PJ_OTHER: the file has another project's number; PJ_FORMAT: made by a newer version */
@@ -16,13 +17,15 @@ int pio_read(u32 block, u32 n, void *dst);
 int pio_write(u32 block, u32 n, const void *src);       /* starts writing: blocks taken, 0 = busy, < 0 = error */
 int pio_busy(void);                                     /* 0: everything written so far is safe, 1: not yet, < 0: error */
 
-/* ---- what is kept beside the patterns. All of it is written as it is: add at the end, take from rsv */
+/* ---- what is kept beside the patterns. All of it is written as it is: add at the end, take from rsv. A file with a shorter one (an older
+   version made it) is read, and the rest is 0 */
 typedef struct {
     char name[16];                                      /* for people; the file's name counts */
     u32 opened;                                         /* the project with the highest number is loaded at start */
     u16 bpm10; u8 cur, mute;
     u8 clk_in, clk_out, note_in, cc_in, note_out, pad, quant, scale;
     s8 oct, shift; u8 metro, rsv[5];
+    midimap_t map[MIDIMAPS];                            /* what a MIDI controller does */
 } pj_state_t;
 
 void pj_init(pattern_t *pats, int n, pattern_t *ckpts, const pattern_t *blank, u32 *work);          /* work: PJ_WORK bytes; blank: what an unused pattern is */

@@ -6,6 +6,7 @@
 /* The file, in blocks. Each thing is a header block and its data; the two copies lie REGION apart, in different parts of the card's flash. */
 #define PATB   ((u32)((sizeof(pattern_t) + BLK - 1) / BLK))
 #define STB    32u                                      /* the state: room for the sample names of milestone 6 */
+#define STN    ((u32)((sizeof(pj_state_t) + BLK - 1) / BLK))        /* of which it needs this many */
 #define FIRST  128u
 #define REGION 16384u
 #define SLOT_ST 0
@@ -40,6 +41,7 @@ static u32 hash(u32 h, const u32 *p, u32 n) { while (n--) h = (h ^ *p++) * 16777
 #define PW (sizeof(pattern_t) / 4)
 static u32 pat_hash(const pattern_t *p) { return hash(2166136261u, (const u32 *)p, PW); }
 static void copy_pat(pattern_t *restrict d, const pattern_t *restrict s) { u32 *restrict a = (u32 *)d; const u32 *restrict b = (const u32 *)s; for (u32 i = 0; i < PW; i++) a[i] = b[i]; }
+static void copy_st(void *restrict d, const void *restrict s) { u32 *restrict a = (u32 *)d; const u32 *restrict b = (const u32 *)s; for (u32 i = 0; i < sizeof(pj_state_t) / 4; i++) a[i] = b[i]; }       /* an assignment would need TI's library */
 static void zero(void *p, u32 n) { u8 *b = (u8 *)p; while (n--) *b++ = 0; }
 static int same(const void *a, const void *b, u32 n) { const u8 *x = (const u8 *)a, *y = (const u8 *)b; while (n--) if (*x++ != *y++) return 0; return 1; }
 
@@ -78,16 +80,16 @@ static int ident(u32 *pid)                              /* block 0: is it a proj
 static int load_slot(int slot, void *dst, u32 size, u32 nblk)
 {
     u32 g[2];
-    for (int s = 0; s < 2; s++) { if (pio_read(slot_blk(slot, s), 1, H)) return -1; g[s] = valid(H, slot, id) && (H->size == size || !H->size) ? H->gen : 0; }
+    for (int s = 0; s < 2; s++) { if (pio_read(slot_blk(slot, s), 1, H)) return -1; g[s] = valid(H, slot, id) && (H->size == size || !H->size || (slot == SLOT_ST && H->size < size)) ? H->gen : 0; }
     for (int t = 0; t < 2; t++) {
         int s = t ? !(g[1] > g[0]) : g[1] > g[0];        /* the newer one first */
         if (!g[s]) continue;
         if (pio_read(slot_blk(slot, s), 1, H)) return -1;
-        u32 crc = H->crc;
+        u32 crc = H->crc, have = H->size;
         if (!H->size) { gen[slot] = g[s]; copy[slot] = (u8)s; return 0; }        /* taken away on purpose */
         if (pio_read(slot_blk(slot, s) + 1, nblk, W)) return -1;
-        if (crc32(W, size) != crc) continue;            /* a save that was cut off */
-        const u32 *a = W; u32 *d = (u32 *)dst; for (u32 i = 0; i < size / 4; i++) d[i] = a[i];
+        if (crc32(W, have) != crc) continue;            /* a save that was cut off */
+        const u32 *a = W; u32 *d = (u32 *)dst; for (u32 i = 0; i < size / 4; i++) d[i] = i < have / 4 ? a[i] : 0;
         gen[slot] = g[s]; copy[slot] = (u8)s;
         return 1;
     }
@@ -123,8 +125,8 @@ static int newest(char *best, u32 *top)                 /* the project with the 
     stop_job(); *top = 0;
     if ((k = pio_list(l, 99)) < 0) return PJ_NOCARD;
     for (int i = 0; i < k; i++) {
-        pj_state_t s;
-        if (pio_open(l[i]) || ident(id) || load_slot(SLOT_ST, &s, sizeof s, 1) != 1) continue;
+        static pj_state_t s;
+        if (pio_open(l[i]) || ident(id) || load_slot(SLOT_ST, &s, sizeof s, STN) != 1) continue;
         if (!found || s.opened >= *top) { found = 1; *top = s.opened; for (int j = 0; j < PJ_NAME; j++) best[j] = l[i][j]; }
     }
     id[0] = i0; id[1] = i1; gen[SLOT_ST] = g; copy[SLOT_ST] = c;
@@ -146,10 +148,10 @@ int pj_open(const char *n, pj_state_t *st, void (*poll)(int))
         ck[i] = (u8)r;
         if (poll) poll(100 * (i + 1) / np);
     }
-    if ((r = load_slot(SLOT_ST, st, sizeof *st, 1)) < 0) return PJ_IO;
+    if ((r = load_slot(SLOT_ST, st, sizeof *st, STN)) < 0) return PJ_IO;
     if (!r) { zero(st, sizeof *st); st->bpm10 = 1200; }
     if (st->cur >= np) st->cur = 0;
-    st_saved = *st; st->name[15] = 0; st->opened = top + 1;     /* differs from what is on the card: opening is a change of the state */
+    copy_st(&st_saved, st); st->name[15] = 0; st->opened = top + 1;     /* differs from what is on the card: opening is a change of the state */
     und.kind = 0; seen = 1; set_name(n);
     return PJ_OK;
 }
@@ -162,10 +164,10 @@ int pj_create(const char *n, pj_state_t *st, void (*poll)(int))
     if (poll) poll(10);
     pj_close(); id[0] = pj_random(); id[1] = pj_random();
     for (int i = 0; i < SLOTS; i++) { gen[i] = 0; copy[i] = 1; }
-    st->opened = top + 1; st_saved = *st;
-    zero(W, BLK); { const u8 *a = (const u8 *)st; u8 *b = (u8 *)W; for (u32 i = 0; i < sizeof *st; i++) b[i] = a[i]; }
+    st->opened = top + 1; copy_st(&st_saved, st);
+    zero(W, STN * BLK); { const u8 *a = (const u8 *)st; u8 *b = (u8 *)W; for (u32 i = 0; i < sizeof *st; i++) b[i] = a[i]; }
     make_hdr(H, SLOT_ST, 1, sizeof *st, crc32(W, sizeof *st));
-    if ((r = wait_write(slot_blk(SLOT_ST, 0) + 1, 1, W)) || (r = wait_write(slot_blk(SLOT_ST, 0), 1, H))) return r;
+    if ((r = wait_write(slot_blk(SLOT_ST, 0) + 1, STN, W)) || (r = wait_write(slot_blk(SLOT_ST, 0), 1, H))) return r;
     gen[SLOT_ST] = 1; copy[SLOT_ST] = 0;
     /* Block 0 last: without it the file is no project. What earlier files left in its blocks has other numbers. */
     make_hdr(H, (int)IDENT, 1, 0, 0);
@@ -192,7 +194,7 @@ static void begin(int slot)                             /* a copy of it as it is
 {
     const u32 *s = 0; u32 size;
     job.slot = slot; job.side = gen[slot] ? !copy[slot] : 0; job.phase = 0; job.at = 0; want[slot] = 0;
-    if (slot == SLOT_ST) { zero(W, BLK); const u8 *a = (const u8 *)&st_saved; u8 *b = (u8 *)W; for (u32 i = 0; i < sizeof st_saved; i++) b[i] = a[i]; size = sizeof st_saved; job.n = 1; }
+    if (slot == SLOT_ST) { zero(W, STN * BLK); const u8 *a = (const u8 *)&st_saved; u8 *b = (u8 *)W; for (u32 i = 0; i < sizeof st_saved; i++) b[i] = a[i]; size = sizeof st_saved; job.n = STN; }
     else {
         s = (const u32 *)(slot < SLOT_C(0) ? &P[slot - SLOT_P(0)] : &C[slot - SLOT_C(0)]); for (u32 i = 0; i < PW; i++) W[i] = s[i];
         for (u32 i = PW; i < PATB * BLK / 4; i++) W[i] = 0;
@@ -227,7 +229,7 @@ static void note_state(u32 ms, const pj_state_t *st, int at_once)       /* setti
 {
     if (same(st, &st_saved, sizeof *st)) { st_new = 0; return; }
     if (!st_new) { st_new = 1; st_t = ms; }
-    if (at_once || ms - st_t > 4000) { st_saved = *st; want[SLOT_ST] = 1; st_new = 0; }
+    if (at_once || ms - st_t > 4000) { copy_st(&st_saved, st); want[SLOT_ST] = 1; st_new = 0; }
 }
 void pj_service(u32 ms, int cur, const pj_state_t *st)
 {

@@ -8,13 +8,14 @@ import { Controls } from './gamepad.js';
 import { Decor, SETS, SURFACES, THINGS } from './decor.js';
 import { Sounds } from './sounds.js';
 import { Files } from './files.js';
+import { Midi } from './midi.js';
 import * as P from './panel.js';
 import { lang, setLang, onLang, t, pick } from './strings.js';
 
 const $ = s => document.querySelector(s), test = new URLSearchParams(location.search).has('test');
 const m = new Machine(), scene = new Scene($('#panel'), m, { lang, keep: test }), input = new Input(scene, m), coach = new Coach($('#coach'), m, scene);
-const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands), decor = new Decor(scene, m), sounds = new Sounds($('#sounds'), m), files = new Files($('#files'), m);
-Object.assign(globalThis, { r8: { sounds, files, decor, hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
+const hands = new Hands(m), view = new HandsView(scene, hands), pads = new Controls(hands), decor = new Decor(scene, m), sounds = new Sounds($('#sounds'), m), files = new Files($('#files'), m), midi = new Midi($('#midi'), m);
+Object.assign(globalThis, { r8: { sounds, files, midi, decor, hands, view, pads, m, scene, input, coach, P } });           // for the curious, and for the tests
 
 // ---- language, pages
 $('#lang').onclick = () => setLang(lang === 'zh' ? 'en' : 'zh');

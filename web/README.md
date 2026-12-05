@@ -45,6 +45,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/coach.js` | The lessons, which watch what the player does |
 | `js/sounds.js` | The Sounds page. A second instrument plays what one listens to, a third one computes the pictures |
 | `js/files.js` | Projects as files, out of the browser and into it |
+| `js/midi.js` | The MIDI page: the player's own assignment of a controller (`midimap.h`), learnt by moving a control, eight in a row if wished. Web MIDI where the browser has it, a controller drawn on the page everywhere |
 | `js/strings.js` | Chinese and English |
 | `vendor/three` | three.js 0.187.0, MIT, unchanged |
 

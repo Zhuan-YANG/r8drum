@@ -164,6 +164,18 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 | Clock, Start, Stop, Continue, Song Position | Followed when the clock source is USB | When turned on |
 | All Notes Off, All Sound Off | Releases, silences the track | – |
 
+**An assignment of the player's own.** The project holds up to 64 entries (`midimap.h`). Each one says: this controller, note or pitch wheel, on this channel or on any, does that. A message with an entry no longer has the meaning in the table above; one control may have several entries.
+
+| It can | With |
+| --- | --- |
+| Set a track parameter or an effect | A range from lo to hi, also backwards. The track is a fixed one or the one that is selected |
+| Play a track, or play a track like a keyboard | The note's velocity; a button of a controller (CC) sounds while it is down |
+| Turn a mute on and off, queue a pattern | A press |
+| Set the tempo | Between two tempos |
+| Be a key, a fader or the wheel of the R8 | A fader with a step held makes a lock, as the real one does. The wheel wants an endless knob that sends 1 and 127 |
+
+The entries are made in the browser (`web/`), by choosing a target and moving the control, and come to the R8 in the project file. The R8 has no page for them: naming 64 entries with five keys and a wheel would take longer than fetching a computer. *(Open: a short "learn" on the R8, if somebody misses it.)*
+
 - Defaults: notes and control changes received; clock sent; clock source internal; everything else off. *(Open: other defaults may suit better.)*
 - Notes received while live recording are recorded like pad hits.
 - Endpoints: bulk IN `0x82` and bulk OUT `0x01`, 64 bytes. They are the only halves of the controller's four endpoints that the serial port and the storage leave free. The main loop serves them, so an incoming note can wait while a file is being read or written.
@@ -178,7 +190,7 @@ The app is a class-compliant USB MIDI device with one input and one output port,
 - A project uses up to 128 samples. Sample memory is 48 MB: about 9 minutes of mono at 44.1 kHz.
 - **Recording:** from inputs 1 and 2, or from the internal MAIN mix. Trim, normalise, assign to a track, save as a new WAV.
 - **Projects** are saved in place, by themselves. A project is one file, `R8DRUM/PROJECTS/Pnn.R8D`, created once at its full size (about 16 MB); after that only its own data blocks are overwritten, never the FAT or a directory. The first one is created when the user asks for it with the PROJECT key, not before.
-- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, later the sample names) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
+- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, MIDI assignment, later the sample names) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
 - **The PROJECT page** lists the projects. The wheel chooses, the keys under the display are LOAD, SAVE (with no project open: makes the first one from what is in memory) or COPY (goes on in a new project, the old one stays as it is), and NEW (empty patterns). LOAD and NEW need the sequencer stopped, and a second press when they would lose patterns that are only in memory.
 - **Where it stands:** `A1*` in the top line: not on the card, or not yet; `A1!`: the card does not take it, tried again every five seconds; `A1`: safe.
 - **When:** the pattern shown is summed a little at a time from the main loop. When the sum has changed and stayed the same for a moment, or for five seconds at most, the pattern is copied and the copy written in pieces of a few milliseconds, also while playing. Changing the pattern or the project, STOP looks at once instead of waiting; the power switch and `RELOAD` save everything before they go on.

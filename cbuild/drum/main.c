@@ -101,7 +101,7 @@ static void midi(void)
 {
     u32 p;
     static u32 pend; static int have;
-    while (usb_midi_get(&p)) ctl_midi_in(p);
+    while (usb_midi_get(&p)) if (!midimap_in(p, now_ms())) ctl_midi_in(p);
     for (;;) {
         if (!have) { if (!ctl_midi_out(&pend)) break; have = 1; }
         if (!usb_midi_put(pend)) break;

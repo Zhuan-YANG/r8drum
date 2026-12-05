@@ -35,5 +35,6 @@ void ui_lights(ui_lights_t *l, u32 ms);
 void ui_message(const char *s, u32 ms);                               /* on the bottom rows for 1.5 s */
 int  ui_held(int id);
 int  ui_track(void);
+const char *ui_name(int engine, int id);                              /* a parameter's full name; from DM_PARAMS on the effects' */
 u32  ui_ghosts(void);                                                 /* key presses ignored as phantoms */
 #endif

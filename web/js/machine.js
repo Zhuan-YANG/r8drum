@@ -1,7 +1,7 @@
 // The page's end of the instrument: switches it on and off, passes on what the hands do, keeps what it last showed. Everything that shows the
 // panel reads `state`; everything that works it calls key, pad, fader, wheel.
 import * as store from './store.js';
-export const INFO = { PLAYING: 0, BPM10: 1, PATTERN: 2, TRACK: 3, VOICES: 4, PROJECT: 5, GHOSTS: 6, MUTE: 7, STEP: 8, POS: 9, REC: 10 };
+export const INFO = { PLAYING: 0, BPM10: 1, PATTERN: 2, TRACK: 3, VOICES: 4, PROJECT: 5, GHOSTS: 6, MUTE: 7, STEP: 8, POS: 9, REC: 10, FM: 11 };
 
 export class Machine extends EventTarget {
   constructor() {
@@ -11,7 +11,7 @@ export class Machine extends EventTarget {
     this.down = new Map();                                  // key id -> how many fingers are on it
     this.pads = new Map(); this.blank();
   }
-  blank() { this.state = { ms: 0, screen: new Uint8Array(1024), lights: new Uint8Array(10), info: new Int32Array(11).fill(-1), level: [0, 0], cpu: 0, project: '' }; this.seq = (this.seq || 0) + 1; }
+  blank() { this.state = { ms: 0, screen: new Uint8Array(1024), lights: new Uint8Array(10), info: new Int32Array(12).fill(-1), level: [0, 0], cpu: 0, project: '' }; this.seq = (this.seq || 0) + 1; }
   tell(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   send(m) { if (this.on) this.node.port.postMessage(m); }
 
@@ -41,10 +41,10 @@ export class Machine extends EventTarget {
     this.on = this.starting = false; this.blank(); this.tell('power'); this.tell('state');
   }
   take(m) {
-    if (m.t === 'state') { const { t, midi, ...s } = m; Object.assign(this.state, s); if (s.screen) this.seq++; if (midi) this.tell('midi', midi); this.tell('state'); }
+    if (m.t === 'state') { const { t, midi, seen, ...s } = m; Object.assign(this.state, s); if (s.screen) this.seq++; if (midi) this.tell('midi', midi); if (s.map) this.tell('map'); if (seen) this.tell('seen', seen); this.tell('state'); }
     else if (m.t === 'piece') this.writing = Promise.allSettled([this.writing, store.putPiece(m.name, m.blocks, m.i, m.data)]);
     else if (m.t === 'files' || m.t === 'file') this.tell(m.t, m);
-    else if (m.t === 'up') { this.presets = m.presets; this.samples = m.samples; this.tell('up'); }
+    else if (m.t === 'up') { this.presets = m.presets; this.samples = m.samples; this.names = m.names; this.tell('up'); }
     else if (m.t === 'off') this.gone?.();
   }
   listen(which, time = 0.03) {                              // line out or headphones

@@ -17,7 +17,8 @@ class Drum extends AudioWorkletProcessor {
     if (o.project) this.x.web_open_last(0) || this.x.web_new_project(0);
     this.disk.flush();
     this.port.onmessage = e => this.take(e.data);
-    this.port.postMessage({ t: 'up', presets: Array.from({ length: this.x.web_presets() }, (_, i) => this.text(this.x.web_preset_name(i))), samples: Array.from({ length: 128 }, (_, i) => this.text(this.x.web_sample_name(i))) });
+    this.port.postMessage({ t: 'up', presets: Array.from({ length: this.x.web_presets() }, (_, i) => this.text(this.x.web_preset_name(i))), samples: Array.from({ length: 128 }, (_, i) => this.text(this.x.web_sample_name(i))),
+      names: [0, 1].map(fm => Array.from({ length: this.x.web_params() }, (_, i) => this.text(this.x.web_param_name(fm, i)))) });
   }
   text(p) { const b = new Uint8Array(this.x.memory.buffer); let s = ''; while (b[p]) s += String.fromCharCode(b[p++]); return s; }
   get ms() { return Math.floor(this.frames * 1000 / sampleRate); }
@@ -30,7 +31,8 @@ class Drum extends AudioWorkletProcessor {
       case 'wheel': x.web_wheel(m.d); break;
       case 'balance': x.web_balance(m.v); break;
       case 'metro': x.web_metro_phones(m.v); break;
-      case 'midi': x.web_midi_in(m.p); break;
+      case 'midi': x.web_midi_in(m.p, this.ms); break;
+      case 'map': x.web_map_release(this.ms); new Uint8Array(x.memory.buffer, x.web_map(), 512).set(m.map); this.map = ''; break;                 // all 64 entries
       case 'note': x.web_note(m.trk, m.note, m.pitch, m.vel); break;
       case 'preset': x.web_preset(m.trk, m.n); break;
       case 'sample': x.web_sample(m.trk, m.n); break;
@@ -66,11 +68,13 @@ class Drum extends AudioWorkletProcessor {
   }
   tell() {                                                  // about 57 times a second
     const x = this.x, rows = this.n % 12 === 0 ? x.web_draw(Math.min(99, this.cpu)) : 0, mem = x.memory.buffer;
-    const s = { t: 'state', ms: this.ms, lights: new Uint8Array(mem, x.web_lights(this.ms), 10).slice(), info: new Int32Array(mem, x.web_info(), 11).slice(), level: this.level.slice(), cpu: this.cpu };
+    const s = { t: 'state', ms: this.ms, lights: new Uint8Array(mem, x.web_lights(this.ms), 10).slice(), info: new Int32Array(mem, x.web_info(), 12).slice(), level: this.level.slice(), cpu: this.cpu };
     if (rows) s.screen = new Uint8Array(mem, x.web_screen(), 1024).slice();
     const out = []; for (let p; (p = x.web_midi_out());) out.push(p >>> 0);
     if (out.length) s.midi = out;
+    const seen = new Uint8Array(mem, x.web_map_seen(), 64); if (seen.some(v => v)) { s.seen = seen.slice(); seen.fill(0); }
     if (this.n % 60 === 0) { this.disk.flush(); s.project = this.text(x.web_project()); }
+    if (this.n % 30 === 0 || this.map === '') { const map = new Uint8Array(mem, x.web_map(), 512), was = this.map; this.map = map.join(); if (this.map !== was) s.map = map.slice(); }      // also when a project with another one was opened
     this.port.postMessage(s);
   }
 }

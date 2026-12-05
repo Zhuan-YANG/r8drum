@@ -2,7 +2,7 @@
 #define WEB_H
 /* See web.c. The order of INFO_ is also in js/machine.js */
 #include "dm.h"
-enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_POS, INFO_REC, INFO_N };
+enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_POS, INFO_REC, INFO_FM, INFO_N };
 void web_init(u32 fs);
 int  web_open_last(u32 ms);
 int  web_new_project(u32 ms);
@@ -18,7 +18,7 @@ void web_poll(u32 ms);
 int  web_draw(int cpu);
 u8  *web_screen(void);
 u8  *web_lights(u32 ms);
-void web_midi_in(u32 p);
+void web_midi_in(u32 p, u32 ms);
 u32  web_midi_out(void);
 s32 *web_info(void);
 const char *web_project(void);
@@ -29,6 +29,11 @@ void web_preset(int trk, int n);
 void web_sample(int trk, int slot);
 void web_put(int trk, int fm, int n, u32 ms);
 int  web_algo(int trk);
+void web_map_release(u32 ms);
+u8  *web_map(void);
+u8  *web_map_seen(void);
+const char *web_param_name(int fm, int id);
+int  web_params(void);
 const char *web_text(int trk, int id);
 char *web_name(void);
 int  web_open(u32 ms);

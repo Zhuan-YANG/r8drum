@@ -51,8 +51,14 @@ u8  *EXPORT(web_screen)(void) { return fb; }
 u8  *EXPORT(web_lights)(u32 ms) { ui_lights(&lights, ms); return (u8 *)&lights; }          /* 8 bytes as in the panel's LED message, pads, TEMPO */
 
 /* ---- MIDI: USB-MIDI event packets, as control.h has them */
-void EXPORT(web_midi_in)(u32 p) { ctl_midi_in(p); }
+void EXPORT(web_midi_in)(u32 p, u32 ms) { app_midi(p, ms); }
 u32  EXPORT(web_midi_out)(void) { u32 p; return ctl_midi_out(&p) ? p : 0; }
+/* The player's own assignment (midimap.h): MIDIMAPS entries of 8 bytes in the project's state. Before any of them is changed: web_map_release */
+void EXPORT(web_map_release)(u32 ms) { midimap_release(ms); }
+u8  *EXPORT(web_map)(void) { return (u8 *)ui_state()->map; }
+u8  *EXPORT(web_map_seen)(void) { return midimap_seen; }                                 /* a byte per entry, 128 + value when it was used; the page clears them */
+const char *EXPORT(web_param_name)(int fm, int id) { return ui_name(fm ? ENG_FM : ENG_SAMPLE, id); }      /* the 48 of a track, then the effects' */
+int  EXPORT(web_params)(void) { return DM_PARAMS + FX_N; }
 
 /* ---- what the page shows beside the panel */
 s32 *EXPORT(web_info)(void)
@@ -61,7 +67,7 @@ s32 *EXPORT(web_info)(void)
     info[INFO_VOICES] = (s32)E.active; info[INFO_PROJECT] = pj_status(); info[INFO_GHOSTS] = (s32)ui_ghosts(); info[INFO_MUTE] = (s32)E.mute;
     info[INFO_STEP] = E.seq.running ? seq_step(&E.seq, ui_track()) : -1;
     info[INFO_POS] = E.seq.running && E.seq.now >= E.seq.start ? (s32)((E.seq.now - E.seq.start) >> 40) : -1;               /* steps since the pattern began its round */
-    info[INFO_REC] = E.rec;
+    info[INFO_REC] = E.rec; info[INFO_FM] = 0; for (int t = 0; t < DM_TRACKS; t++) info[INFO_FM] |= (E.pat->trk[t].engine == ENG_FM) << t;
     return info;
 }
 const char *EXPORT(web_project)(void) { return pj_name(); }

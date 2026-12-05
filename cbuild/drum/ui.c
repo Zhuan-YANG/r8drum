@@ -243,6 +243,7 @@ static void look(void) { pn = pj_status() == PJ_NONE || pio_ready() ? pio_list(p
 int ui_load(const char *name, u32 ms)
 {
     char t[32];
+    midimap_release(ms);
     if (!tell(pj_open(name, &ST, hook), ms)) return 0;
     ctl_cfg.clk_in = ST.clk_in; ctl_cfg.clk_out = ST.clk_out; ctl_cfg.note_in = ST.note_in; ctl_cfg.cc_in = ST.cc_in; ctl_cfg.note_out = ST.note_out; ctl_cfg.pad = ST.pad & 3;
     if (ST.metro & 3) { vset(V_METRO, ST.metro & 3); if (!(ST.metro & 8)) vset(V_METRO, 0); }
@@ -695,13 +696,14 @@ static const char *const lboth[32] = {
     "DRIVE", "BIT CRUSH", "RATE CRUSH", "CHORUS SEND", "DELAY SEND", "REVERB SEND", "OUTPUT", "CHOKE GROUP", "LFO SPEED", "LFO DEPTH", "LFO DEST", "LFO WAVE", "LFO TRIG", "LFO PHASE", "LFO SYNC", "LFO FADE IN" };
 static const char *const lfx[FX_N] = { "PRE-DELAY", "SIZE", "DECAY", "DAMPING", "MODULATION", "LOW CUT", "REVERB LEVEL", "REVERB TO", "FEEDBACK", "WIDTH", "LOW CUT", "HIGH CUT", "DELAY>REVERB", "DELAY LEVEL", "DELAY TIME", "MODE", "DELAY TO",
     "RATE", "DEPTH", "WIDTH", "FEEDBACK", "LOW CUT", "CHORUS>REVERB", "CHORUS LEVEL", "CHORUS TO", "THRESHOLD DB", "RATIO", "ATTACK", "RELEASE", "KNEE DB", "MAKE-UP DB", "DRY/WET", "SIDECHAIN HPF", "LISTENS TO", "PHONES TOO" };
+const char *ui_name(int engine, int id) { return id >= DM_PARAMS ? lfx[id - DM_PARAMS] : id < 16 ? lname[engine == ENG_FM][id] : lboth[id - 16]; }
 static void info_text(char *t)
 {
     const track_t *tr = &E->pat->trk[inf_trk]; const step_t *st = step_key >= 0 && inf_trk == trk ? &tr->step[step_key] : 0;
     char v[24], *e = t; const char *s = v;
     int n = item_text(v, tr, st, inf_id, 1), par = inf_id < DM_PARAMS;
     if (mix()) { *e++ = 'T'; *e++ = (char)('1' + inf_trk); *e++ = ' '; e = cat(e, tr->engine == ENG_FM ? "FM" : smp_name(param_enum(tr->engine, S_SAMPLE, tr->param[S_SAMPLE]))); if (e > t + 11) e = t + 11; *e++ = ' '; e = cat(e, inf_id == P_PAN ? "PAN" : inf_id == P_ROUTE ? "TO" : inf_id == P_REV ? "REVERB" : inf_id == P_DLY ? "DELAY" : inf_id == P_CHO ? "CHORUS" : "LEVEL"); }
-    else e = cat(e, inf_id >= V_FX ? lfx[inf_id - V_FX] : !par ? vt[inf_id - V_PROB].full : inf_id < 16 ? lname[tr->engine == ENG_FM][inf_id] : lboth[inf_id - 16]);
+    else e = cat(e, inf_id >= V_FX ? lfx[inf_id - V_FX] : !par ? vt[inf_id - V_PROB].full : ui_name(tr->engine, inf_id));
     if (par && inf_f >= 0 && recording()) { s = "REC LOCK"; n = 8; }
     while (e < t + 20 - n) *e++ = ' ';
     e = cat(t + 20 - n, s);
@@ -878,7 +880,7 @@ static void forget(void) { for (int i = 0; i < DM_TRACKS; i++) other[i].pat = -1
 void ui_pattern(void) { forget(); step_key = -1; page = 0; E->mute = 0; wheel_end(); pickup(); }
 void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, int now)
 {
-    E = e; names = n; pats = patterns; npat = count; cur = now; queued = -1; e->pat = &pats[cur];
+    E = e; names = n; pats = patterns; npat = count; cur = now; queued = -1; e->pat = &pats[cur]; midimap_use(ST.map, e);
     held[0] = held[1] = ignored[0] = ignored[1] = nghost = 0;
     trk = 0; pgsel = PG_SRC1; pg_from = -1; page = 0; mode_mix = 1; step_key = -1; note_sel = 0; fknown = picked = fmoved = 0; wf = wk = cur_step = -1; cur_used = stale = 0; wheel_t = 0;
     for (int i = 0; i < PG_N; i++) lsel[i] = 0;
