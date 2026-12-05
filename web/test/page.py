@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The page in Chrome without a window, worked with mouse and keyboard. Build first. Pictures go to web/out/pictures. Usage: page.py [word ..]   only the parts whose name contains a word"""
-import os, sys, threading
+import base64, hashlib, io, os, subprocess, sys, tempfile, threading, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, '..')]
 from chrome import Chrome; import serve
 PICS = os.path.join(HERE, '..', 'out', 'pictures'); os.makedirs(PICS, exist_ok=True)
@@ -105,6 +105,21 @@ def t_midi(c, p):
     n = entries(); c.js('document.querySelector("#midi [value=drop]").click()'); c.sleep(0.3); a = entries(); c.js('document.querySelector("#midi .undo").click()'); c.sleep(0.3); check(f'delete, and undo ({n}, {a}, {entries()})', a == n - 1 and entries() == n)
     c.js('r8.m.power(false)'); c.until('!r8.m.on'); check('switched off, the page says so', q('.off:not([hidden])') == 1); c.js('location.hash = "#play"'); p.open(); check(f'the project keeps them ({entries()})', entries() == n)
     c.js('r8.m.state.map.fill(0); r8.m.send({ t: "map", map: r8.m.state.map })'); c.sleep(0.2)
+FAKE = """window.fake = o => ({ async *entries() { for (const k in o) yield [k, o[k]]; }, async getDirectoryHandle(n) { o[n] ??= {}; return fake(o[n]); },
+  async getFileHandle(n) { return { async createWritable() { const b = []; return { async write(d) { b.push(d); }, async close() { o[n] = new Uint8Array(await new Blob(b).arrayBuffer()); } }; }, async getFile() { return new Blob([o[n]]); } }; } })"""
+def t_install(c, p):
+    root = os.path.join(HERE, '..', '..'); fw = os.environ.get('R8SYS') or os.path.join(root, 'fw', 'R8SYS.BIN'); lo = os.path.join(root, 'cbuild', 'launcher', 'out', 'launch.out')
+    if not (os.path.exists(fw) and os.path.exists(lo) and os.path.exists(os.path.join(HERE, '..', 'out', 'files', 'launcher.json'))): print('SKIP no stock R8SYS.BIN (fw/ or R8SYS), launcher build or out/files: the patch is not tried'); return
+    stock = open(fw, 'rb').read()
+    with tempfile.TemporaryDirectory() as d: subprocess.run([sys.executable, '-I', os.path.join(root, 'tools', 'utilmenu.py'), fw, lo, os.path.join(d, 'R8SYS.BIN')], check=True, capture_output=True); want = hashlib.sha256(open(os.path.join(d, 'R8SYS.BIN'), 'rb').read()).hexdigest()
+    p.open(power=False); c.js('location.hash = "#install"'); c.until('r8.install.ready'); c.js(FAKE)
+    give = lambda b: c.js(f'r8.install.take(new File([Uint8Array.from(atob("{base64.b64encode(b).decode()}"), c => c.charCodeAt(0))], "R8SYS.BIN"))')
+    bad = bytearray(stock); bad[5000] ^= 1; give(bytes(bad)); check('a file with one byte changed is refused', c.js('!r8.install.made && document.querySelector("#install .get").hidden'))
+    give(stock); got = c.js('r8.install.made && crypto.subtle.digest("SHA-256", r8.install.made).then(b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""))'); p.shot('install')
+    check(f'the stock file becomes exactly what utilmenu.py makes ({want[:12]})', got == want)
+    z = zipfile.ZipFile(io.BytesIO(base64.b64decode(c.js('(() => { let s = ""; for (const x of r8.install.bundle()) s += String.fromCharCode(x); return btoa(s); })()'))))
+    check(f'the zip holds the three files, whole ({z.namelist()})', z.namelist() == ['R8SYS.BIN', 'APP.BIN', 'R8APPS/DRUM.BIN'] and z.testzip() is None and hashlib.sha256(z.read('R8SYS.BIN')).hexdigest() == want)
+    r = c.js('(async () => { window.card = { ZOOM_R8: {} }; const r = await r8.install.write(fake(card)); return [r.ok, Object.keys(card).sort().join(), Object.keys(card.R8APPS).join(), card["R8SYS.BIN"].length]; })()'); check('the R8\'s card gets exactly the three files', r == [True, 'APP.BIN,R8APPS,R8SYS.BIN,ZOOM_R8', 'DRUM.BIN', len(stock)], r)
 def t_looks(c, p):
     c.cmd('Emulation.setEmulatedMedia', features=[{'name': 'prefers-color-scheme', 'value': 'light'}]); p.open(); c.js('document.querySelector("#letters").click()'); c.mouse('move', *p.at('FADER4')); p.shot('light'); c.js('document.querySelector("#letters").click()')
     c.size(390, 844, 2); c.sleep(0.4); p.shot('phone'); check('no sideways scrolling on a phone', c.js('document.documentElement.scrollWidth') <= 390, c.js('document.documentElement.scrollWidth')); c.size(1440, 900, 2); c.sleep(0.3)

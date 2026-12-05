@@ -11,6 +11,8 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 
 **What the build needs.** No SDK. `clang` (Apple's will do) writes LLVM bitcode for wasm32, and a wasm linker turns it into code: `wasm-ld`, or the `rust-lld` that comes with a Rust toolchain. Set `WASM_CC` and `WASM_LD` for others. The tests use `jsc`, which is part of macOS.
 
+**The Install page** offers files for the card when they have been built before `web/build.sh` runs: `cbuild/drum/out/DRUM.BIN` and `cbuild/chooser/out/APP.BIN` (TI's compiler), and the launcher's patch, which `tools/mkwebpatch.py` makes from `cbuild/launcher/out/launch.out` and your own stock `R8SYS.BIN` (in `fw/`, or named by `R8SYS=`). The patch carries only our own bytes; what the launcher takes over from Zoom's firmware is copied from the visitor's file. Without these files the page still explains everything. `page.py` tries the patch when it finds the same files.
+
 ## Rubber hands
 
 Connect a gamepad and press a button, or choose a look under **Hands**.
@@ -45,6 +47,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/coach.js` | The lessons, which watch what the player does |
 | `js/sounds.js` | The Sounds page. A second instrument plays what one listens to, a third one computes the pictures |
 | `js/files.js` | Projects as files, out of the browser and into it |
+| `js/install.js` | The Install page: the steps, the launcher firmware made from the visitor's own `R8SYS.BIN` and checked against what `tools/utilmenu.py` makes, a zip or a direct write to the card (only the three files, and never onto a card with a boot loader or panel file on it) |
 | `js/midi.js` | The MIDI page: the player's own assignment of a controller (`midimap.h`), learnt by moving a control, eight in a row if wished. Web MIDI where the browser has it, a controller drawn on the page everywhere |
 | `js/strings.js` | Chinese and English |
 | `vendor/three` | three.js 0.187.0, MIT, unchanged |

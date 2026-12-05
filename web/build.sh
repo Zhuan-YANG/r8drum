@@ -20,3 +20,11 @@ for f in $SRC; do                               # contract=off: a*b+c is rounded
 done
 "$LD" $FLAVOR --no-entry --stack-first -z stack-size=262144 --lto-O2 -O2 --strip-all --import-undefined -o out/drum.wasm out/obj/*.bc
 ls -l out/drum.wasm | awk '{ print "out/drum.wasm: " $5 " bytes" }'
+
+# For the Install page, what has been built of the rest (the R8's programs need TI's compiler, the launcher's patch your own R8SYS.BIN, in
+# fw/ or named by R8SYS): out/files. Without them the page still explains everything, but offers less
+mkdir -p out/files
+for f in ../cbuild/drum/out/DRUM.BIN ../cbuild/chooser/out/APP.BIN; do if [ -f "$f" ]; then cp "$f" out/files/; else echo "no $f: the Install page will not offer it"; fi; done
+FW=${R8SYS:-../fw/R8SYS.BIN}
+if [ -f "$FW" ] && [ -f ../cbuild/launcher/out/launch.out ]; then python3 -I ../tools/mkwebpatch.py "$FW" ../cbuild/launcher/out/launch.out out/files/launcher.json
+else echo "no $FW or launcher build: the Install page cannot make the launcher firmware"; fi
