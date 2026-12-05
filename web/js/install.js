@@ -52,7 +52,7 @@ export class Install {
         <p class="small">${t('zip 里是：', 'In it: ')}<code>R8SYS.BIN</code> ${t('（启动器固件）', '(the launcher firmware)')}, <code>APP.BIN</code> ${t('（选择 app 的菜单）', '(the menu that chooses an app)')}, <code>R8APPS/DRUM.BIN</code> ${t('（R8DRUM）', '(R8DRUM)')}.${fsa ? '' : ' ' + t('直接写卡只有 Chrome 和 Edge 支持。', 'Writing to the card directly works in Chrome and Edge only.')}</p></div>
 
       <h2><span>3</span>${t('放到卡上', 'Onto the card')}</h2>
-      <p>${t('把卡插到电脑上，按下面的样子放文件（zip 解开就是这样）。<code>ZOOM_R8</code> 文件夹是你的录音项目，不要动它。然后在电脑上正常“推出”，再拔卡。', 'Put the card into the computer and the files on it like this (unpacking the zip gives exactly this). Leave the <code>ZOOM_R8</code> folder alone: it holds your recordings. Then eject the card properly before taking it out.')}</p>
+      <p>${t('把卡插到电脑上，按下面的样子放文件（zip 解开就是这样）。<code>ZOOM_R8</code> 文件夹是你的录音项目，不要动它。然后在电脑上正常“弹出”，再拔卡。', 'Put the card into the computer and the files on it like this (unpacking the zip gives exactly this). Leave the <code>ZOOM_R8</code> folder alone: it holds your recordings. Then eject the card properly before taking it out.')}</p>
       <pre class="tree">R8SYS.BIN\nAPP.BIN\nR8APPS/\n  DRUM.BIN\nZOOM_R8/   ${t('← 你的项目，不要动', '← your projects, leave alone')}</pre>
       <div class="note warn">${t('<b>卡上绝不能有 <code>R8BOOT.BIN</code>、<code>R8SUB.BIN</code> 或 <code>R8TEST.BIN</code>。</b>它们会改写引导程序或面板处理器，坏了没有任何办法修。本页不会写这些文件，发现卡上有就会停下。', '<b>Never have <code>R8BOOT.BIN</code>, <code>R8SUB.BIN</code> or <code>R8TEST.BIN</code> on the card.</b> They rewrite the boot loader or the panel processor, and nothing we know of recovers from a bad one. This page never writes them, and stops if it finds one.')}</div>
 
@@ -76,7 +76,8 @@ export class Install {
       <h2>${t('出了问题', 'If something is wrong')}</h2>
       <ul><li>${t('“No Update File”：卡的根目录没有 R8SYS.BIN。关机，检查文件名和位置。', '“No Update File”: there is no R8SYS.BIN in the card’s root. Switch off, and check its name and place.')}</li>
         <li>${t('“Low Battery!”：没接电源适配器，或者电池不够。', '“Low Battery!”: the AC adapter is not connected, or the batteries are low.')}</li>
-        <li>${t('列表里没有 DRUM.BIN，或者被拒绝：文件不在 <code>R8APPS</code> 里，或者没拷完整。重新拷一次，正常推出卡。', 'DRUM.BIN is not in the list, or is refused: it is not in <code>R8APPS</code>, or was not copied completely. Copy it again and eject the card properly.')}</li></ul>
+        <li>${t('列表里没有 DRUM.BIN，或者被拒绝：文件不在 <code>R8APPS</code> 里，或者没拷完整。重新拷一次，正常弹出卡。', 'DRUM.BIN is not in the list, or is refused: it is not in <code>R8APPS</code>, or was not copied completely. Copy it again and eject the card properly.')}</li></ul>
+      <p class="small">${t('R8DRUM 不是 Zoom 公司的产品，和 Zoom 没有关系。它是 MIT 许可的自由软件。DRUM.BIN、APP.BIN 和启动器里有几个 TI 编译器的运行库函数，按 TI 的 BSD 许可使用。全文见 <a href="LICENSES.txt">LICENSES.txt</a>。', 'R8DRUM is not a product of Zoom Corporation and has nothing to do with it. It is free software under the MIT licence. DRUM.BIN, APP.BIN and the launcher contain a few runtime functions of TI’s compiler, used under TI’s BSD licence. The full texts are in <a href="LICENSES.txt">LICENSES.txt</a>.')}</p>
     </article>`;
     const $ = s => this.el.querySelector(s), input = $('input[type=file]'), drop = $('.drop');
     input.onchange = () => input.files[0] && this.take(input.files[0]);
@@ -114,6 +115,6 @@ export class Install {
       const h = await d.getFileHandle(parts.at(-1), { create: true }), w = await h.createWritable(); await w.write(data); await w.close();
       const back = new Uint8Array(await (await h.getFile()).arrayBuffer()), same = await sha256(back) === await sha256(data); lines.push([same, same ? t(`写好了 ${path}，读回来核对过。`, `Wrote ${path} and read it back.`) : t(`${path} 读回来不一样！`, `${path} reads back differently!`)]);
     }
-    lines.push([1, t('在电脑上正常推出卡，然后做第 4 步。', 'Eject the card properly, then go on with step 4.')]); return { ok: lines.every(l => l[0]), lines };
+    lines.push([1, t('在电脑上正常弹出卡，然后做第 4 步。', 'Eject the card properly, then go on with step 4.')]); return { ok: lines.every(l => l[0]), lines };
   }
 }

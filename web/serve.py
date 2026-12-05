@@ -2,7 +2,7 @@
 """Show the browser version on this computer: python3 web/serve.py [port]   ->  http://localhost:8008
 Any web server will do instead; this one sets the right types, forbids caching and serves nothing outside web/. Standard library only."""
 import http.server, os, sys
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.environ.get('SITE') or os.path.dirname(os.path.abspath(__file__)))           # SITE=web/out/site: what web/dist.sh made
 
 class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json'}
