@@ -8,7 +8,7 @@ fails = []
 def check(n, c, more=''):
     print(('PASS ' if c else 'FAIL ') + n + (f'  ({more})' if more != '' else ''), flush=True)
     if not c: fails.append(n)
-PLAYING, BPM, PATTERN, TRACK, VOICES, PROJECT, GHOSTS, MUTE, STEP, POS, REC = range(11)
+PLAYING, BPM, PATTERN, TRACK, VOICES, PROJECT, GHOSTS, MUTE, STEP, POS, REC, FM, THROWN = range(13)
 
 class Page:
     def __init__(self, c, url): self.c = c; self.url = url
@@ -46,6 +46,10 @@ def t_lesson(c, p):
     p.open(); c.js('document.querySelectorAll(".lessons button")[1].click()'); n = lambda: c.js('r8.coach.i')
     p.click('RHYTHM', 'right'); p.click('PAD2'); p.click('RHYTHM', 'right'); c.sleep(0.1); a = n() == 1; p.click('PAD1'); c.sleep(0.1); p.click('ST1'); p.click('ST4'); c.sleep(0.1); p.click('PLAY'); c.sleep(0.1); a &= n() == 4; p.shot('lesson')
     p.click('PAD2'); p.click('ST5'); c.sleep(0.1); p.click('PAD3'); [p.click('ST' + k) for k in '1357']; c.sleep(0.2); p.click('F4'); c.sleep(0.2); check('the lesson follows what is done, to its end', a and n() == 7, n())
+    p.open(); c.js('document.querySelectorAll(".lessons button")[3].click()'); p.click('PLAY'); p.click('EFFECT'); c.sleep(0.2); a = n() == 2; p.drag('FADER7', 0); c.sleep(0.1); a &= n() == 3
+    p.click('EFFECT', 'right'); c.sleep(0.1); p.c.mouse('move', *p.at('PAD2')); p.c.mouse('down', *p.at('PAD2')); c.sleep(0.15); thrown = p.info(THROWN); p.shot('lesson-throw'); p.c.mouse('up', *p.at('PAD2')); c.sleep(0.1); after = p.info(THROWN)
+    p.click('EFFECT', 'right'); c.sleep(0.15); check(f'EFFECT held and a pad down throws its track into the effect, only while the pad is down ({thrown}, then {after})', thrown == 2 and after == 0)
+    check('the lesson on throwing follows to its end', a and n() == 4, n())
 GO = '''(i, n) => new Promise(ok => { const h = r8.hands.hands[i], c = r8.P.byName[n], pad = window.fake, go = () => { const X = r8.P.wx(c.x), Z = c.kind === 'fader' ? r8.P.wz(r8.P.faderY(r8.m.faders[c.fader])) : r8.P.wz(c.y),
     dx = X - h.cur[0], dz = Z - h.cur[1], d = Math.hypot(dx, dz), k = d < .12 ? 0 : Math.min(1, .3 + d * .5) / d; pad.axes[2 * i] = dx * k; pad.axes[2 * i + 1] = dz * k; if (k) requestAnimationFrame(go); else setTimeout(ok, 150); }; go(); })'''
 def t_hands(c, p):
@@ -68,7 +72,7 @@ def t_hands(c, p):
     lift(0, True); lift(1, True); check('LB and RB held: everything up', c.js('r8.m.down.size + r8.m.pads.size') == 0)
     c.js('fake.connected = false'); c.js('document.querySelector("#look").value = "biker"; document.querySelector("#look").onchange()'); c.key('KeyD', True); c.sleep(0.5); c.key('KeyD', False); x = c.js('r8.hands.hands[0].cur[0]'); c.key('KeyA', True); c.sleep(0.4); c.key('KeyA', False); check('the computer keys move a hand too', c.js('r8.hands.hands[0].cur[0]') < x - 0.5)
     c.key('KeyE', True); c.key('KeyE', False); n = c.js('r8.hands.hands[0].stack.length'); p.shot('hands-biker'); c.key('KeyQ', True); c.key('KeyQ', False); check('E down, Q up, and EFFECT stays what it was', n == 1 and c.js('r8.hands.hands[0].stack.length') == 0)
-    c.js('document.querySelectorAll(".lessons button")[3].click()'); c.sleep(0.2); p.shot('hands-lesson'); c.js('document.querySelector("#look").value = ""; document.querySelector("#look").onchange()'); check('and away with them', not c.js('r8.view.o.visible'))
+    c.js('document.querySelectorAll(".lessons button")[4].click()'); c.sleep(0.2); p.shot('hands-lesson'); c.js('document.querySelector("#look").value = ""; document.querySelector("#look").onchange()'); check('and away with them', not c.js('r8.view.o.visible'))
 def t_sounds(c, p):
     p.open(power=False); c.js('location.hash = "#sounds"'); c.until('r8.sounds.pics.size === 22'); r = lambda s: c.js(f'(() => {{ const b = document.querySelector(`{s}`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }})()')
     x, y = r('.tile[data-k="109"]'); c.mouse('move', x, y); c.mouse('down', x, y); c.sleep(0.8); lev = c.js('r8.sounds.level'); p.shot('sounds'); c.mouse('up', x, y); c.sleep(0.7); check(f'a sound plays for as long as it is held ({lev:.2f}, then {c.js("r8.sounds.level"):.3f})', lev > 0.05 and c.js('r8.sounds.level') < lev / 3 and c.js('r8.sounds.down.size') == 0)

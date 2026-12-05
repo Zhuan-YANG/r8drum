@@ -121,7 +121,7 @@ export class Midi {
   stop(tell = true) { if (this.learn < 0) return; this.learn = -1; this.left = 0; if (tell) this.say(''); this.rows(); }
   got([type, ch, num]) {
     const i = this.learn, e = this.at(i); Object.assign(e, { type, ch, num }); this.commit(m => this.put(m, i, e)); this.skip = [type, ch, num].join();
-    const d = TO[e.to], next = { ...e }; if (d.trk && e.trk < 7) next.trk++; else if (d.id && d.id !== 'key' && e.id < this.choices(e).length - 1) next.id++; else this.left = 0;
+    const d = TO[e.to], next = { ...e }, more = this.choices(e).findIndex((s, k) => k > e.id && s !== '-'); if (d.trk && e.trk < 7) next.trk++; else if (d.id && d.id !== 'key' && more >= 0) next.id = more; else this.left = 0;
     if (this.left-- > 0) { const j = this.free(); if (j >= 0) { this.commit(m => this.put(m, j, next)); this.learn = j; this.undo = null; this.rows(); return; } }
     this.learn = -1; this.say(t('学会了。', 'Learnt.')); this.rows();
   }
@@ -130,7 +130,7 @@ export class Midi {
     const names = this.m.names || [[], []], fm = e.trk < 8 && this.m.state.info[INFO.FM] >> e.trk & 1;
     switch (TO[e.to]?.id) {
       case 'param': return Array.from({ length: PARAMS }, (_, k) => e.trk === SEL && names[0][k] !== names[1][k] ? `${names[0][k]} / ${names[1][k]}` : names[fm ? 1 : 0][k] || String(k + 1));
-      case 'fx': return names[0].slice(PARAMS).map((s, k) => s || String(k + 1));
+      case 'fx': return names[0].slice(PARAMS).map((s, k) => s === '-' ? s : `${k < 8 ? 'REV' : k < 17 ? 'DLY' : k < 25 ? 'CHO' : 'CMP'} ${s || k + 1}`);      // the four effects in the order of params.h
       case 'pattern': return Array.from({ length: 64 }, (_, k) => String.fromCharCode(65 + (k >> 3)) + (k % 8 + 1));
       case 'key': return KEYS.map(c => pick(c.fn) || c.text || c.name);
       case 'fader': return Array.from({ length: 8 }, (_, k) => t('推子 ', 'Fader ') + (k + 1));
@@ -140,7 +140,7 @@ export class Midi {
     if (!this.body) return; let h = '';
     for (let i = 0; i < N; i++) {
       const e = this.at(i); if (!e.type) continue; const d = TO[e.to] || TO[0], ids = this.choices(e), sel = (name, list, v) => `<select name="${name}">${list.map(([k, s]) => option(k, s, k === v)).join('')}</select>`;
-      const nums = e.type === NOTE ? [[ALL, t('所有音符', 'every note')], ...Array.from({ length: 128 }, (_, n) => [n, `${n} ${note(n)}`])] : Array.from({ length: 120 }, (_, n) => [n, String(n)]), id = d.id === 'key' ? KEYS.map((c, k) => [c.id, ids[k]]) : ids.map((s, k) => [k, s]);
+      const nums = e.type === NOTE ? [[ALL, t('所有音符', 'every note')], ...Array.from({ length: 128 }, (_, n) => [n, `${n} ${note(n)}`])] : Array.from({ length: 120 }, (_, n) => [n, String(n)]), id = d.id === 'key' ? KEYS.map((c, k) => [c.id, ids[k]]) : ids.map((s, k) => [k, s]).filter(([k, s]) => s !== '-' || k === e.id);      // '-': a value no longer used
       h += `<tr data-i="${i}"${this.learn === i ? ' class="learning"' : ''}><td class="do"><button type="button" value="learn" aria-pressed="${this.learn === i}">${this.learn === i ? t('在听…', 'Listening…') : t('学', 'Learn')}</button><button type="button" value="drop" aria-label="${t('删除', 'Delete')}">×</button></td><td>${sel('type', [1, 2, 3].map(k => [k, pick(TYPE[k])]), e.type)}</td><td>${sel('ch', [[ANY, t('任意', 'any')], ...Array.from({ length: 16 }, (_, k) => [k, String(k + 1)])], e.ch)}</td>
         <td>${e.type === BEND ? '' : sel('num', nums, e.num)}</td><td>${sel('to', TO.map((q, k) => [k, pick(q.name)]), e.to)}</td><td>${d.trk ? sel('trk', [[SEL, t('选中的轨道', 'selected track')], ...Array.from({ length: 8 }, (_, k) => [k, t('轨道 ', 'Track ') + (k + 1)])], e.trk) : ''}</td>
         <td>${d.id ? sel('id', id, e.id) : ''}</td><td class="range">${d.range ? `<input name="lo" type="number" min="0" max="255" value="${e.lo}"> – <input name="hi" type="number" min="0" max="255" value="${e.hi}">${d.range === 2 ? ' BPM' : ''}` : ''}</td>

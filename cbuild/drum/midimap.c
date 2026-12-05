@@ -31,7 +31,7 @@ static void press(int i, const midimap_t *e, int note, int vel, u32 ms)         
 static void turn(const midimap_t *e, int v, int fine)               /* v 0..127, fine the same as 0..PARAM_MAX */
 {
     if (e->to == MT_PARAM && e->id < DM_PARAMS) E->pat->trk[track(e)].param[e->id] = blend(e, fine);
-    if (e->to == MT_FX && e->id < FX_N && E->pat->fx[FX_MARK]) E->pat->fx[e->id] = blend(e, fine);
+    if (e->to == MT_FX && e->id < FX_N && E->pat->fx[FX_MARK] == FX_VERSION) E->pat->fx[e->id] = blend(e, fine);
     if (e->to == MT_TEMPO) ctl_tempo((u32)(10 * e->lo + 10 * (e->hi - e->lo) * v / 127));
     if (e->to == MT_FADER) ui_fader(e->id & 7, blend(e, fine) >> 7);
 }

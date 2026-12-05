@@ -33,7 +33,7 @@ void app_render(engine_t *e, int master, int balance, float out[BUSES][DM_BLK])
     fx_limit(out[BUS_ML], out[BUS_MR], DM_BLK); fx_limit(out[BUS_PL], out[BUS_PR], DM_BLK);          /* the last thing, so nothing can pass full scale */
 }
 #define HELD(id) (held[(id) >> 5] >> ((id) & 31) & 1)
-int app_pad_how(const volatile u32 *held) { return HELD(KEY_REPEAT) || HELD(KEY_MASTER) || HELD(KEY_RHYTHM); }        /* mute, select, pattern */
+int app_pad_how(const volatile u32 *held) { return HELD(KEY_REPEAT) || HELD(KEY_MASTER) || HELD(KEY_RHYTHM) ? PAD_QUIET : HELD(KEY_EFFECT) ? PAD_THROW : PAD_PLAY; }    /* mute, select, pattern; into the effect */
 
 void app_pad(int pad, int strike, u32 ms)
 {

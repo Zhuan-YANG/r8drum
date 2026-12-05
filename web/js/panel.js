@@ -11,7 +11,7 @@ const add = (name, kind, x, y, w, h, more = {}) => C.push({ name, kind, x, y, w,
 const key = (name, id, x, y, w, h, fn, more = {}) => add(name, 'key', x, y, w, h, { id, fn, ...more });
 
 // the keys under the display
-['Q', 'W', 'E', 'R'].forEach((c, k) => key('SOFT' + (k + 1), 0x23 + k, 722 + 81.4 * k, 437, 38, 36, [['SRC'], ['FLT'], ['AMP'], ['FX']][k], { code: 'Key' + c }));
+['Q', 'W', 'E', 'R'].forEach((c, k) => key('SOFT' + (k + 1), 0x23 + k, 722 + 81.4 * k, 437, 38, 36, [['SRC · CHO'], ['FLT · DLY'], ['AMP · REV'], ['FX · CMP']][k], { code: 'Key' + c }));
 // status keys with their two-colour LEDs
 for (let k = 0; k < 8; k++) key('ST' + (k + 1), k < 4 ? 0x0F + k : 0x15 + k, col(k) + 12, 540, 36, 38, ['STEP ' + (k + 1)], { code: 'Digit' + (k + 1), led: [col(k) - 27, 540], text: String(k + 1) });
 key('MASTER', 0x1D, col(8) + 12, 540, 36, 38, ['FUNC'], { code: 'ShiftLeft', led: [col(8) - 27, 540], text: 'MASTER' });

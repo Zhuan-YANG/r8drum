@@ -1,6 +1,7 @@
 // The whole instrument runs here, in the audio thread: the engine, the panel's logic, the LCD and the card. The page only sends what the hands
 // do and shows what comes back (js/machine.js has the other end).
 import { Disk } from './disk.js';
+const INFO_N = 13;                                          // the INFO_ of c/web.h, as js/machine.js names them
 
 class Drum extends AudioWorkletProcessor {
   constructor({ processorOptions: o }) {
@@ -68,7 +69,7 @@ class Drum extends AudioWorkletProcessor {
   }
   tell() {                                                  // about 57 times a second
     const x = this.x, rows = this.n % 12 === 0 ? x.web_draw(Math.min(99, this.cpu)) : 0, mem = x.memory.buffer;
-    const s = { t: 'state', ms: this.ms, lights: new Uint8Array(mem, x.web_lights(this.ms), 10).slice(), info: new Int32Array(mem, x.web_info(), 12).slice(), level: this.level.slice(), cpu: this.cpu };
+    const s = { t: 'state', ms: this.ms, lights: new Uint8Array(mem, x.web_lights(this.ms), 10).slice(), info: new Int32Array(mem, x.web_info(), INFO_N).slice(), level: this.level.slice(), cpu: this.cpu };
     if (rows) s.screen = new Uint8Array(mem, x.web_screen(), 1024).slice();
     const out = []; for (let p; (p = x.web_midi_out());) out.push(p >>> 0);
     if (out.length) s.midi = out;

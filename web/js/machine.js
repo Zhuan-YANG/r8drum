@@ -1,7 +1,7 @@
 // The page's end of the instrument: switches it on and off, passes on what the hands do, keeps what it last showed. Everything that shows the
 // panel reads `state`; everything that works it calls key, pad, fader, wheel.
 import * as store from './store.js';
-export const INFO = { PLAYING: 0, BPM10: 1, PATTERN: 2, TRACK: 3, VOICES: 4, PROJECT: 5, GHOSTS: 6, MUTE: 7, STEP: 8, POS: 9, REC: 10, FM: 11 };
+export const INFO = { PLAYING: 0, BPM10: 1, PATTERN: 2, TRACK: 3, VOICES: 4, PROJECT: 5, GHOSTS: 6, MUTE: 7, STEP: 8, POS: 9, REC: 10, FM: 11, THROWN: 12 };
 
 export class Machine extends EventTarget {
   constructor() {

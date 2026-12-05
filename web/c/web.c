@@ -41,10 +41,15 @@ float *EXPORT(web_render)(void) { app_render(&E, master, balance, out); return o
 void EXPORT(web_key)(int id, int down, u32 ms) { ui_key(id, down, ms); }
 void EXPORT(web_pad)(int pad, int strike, u32 ms) { app_pad(pad, strike, ms); }
 void EXPORT(web_fader)(int f, int v) { if (f == 8) master = v & 127; else if (f >= 0 && f < 8) ui_fader(f, v & 127); }
-void EXPORT(web_balance)(int v) { balance = v & 127; }
+static u32 now;
+void EXPORT(web_balance)(int v)                    /* the knob does nothing when the headphone jack is a second output: as on the R8, it says so */
+{
+    static int bal; balance = v & 127;
+    if (balance > bal + 2 || bal > balance + 2) { bal = balance; if (E.out2 && now > 3000) ui_message("OUT2: NO BALANCE", now); }
+}
 void EXPORT(web_wheel)(int d) { ui_wheel(d); }
 void EXPORT(web_metro_phones)(int on) { E.metro_ph = on; }
-void EXPORT(web_poll)(u32 ms) { app_poll(ms); }
+void EXPORT(web_poll)(u32 ms) { now = ms; app_poll(ms); }
 /* Draws what has changed; bit per row of 8 pixels. The picture: 8 rows of 128 columns, bit 0 = top */
 int  EXPORT(web_draw)(int cpu) { int d; ui_draw(fb, FONT6, cpu, &d); return d; }
 u8  *EXPORT(web_screen)(void) { return fb; }
@@ -67,7 +72,8 @@ s32 *EXPORT(web_info)(void)
     info[INFO_VOICES] = (s32)E.active; info[INFO_PROJECT] = pj_status(); info[INFO_GHOSTS] = (s32)ui_ghosts(); info[INFO_MUTE] = (s32)E.mute;
     info[INFO_STEP] = E.seq.running ? seq_step(&E.seq, ui_track()) : -1;
     info[INFO_POS] = E.seq.running && E.seq.now >= E.seq.start ? (s32)((E.seq.now - E.seq.start) >> 40) : -1;               /* steps since the pattern began its round */
-    info[INFO_REC] = E.rec; info[INFO_FM] = 0; for (int t = 0; t < DM_TRACKS; t++) info[INFO_FM] |= (E.pat->trk[t].engine == ENG_FM) << t;
+    info[INFO_REC] = E.rec; info[INFO_FM] = info[INFO_THROWN] = 0;
+    for (int t = 0; t < DM_TRACKS; t++) { info[INFO_FM] |= (E.pat->trk[t].engine == ENG_FM) << t; info[INFO_THROWN] |= (E.thrown[t] != 0) << t; }       /* thrown: into an effect (EFFECT + pad) */
     return info;
 }
 const char *EXPORT(web_project)(void) { return pj_name(); }

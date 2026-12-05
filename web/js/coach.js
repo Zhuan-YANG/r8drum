@@ -4,7 +4,7 @@ import { led } from './panel.js';
 import { INFO } from './machine.js';
 
 const on = (s, k) => led.status(s.lights, k) !== 0, orange = (s, k) => led.status(s.lights, k) === 3;
-const K = { MUTE: 0x27, PATTERN: 0x07, F1: 0x0A, STEP: k => k < 4 ? 0x0F + k : 0x15 + k };
+const K = { MUTE: 0x27, PATTERN: 0x07, EFFECT: 0x01, F1: 0x0A, STEP: k => k < 4 ? 0x0F + k : 0x15 + k };
 const DROP = [0, 2, 5], DROPMASK = 0x25;
 
 // The performance of GUIDE.zh.md: what to do depends on where the music is
@@ -37,6 +37,13 @@ export const lessons = [
     { say: ['松开。橙色的灯表示这一步锁了参数。', 'Let go. An orange light: this step has a lock.'], point: () => [], done: m => ![0, 1, 2, 3, 4, 5, 6, 7].some(k => m.down.has(K.STEP(k))) },
     { say: ['每个推子都能这样锁。FLT 页的 <b>推子 1</b> 是滤波器，试试。', 'Every fader can be locked like this. On the FLT page <b>FADER 1</b> is the filter: try it.'], end: true, point: () => ['SOFT2'] },
   ] },
+  { name: ['甩一下效果', 'Throw an echo'], steps: [
+    { say: ['按 <b>PLAY</b>，放 demo。', 'Press <b>PLAY</b> for the demo.'], why: ['这一课用第一个 pattern A1。不在 A1 的话，按住 PATTERN 敲 PAD 1。', 'This one uses the first pattern, A1. If another one plays, hold PATTERN and hit PAD 1.'], point: m => m.state.info[INFO.PATTERN] > 0 ? m.down.has(K.PATTERN) ? ['PAD1'] : ['RHYTHM'] : ['PLAY'], done: m => m.state.info[INFO.PLAYING] > 0 && m.state.info[INFO.PATTERN] === 0 },
+    { say: ['按一下 <b>EFFECT</b>。屏幕下的四个键变成 CHO、DLY、REV、CMP，先出来的是 delay。', 'Press <b>EFFECT</b>. The keys under the display become CHO, DLY, REV and CMP; the delay comes first.'], point: () => ['EFFECT'], done: (m, e) => e.keys.has(K.EFFECT) && !m.down.has(K.EFFECT) },
+    { say: ['8 个推子现在是 8 条轨送进 delay 的量。把 <b>推子 7</b>（RIM）拉到底，再慢慢推上去：回声在拍子之间跳。', 'The eight faders are now how much of each track goes into the delay. Pull <b>FADER 7</b> (the rim) all the way down, then slowly up: echoes between the beats.'], why: ['横穿竖条的线是推子实际的位置，碰到当前值以后才接管。', 'The line across a bar is where the fader really is; it takes over once it meets the value.'], point: () => ['FADER7'], done: (m, e) => e.faders.has(6) },
+    { say: ['现在甩一下：按住 <b>EFFECT</b>，在军鼓响之前敲住 <b>PAD 2</b>，响过再松开。', 'Now throw one: hold <b>EFFECT</b>, hold <b>PAD 2</b> down just before the snare, and let go after it.'], why: ['按住的时候，军鼓全量进 delay，pad 自己不出声。屏幕顶上写着 THROW>DELAY。鼠标：右键点 EFFECT 锁住它。键盘：按住 A，再按 X。', 'While the pad is down, the snare goes into the delay at full level and the pad makes no sound of its own. The top of the display says THROW>DELAY. Mouse: right-click EFFECT to lock it down. Keyboard: hold A, then X.'], point: m => m.down.has(K.EFFECT) ? ['PAD2'] : ['EFFECT'], done: (m, e) => e.thrown.size > 0 && !m.down.has(K.EFFECT) },
+    { say: ['回声留下了，后面的军鼓还是干的。按 <b>REV</b> 换成混响再甩一次；再按一下 <b>EFFECT</b> 回到原来的地方。', 'The echo stays, and the snares after it are dry. Press <b>REV</b> and throw into the reverb; press <b>EFFECT</b> again to go back where you were.'], end: true, point: () => ['SOFT3'] },
+  ] },
   { name: ['橡皮手', 'Rubber hands'], hands: true, steps: [
     { say: ['用<b>左摇杆</b>把左手移到 <b>STEP 1</b>。没有手柄就用 <b>W A S D</b>。', 'Move the left hand to <b>STEP 1</b> with the <b>left stick</b>, or with <b>W A S D</b>.'], why: ['白框是下一根手指要按的地方。', 'The white outline is where the next finger will land.'], point: () => ['ST1'], done: (m, e, [L]) => L.on?.name === 'ST1' },
     { say: ['扣 <b>LT</b>，或者按 <b>E</b>：手指按下去，钉在那里。', 'Pull <b>LT</b>, or press <b>E</b>: the finger goes down and stays there.'], why: ['扣得越快，敲 pad 就越重。', 'The faster you pull, the harder a pad is hit.'], point: () => ['ST1'], done: (m, e, [L]) => L.stack.some(f => f.pin.c?.name === 'ST1') },
@@ -50,10 +57,11 @@ export const lessons = [
 export class Coach {
   constructor(el, machine, scene) {
     this.el = el; this.m = machine; this.s = scene; this.n = 0; this.i = 0; this.seen();
-    machine.addEventListener('key', e => { if (e.detail.down) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel) this.e.pads.add(e.detail.pad); });
+    machine.addEventListener('key', e => { if (e.detail.down) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel) { this.e.pads.add(e.detail.pad); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });
+    machine.addEventListener('fader', e => this.e.faders.add(e.detail.f));
     machine.addEventListener('state', () => this.tick()); machine.addEventListener('power', () => this.tick()); onLang(() => this.build());
   }
-  seen() { this.e = { keys: new Set(), pads: new Set() }; }
+  seen() { this.e = { keys: new Set(), pads: new Set(), faders: new Set(), thrown: new Set() }; }
   build() {
     this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
     this.say = this.el.querySelector('.say'); this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null;

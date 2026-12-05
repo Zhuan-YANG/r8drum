@@ -28,7 +28,7 @@ extern const char *app_name[APP_NAMES];             /* the samples' names, 0 = e
 
 /* The sound: one block. master 0..127 as the fader, balance 0..127 as the knob. Both outputs are limited below full scale. */
 void app_render(engine_t *e, int master, int balance, float out[BUSES][DM_BLK]);
-/* What a pad does while these keys are held (bit id & 31 of word id >> 5): the third argument of ctl_pads */
+/* What a pad does while these keys are held (bit id & 31 of word id >> 5): PAD_PLAY, PAD_QUIET or PAD_THROW, the third argument of ctl_pads */
 int  app_pad_how(const volatile u32 *held);
 
 /* A USB-MIDI packet from outside: the player's own assignment first (midimap.h), then the fixed one */
