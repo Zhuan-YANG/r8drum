@@ -13,6 +13,8 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 
 **To publish**, `web/dist.sh` puts what a web server needs into `web/out/site`, with `LICENSES.txt` (R8DRUM, three.js, and TI's runtime helpers inside the R8 programs, `cbuild/LICENSE-TI-RTS.txt`); `--no-card` leaves the files for the card out. `SITE=web/out/site python3 web/test/page.py` tries that folder instead of `web/`.
 
+**On GitHub Pages**, `web/pages.sh` runs `dist.sh` and commits its folder to the local branch `site`, under `web/` there, with a workflow that publishes it when `site` is pushed (the page is static and uses relative paths, so it works under `https://NAME.github.io/REPOSITORY/`). It pushes nothing. Once, on GitHub: Settings > Pages > Source: GitHub Actions, and Settings > Environments > github-pages: allow the branch `site`.
+
 **The Install page** offers files for the card when they have been built before `web/build.sh` runs: `cbuild/drum/out/DRUM.BIN` and `cbuild/chooser/out/APP.BIN` (TI's compiler), and the launcher's patch, which `tools/mkwebpatch.py` makes from `cbuild/launcher/out/launch.out` and your own stock `R8SYS.BIN` (in `fw/`, or named by `R8SYS=`). The patch carries only our own bytes; what the launcher takes over from Zoom's firmware is copied from the visitor's file. Without these files the page still explains everything. `page.py` tries the patch when it finds the same files.
 
 ## Rubber hands
