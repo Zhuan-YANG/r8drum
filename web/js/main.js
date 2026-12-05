@@ -5,7 +5,7 @@ import { Coach } from './coach.js';
 import { Hands } from './hands.js';
 import { HandsView, LOOKS } from './handmesh.js';
 import { Controls } from './gamepad.js';
-import { Decor, SURFACES, THINGS } from './decor.js';
+import { Decor, SETS, SURFACES, THINGS } from './decor.js';
 import { Sounds } from './sounds.js';
 import { Files } from './files.js';
 import * as P from './panel.js';
@@ -87,10 +87,11 @@ $('#vol').oninput = e => { m.volume = e.target.value ** 2; m.listen(m.monitor); 
 $('#tape').onchange = e => scene.reprint({ tape: e.target.checked }); $('#letters').onchange = e => scene.reprint({ letters: e.target.checked }); $('#hold').onchange = e => { input.lockMode = e.target.checked; if (!input.lockMode) input.release(); };
 
 // ---- the table it lies on, and what stands there
-const table = $('#table'), things = $('#things');
+const sets = $('#sets'), table = $('#table'), things = $('#things');
+for (const k in SETS) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.onclick = () => { decor.dress(k); desk(); }; sets.append(b); }
 for (const [k, s] of Object.entries(SURFACES)) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.innerHTML = `<i style="background: ${s.chip}"></i><span></span>`; b.onclick = () => { decor.surface(k); desk(); }; table.append(b); }
 for (const k in THINGS) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.onclick = () => { decor.put(k, !decor.store.on[k]); desk(); }; things.append(b); }
-function desk() { for (const b of table.children) { b.setAttribute('aria-pressed', b.value === decor.store.surface); b.lastChild.textContent = pick(SURFACES[b.value].name); } for (const b of things.children) { b.setAttribute('aria-pressed', !!decor.store.on[b.value]); b.textContent = pick(THINGS[b.value].name); } }
+function desk() { for (const b of sets.children) { b.setAttribute('aria-pressed', decor.dressed(b.value)); b.textContent = pick(SETS[b.value].name); } for (const b of table.children) { b.setAttribute('aria-pressed', b.value === decor.store.surface); b.lastChild.textContent = pick(SURFACES[b.value].name); } for (const b of things.children) { b.setAttribute('aria-pressed', !!decor.store.on[b.value]); b.textContent = pick(THINGS[b.value].name); } }
 onLang(desk);
 
 // ---- every frame
