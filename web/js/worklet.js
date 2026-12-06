@@ -18,7 +18,7 @@ class Drum extends AudioWorkletProcessor {
     this.frames = 0; this.n = 0; this.busy = 0; this.cpu = 0; this.told = 0; this.level = [0, 0];
     for (const [f, v] of (o.faders || []).entries()) this.x.web_fader(f, v);
     this.x.web_balance(o.balance || 0);
-    if (o.project) this.x.web_open_last(0) || this.x.web_new_project(0);
+    if (o.project) this.mine();
     this.disk.flush();
     this.port.onmessage = e => this.take(e.data);
     this.port.postMessage({ t: 'up', presets: Array.from({ length: this.x.web_presets() }, (_, i) => this.text(this.x.web_preset_name(i))), samples: Array.from({ length: 128 }, (_, i) => this.text(this.x.web_sample_name(i))),
@@ -48,16 +48,28 @@ class Drum extends AudioWorkletProcessor {
       case 'add': this.disk.add(m.name, m.blocks, m.pieces); this.files(); break;
       case 'drop': if (m.name !== this.text(x.web_project())) this.disk.files.delete(m.name); this.files(); break;
       case 'open': this.files(this.open(m.name)); break;
+      case 'mine': if (this.text(x.web_project()) === FACTORY) { this.perf.stop(); this.perfWas = true; this.files(this.mine()); } break;
       // ---- a factory piece played by itself (js/perform.js), in its project
-      case 'listen': this.perf.stop(); if (m.piece && (this.text(x.web_project()) === FACTORY || this.open(FACTORY))) this.perf.start(m.piece, this.ms); this.perfWas = true; break;
+      case 'listen': {                                      // a piece, or none: then what it was playing stops too
+        const was = this.perf.playing; this.perf.stop(); this.perfWas = true;
+        if (m.piece && (this.text(x.web_project()) === FACTORY || this.open(FACTORY))) this.perf.start(m.piece, this.ms);
+        else if (was) { x.web_key(0x20, 1, this.ms); x.web_key(0x20, 0, this.ms); }
+        break;
+      }
       case 'off': x.web_off(this.ms); this.disk.flush(); this.port.postMessage({ t: 'off' }); this.dead = true; break;
     }
   }
+  halt() { const x = this.x; if (new Int32Array(x.memory.buffer, x.web_info(), 1)[0]) { x.web_key(0x20, 1, this.ms); x.web_key(0x20, 0, this.ms); x.web_render(); } }
   open(name) {                                              // stopped first; the project that was open is saved
-    const x = this.x;
-    if (new Int32Array(x.memory.buffer, x.web_info(), 1)[0]) { x.web_key(0x20, 1, this.ms); x.web_key(0x20, 0, this.ms); x.web_render(); }
+    const x = this.x; this.halt();
     new Uint8Array(x.memory.buffer, x.web_name(), 9).set([...name.padEnd(9, '\0')].map(c => c.charCodeAt(0)));
     const ok = x.web_open(this.ms); this.disk.flush(); return ok;
+  }
+  // The player's own project that was open last, never FACTORY: the page starts there, and lessons 1-5 go back to it. Else a new one, with the demo
+  mine() {
+    const x = this.x, ms = this.ms || 0; this.halt();
+    this.disk.hide = FACTORY; const ok = x.web_open_last(ms); this.disk.hide = null;
+    const r = ok || x.web_new_project(ms); this.disk.flush(); return r;
   }
   files(ok = 1) { this.port.postMessage({ t: 'files', ok, open: this.text(this.x.web_project()), list: [...this.disk.files.values()].map(f => [f.name, f.blocks, f.pieces.size]) }); }
   process(_, outputs) {

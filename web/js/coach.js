@@ -1,7 +1,8 @@
 // Lessons that watch what the player does: each step says one thing, points at the controls for it, and goes on by itself when it is done.
 import { t, pick, onLang } from './strings.js';
 import { led } from './panel.js';
-import { INFO } from './machine.js';
+import { INFO, pieces } from './machine.js';
+import { PieceLesson, title as pieceTitle } from './pieces.js';
 
 const on = (s, k) => led.status(s.lights, k) !== 0, orange = (s, k) => led.status(s.lights, k) === 3;
 const K = { MUTE: 0x27, PATTERN: 0x07, EFFECT: 0x01, F1: 0x0A, STEP: k => k < 4 ? 0x0F + k : 0x15 + k };
@@ -61,16 +62,27 @@ export class Coach {
     machine.addEventListener('key', e => { if (e.detail.down && !e.detail.by) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel && !e.detail.by) { this.e.pads.add(e.detail.pad); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });          // what the cat does is not the player's
     machine.addEventListener('fader', e => this.e.faders.add(e.detail.f));
     machine.addEventListener('state', () => this.tick()); machine.addEventListener('power', () => this.tick()); onLang(() => this.build());
+    pieces().then(d => { for (const p of d.pieces) lessons.push({ name: pieceTitle(p), piece: new PieceLesson(p) }); this.build(); });     // the factory pieces, after the lessons
   }
-  get busy() { const l = lessons[this.n]; return !!l.steps && !l.steps[this.i].end; }           // in the middle of a lesson
+  get busy() { const l = lessons[this.n]; return l.piece ? this.m.state.info[INFO.PLAYING] > 0 : !!l.steps && !l.steps[this.i].end; }           // in the middle of a lesson, or of a piece
   seen() { this.e = { keys: new Set(), pads: new Set(), faders: new Set(), thrown: new Set() }; }
   build() {
-    this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
+    this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => (l.piece && !lessons[i - 1].piece ? `<span class="sep">${t('曲目', 'Pieces')}</span>` : '') + `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
     this.say = this.el.querySelector('.say'); this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null;
     this.go.onclick = () => this.m.power(true).catch(() => {});
-    for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { this.n = +b.value; this.i = 0; this.seen(); if (lessons[this.n].hands) this.wear?.(); this.build(); };
-    this.el.querySelectorAll('.lessons button').forEach((b, i) => b.setAttribute('aria-pressed', i === this.n));
+    // a lesson: what was listened to stops; lessons 1-5 are in the player's own project, the pieces in FACTORY
+    for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { if (this.m.perf) this.m.send({ t: 'listen' }); this.n = +b.value; if (!lessons[this.n].piece && this.m.state.project === 'FACTORY') this.m.send({ t: 'mine' }); this.i = 0; this.seen(); lessons[this.n].piece?.restart(); if (lessons[this.n].hands) this.wear?.(); this.build(); };
+    this.el.querySelectorAll('.lessons button').forEach(b => b.setAttribute('aria-pressed', +b.value === this.n));
     const l = lessons[this.n];
+    if (l.piece) {                                          // the piece's bars with its cues; Listen plays it, the other button opens its project
+      const P = l.piece;
+      this.track.innerHTML = `<div class="score">${P.marks().map(k => `<i class="cue ${k.act}" style="left:${(100 * k.x).toFixed(2)}%"></i>`).join('')}<i class="now"></i></div>
+        <div class="row"><button type="button" class="go listen"></button><button type="button" class="open">${t('打开 FACTORY', 'Open FACTORY')}</button><span class="len">${P.p.pattern} · ${P.p.bpm} BPM · ${P.p.bars} ${t('小节', 'bars')}</span></div>`;
+      this.listen = this.track.querySelector('.listen'); this.open = this.track.querySelector('.open');
+      this.listen.onclick = () => { if (this.m.perf?.n === P.p.n) this.m.send({ t: 'listen' }); else { P.restart(); this.m.send({ t: 'listen', piece: P.p }); } };
+      this.open.onclick = () => this.m.send({ t: 'open', name: 'FACTORY' });
+      this.tick(); return;
+    }
     this.track.innerHTML = l.bars ? `<div class="bars">${[1, 2, 3, 4, 5, 6, 7, 8].map(b => `<span class="${b > 4 ? 'act' : ''}">${b}${b === 5 ? ' ' + t('静音 1 3 6', 'mute 1 3 6') : b === 7 ? ' FILL' : ''}</span>`).join('')}<i hidden></i></div>` : `<div class="steps">${l.steps.map(() => '<i></i>').join('')}</div>`;
     this.tick();
   }
@@ -78,6 +90,11 @@ export class Coach {
     const m = this.m, l = lessons[this.n]; let now;
     this.go.hidden = m.on; this.track.hidden = !m.on;
     if (!m.on) now = { say: [m.starting ? '……' : '这是真的 R8DRUM 程序，跑在浏览器里。翻开 <b>POWER</b>，或者按下面的按钮。', m.starting ? '…' : 'This is the real R8DRUM program, running in your browser. Flip <b>POWER</b>, or use the button.'], point: ['POWER'] };
+    else if (l.piece) {
+      now = l.piece.live(m); this.track.querySelector('.now').style.left = (100 * l.piece.done).toFixed(2) + '%';
+      const on = m.perf?.n === l.piece.p.n, txt = on ? t('停', 'Stop') : t('听一遍', 'Listen'); if (this.listen.textContent !== txt) this.listen.textContent = txt;
+      this.open.hidden = m.state.project === 'FACTORY';
+    }
     else if (l.live) { now = l.live(m); const i = this.track.querySelector('i'), p = m.state.info[INFO.POS]; i.hidden = p < 0; i.style.left = p / 1.28 + '%'; }
     else {
       let s = l.steps[this.i]; if (!s.end && s.done(m, this.e, this.hands?.hands)) { this.i++; this.seen(); s = l.steps[this.i]; }

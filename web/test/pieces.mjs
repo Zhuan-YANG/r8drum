@@ -3,6 +3,7 @@
 // in the end each bar is as loud as when the factory tool plays the score on the engine itself (out/render, made by test.sh).
 import { Disk } from '../js/disk.js';
 import { Performer, ACTS, PG } from '../js/perform.js';
+import * as zh from '../js/pieces.zh.js';
 const F = '../cbuild/drum/factory/out/';
 const wasm = readFile('out/drum.wasm', 'binary'), score = JSON.parse(readFile('out/factory/factory.json'));
 let fails = 0; const check = (n, c) => { print((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails++; };
@@ -25,6 +26,10 @@ str(x.web_name(), 'FACTORY', 9);
 check('the project FACTORY opens, with the factory samples on its tracks', x.web_open(1) === 1 && text(x.web_project()) === 'FACTORY' && text(x.web_sample_name(8)) !== '');
 const perf = new Performer(x), known = new Set(ACTS);
 check('the performer knows every action of the scores', score.pieces.every(p => p.cues.every(c => known.has(c.act))));
+{ // the lessons speak Chinese too: every title, what each piece is, and every line of what is heard (js/pieces.zh.js)
+  const miss = score.pieces.flatMap(p => [...(zh.title[p.n] ? [] : [`title ${p.n}`]), ...(zh.about[p.n] ? [] : [`about ${p.n}`]), ...p.cues.filter(c => c.hear && !zh.hear[c.hear]).map(c => `${p.n}: ${c.hear}`)]);
+  check(`every text of the pieces is in Chinese too${miss.length ? ': missing ' + miss.slice(0, 3).join(' | ') + (miss.length > 3 ? ` and ${miss.length - 3} more` : '') : ''}`, !miss.length);
+}
 
 // ---- each piece, played through the panel
 const trigs = t => { let n = 0; for (let s = 0; s < 64; s++) n += x.web_trig(t, s); return n; };

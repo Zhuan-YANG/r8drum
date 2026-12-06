@@ -8,7 +8,7 @@ fails = []
 def check(n, c, more=''):
     print(('PASS ' if c else 'FAIL ') + n + (f'  ({more})' if more != '' else ''), flush=True)
     if not c: fails.append(n)
-PLAYING, BPM, PATTERN, TRACK, VOICES, PROJECT, GHOSTS, MUTE, STEP, POS, REC, FM, THROWN = range(13)
+PLAYING, BPM, PATTERN, TRACK, VOICES, PROJECT, GHOSTS, MUTE, STEP, POS, REC, FM, THROWN, SINCE = range(14)
 
 class Page:
     def __init__(self, c, url): self.c = c; self.url = url
@@ -50,6 +50,25 @@ def t_lesson(c, p):
     p.click('EFFECT', 'right'); c.sleep(0.1); p.c.mouse('move', *p.at('PAD2')); p.c.mouse('down', *p.at('PAD2')); c.sleep(0.15); thrown = p.info(THROWN); p.shot('lesson-throw'); p.c.mouse('up', *p.at('PAD2')); c.sleep(0.1); after = p.info(THROWN)
     p.click('EFFECT', 'right'); c.sleep(0.15); check(f'EFFECT held and a pad down throws its track into the effect, only while the pad is down ({thrown}, then {after})', thrown == 2 and after == 0)
     check('the lesson on throwing follows to its end', a and n() == 4, n())
+def t_pieces(c, p):
+    p.open(); c.until('document.querySelectorAll(".lessons button").length > 5'); n = c.js('document.querySelectorAll(".lessons button").length')
+    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.3)
+    first = c.js('document.querySelector(".coach .say").textContent'); p.shot('piece')
+    check(f'the factory pieces are lessons too ({n} buttons), and one that is not in its project says where it is', n == 13 and 'FACTORY' in first, first)
+    c.js('document.querySelector(".coach .listen").click()'); c.until('r8.m.perf && r8.m.perf.bar > 1.3', 20); c.until('r8.m.state.project === "FACTORY"', 5)
+    say = c.js('document.querySelector(".coach .say").textContent'); left = c.js('parseFloat(document.querySelector(".score .now").style.left)'); p.shot('piece-listen')
+    check(f'Listen opens FACTORY and plays the piece by itself: A1 plays with pads 2 4 5 6 7 muted, the lesson goes along ({left:.1f}%: {say[:60]})',
+          p.info(PLAYING) == 1 and p.info(PATTERN) == 0 and p.info(MUTE) == 0x7A and left > 0.5 and c.js('document.querySelector(".coach .listen").textContent') == 'Stop', hex(p.info(MUTE)))
+    c.js('document.querySelector(".coach .listen").click()'); c.until('!r8.m.perf', 5); c.sleep(0.2)
+    check('Stop ends it, and the music with it', p.info(PLAYING) == 0 and c.js('r8.m.down.size') == 0)
+    p.click('PLAY'); c.until('r8.m.state.info[13] > 256 * 20', 5); say = c.js('document.querySelector(".coach .say").textContent')
+    check(f'played by hand, the lesson follows the music and says what comes next ({say[:70]})', 'Next' in c.js('document.querySelector(".coach .say .why")?.textContent || ""'))
+    p.click('STOP'); p.open(); c.until('r8.m.state.project', 5)
+    check('the next time, the page starts in the player\'s own project, not in FACTORY', c.js('r8.m.state.project') == 'P01', c.js('r8.m.state.project'))
+    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.2); c.js('document.querySelector(".coach .open").click()'); c.until('r8.m.state.project === "FACTORY"', 5)
+    c.js('document.querySelectorAll(".lessons button")[0].click()'); c.until('r8.m.state.project === "P01"', 5)
+    check('Open FACTORY opens it; the 15 second set goes back to P01 and its demo', c.js('r8.m.state.project') == 'P01' and p.info(MUTE) == 0 and p.info(PATTERN) == 0)
+
 GO = '''(i, n) => new Promise(ok => { const h = r8.hands.hands[i], c = r8.P.byName[n], pad = window.fake, go = () => { const X = r8.P.wx(c.x), Z = c.kind === 'fader' ? r8.P.wz(r8.P.faderY(r8.m.faders[c.fader])) : r8.P.wz(c.y),
     dx = X - h.cur[0], dz = Z - h.cur[1], d = Math.hypot(dx, dz), k = d < .12 ? 0 : Math.min(1, .3 + d * .5) / d; pad.axes[2 * i] = dx * k; pad.axes[2 * i + 1] = dz * k; if (k) requestAnimationFrame(go); else setTimeout(ok, 150); }; go(); })'''
 def t_hands(c, p):

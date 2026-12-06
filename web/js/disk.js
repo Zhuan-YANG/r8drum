@@ -46,7 +46,7 @@ export class Disk {
       pio_open: p => { const f = this.files.get(this.text(p)); this.open = f || null; return f ? OK : NOFILE; },
       pio_create: (p, blocks) => { const n = this.text(p); if (this.files.has(n)) return EXISTS; this.open = this.add(n, blocks); return OK; },
       pio_list: (p, max) => {
-        const n = [...this.files.keys()].sort().slice(0, max);
+        const n = [...this.files.keys()].filter(f => f !== this.hide).sort().slice(0, max);       // hide: one the card does not show for now
         n.forEach((s, i) => { const b = this.bytes(p + NAME * i, NAME); b.fill(0); for (let k = 0; k < s.length && k < NAME - 1; k++) b[k] = s.charCodeAt(k); });
         return n.length;
       },

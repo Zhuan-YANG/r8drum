@@ -20,7 +20,7 @@ export class Machine extends EventTarget {
     this.down = new Map();                                  // key id -> how many fingers are on it
     this.pads = new Map(); this.blank();
   }
-  blank() { this.state = { ms: 0, screen: new Uint8Array(1024), lights: new Uint8Array(10), info: new Int32Array(14).fill(-1), level: [0, 0], cpu: 0, project: '' }; this.seq = (this.seq || 0) + 1; }
+  blank() { this.perf = null; this.state = { ms: 0, screen: new Uint8Array(1024), lights: new Uint8Array(10), info: new Int32Array(14).fill(-1), level: [0, 0], cpu: 0, project: '' }; this.seq = (this.seq || 0) + 1; }
   tell(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   send(m) { if (this.on) this.node.port.postMessage(m); }
 
@@ -30,7 +30,7 @@ export class Machine extends EventTarget {
     this.starting = true; this.tell('power');
     try {
       const ctx = this.ctx = new AudioContext({ sampleRate: 44100, latencyHint: 'interactive' }); ctx.resume();
-      const [wasm, files, factory] = await Promise.all([
+      const [wasm, files, , factory] = await Promise.all([
         fetch(new URL('../out/drum.wasm', import.meta.url)).then(r => { if (!r.ok) throw new Error('drum.wasm: ' + r.status); return r.arrayBuffer(); }),
         store.load().catch(() => null), ctx.audioWorklet.addModule(new URL('./worklet.js', import.meta.url)), factoryProject()]);
       const node = this.node = new AudioWorkletNode(ctx, 'r8drum', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 2],
@@ -51,9 +51,11 @@ export class Machine extends EventTarget {
   }
   take(m) {
     if (m.t === 'state') {
-      const { t, midi, seen, faders, metro, ...s } = m; Object.assign(this.state, s); if (s.screen) this.seq++; if (midi) this.tell('midi', midi); if (s.map) this.tell('map'); if (seen) this.tell('seen', seen);
+      const { t, midi, seen, faders, metro, perf, ...s } = m; Object.assign(this.state, s); if (s.screen) this.seq++; if (midi) this.tell('midi', midi); if (s.map) this.tell('map'); if (seen) this.tell('seen', seen);
       if (faders) for (const [f, v] of faders) this.faders[f] = v;          // moved by a piece that plays itself: the caps follow, nothing is sent back
-      if (metro) this.metro = metro; if ('perf' in s) this.tell('perf', s.perf); this.tell('state');
+      if (metro) this.metro = metro;
+      if (perf !== undefined) { this.perf = perf; this.tell('perf', perf); }  // { n, cue, bar } while a piece plays itself, else null
+      this.tell('state');
     }
     else if (m.t === 'piece') this.writing = Promise.allSettled([this.writing, store.putPiece(m.name, m.blocks, m.i, m.data)]);
     else if (m.t === 'files' || m.t === 'file') this.tell(m.t, m);
