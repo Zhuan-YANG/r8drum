@@ -17,7 +17,7 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 
 **On GitHub Pages**, `web/pages.sh` runs `dist.sh` and commits its folder to the local branch `site`, under `web/` there, with a workflow that publishes it when `site` is pushed (the page is static and uses relative paths, so it works under `https://NAME.github.io/REPOSITORY/`). It pushes nothing. Once, on GitHub: Settings > Pages > Source: GitHub Actions, and Settings > Environments > github-pages: allow the branch `site`.
 
-**The Install page** offers files for the card when they have been built before `web/build.sh` runs: `cbuild/drum/out/DRUM.BIN` and `cbuild/chooser/out/APP.BIN` (TI's compiler), and the launcher's patch, which `tools/mkwebpatch.py` makes from `cbuild/launcher/out/launch.out` and your own stock `R8SYS.BIN` (in `fw/`, or named by `R8SYS=`). The patch carries only our own bytes; what the launcher takes over from Zoom's firmware is copied from the visitor's file. Without these files the page still explains everything. `page.py` tries the patch when it finds the same files.
+**The Install page** offers files for the card when they have been built before `web/build.sh` runs: `cbuild/drum/out/DRUM.BIN` and `cbuild/chooser/out/APP.BIN` (TI's compiler), and the launcher's patch, which `tools/mkwebpatch.py` makes from `cbuild/launcher/out/launch.out` and your own stock `R8SYS.BIN` (in `fw/`, or named by `R8SYS=`). The patch carries only our own bytes; what the launcher takes over from Zoom's firmware is copied from the visitor's file. Without these files the page still explains everything. `page.py` tries the patch when it finds the same files. The demo pieces always go along: `R8DRUM/PROJECTS/FACTORY.R8D` and the samples it uses in `R8DRUM/SAMPLES/FACTORY`, copied by `web/build.sh` from the factory build's card into `out/factory` (about 3 MB, fetched only when the files are made). A card set up before can get them alone.
 
 ## Switching it on
 
@@ -76,7 +76,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/pieces.zh.js` | The pieces' words in Chinese, keyed by the English that the factory tool writes |
 | `js/sounds.js` | The Sounds page. A second instrument plays what one listens to, a third one computes the pictures |
 | `js/files.js` | Projects as files, out of the browser and into it |
-| `js/install.js` | The Install page: the steps, the launcher firmware made from the visitor's own `R8SYS.BIN` and checked against what `tools/utilmenu.py` makes, a zip or a direct write to the card (only the three files, and never onto a card with a boot loader or panel file on it) |
+| `js/install.js` | The Install page: the steps, the launcher firmware made from the visitor's own `R8SYS.BIN` and checked against what `tools/utilmenu.py` makes, a zip or a direct write to the card (only the three files and the demo pieces, and never onto a card with a boot loader or panel file on it); the demo pieces alone for a card set up before |
 | `js/midi.js` | The MIDI page: the player's own assignment of a controller (`midimap.h`), learnt by moving a control, eight in a row if wished. Web MIDI where the browser has it, a controller drawn on the page everywhere |
 | `js/strings.js` | English, and Chinese for those who ask for it (the 中文 button or `?lang=zh`), whatever the browser speaks |
 | `vendor/three` | three.js 0.187.0, MIT, unchanged |

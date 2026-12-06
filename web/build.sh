@@ -22,10 +22,13 @@ done
 ls -l out/drum.wasm | awk '{ print "out/drum.wasm: " $5 " bytes" }'
 
 # The factory pieces (cbuild/drum/factory) for the lessons that play them: their project, which the page puts on the browser's card, and their
-# scores. Built with this computer's C compiler; the samples are made in the browser
+# scores. Built with this computer's C compiler; the lessons make the samples in the browser. For the Install page, which puts the pieces on an
+# R8's card too, their samples as the card has them: out/factory/card, listed in card.txt
 "$D/factory/build.sh"; (cd "$D/factory" && ./out/factory build out >/dev/null)
 mkdir -p out/factory; gzip -9n < "$D/factory/out/card/R8DRUM/PROJECTS/FACTORY.R8D" > out/factory/FACTORY.R8D.gz; cp "$D/factory/out/factory.json" out/factory/
-ls -l out/factory/FACTORY.R8D.gz | awk '{ print "out/factory: the project, " $5 " bytes gzipped, and the scores" }'
+rm -rf out/factory/card; mkdir -p out/factory/card/R8DRUM/SAMPLES; cp -R "$D/factory/out/card/R8DRUM/SAMPLES/FACTORY" out/factory/card/R8DRUM/SAMPLES/
+(cd out/factory/card && find R8DRUM -type f | LC_ALL=C sort) > out/factory/card.txt
+ls -l out/factory/FACTORY.R8D.gz | awk '{ print "out/factory: the project, " $5 " bytes gzipped, the scores, and for the card" }'; echo "  $(wc -l < out/factory/card.txt | tr -d ' ') samples, $(du -sk out/factory/card | cut -f1) KB" 
 
 # For the Install page, what has been built of the rest (the R8's programs need TI's compiler, the launcher's patch your own R8SYS.BIN, in
 # fw/ or named by R8SYS): out/files. Without them the page still explains everything, but offers less
