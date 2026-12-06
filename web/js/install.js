@@ -4,7 +4,7 @@
 import { t, onLang } from './strings.js';
 
 const FILES = new URL('../out/files/', import.meta.url), NEVER = ['R8BOOT.BIN', 'R8SUB.BIN', 'R8TEST.BIN'];
-const k = s => `<kbd>${s}</kbd>`, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+const source = () => document.querySelector('#source')?.getAttribute('href'), k = s => `<kbd>${s}</kbd>`, hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 export const sha256 = async b => hex(await crypto.subtle.digest('SHA-256', b));
 // The factory pieces for the card (web/build.sh): the project FACTORY and the samples it uses, where R8DRUM looks for them. null: not in this copy
 const PIECES = new URL('../out/factory/', import.meta.url), PROJECT = 'R8DRUM/PROJECTS/FACTORY.R8D';
@@ -92,6 +92,8 @@ export class Install {
       <ul><li>${t('“No Update File”：卡的根目录没有 R8SYS.BIN。关机，检查文件名和位置。', '“No Update File”: there is no R8SYS.BIN in the card’s root. Switch off, and check its name and place.')}</li>
         <li>${t('“Low Battery!”：没接电源适配器，或者电池不够。', '“Low Battery!”: the AC adapter is not connected, or the batteries are low.')}</li>
         <li>${t('列表里没有 DRUM.BIN，或者被拒绝：文件不在 <code>R8APPS</code> 里，或者没拷完整。重新拷一次，正常弹出卡。', 'DRUM.BIN is not in the list, or is refused: it is not in <code>R8APPS</code>, or was not copied completely. Copy it again and eject the card properly.')}</li></ul>
+      <h2>${t('致谢', 'Thanks')}</h2>
+      <p>${t('R8DRUM 建立在 Andrew Turley 的 <a href="https://github.com/aturley/zoom-r8-hardware-and-firmware">zoom-r8-hardware-and-firmware</a> 之上。是他弄清楚了 R8 的硬件和原厂固件怎样工作，以及怎样安全地在上面运行新的程序。启动器、R8DRUM 运行所依靠的核心和驱动、R8 处理器的模拟器，都是他写的。', 'R8DRUM is built on Andrew Turley’s <a href="https://github.com/aturley/zoom-r8-hardware-and-firmware">zoom-r8-hardware-and-firmware</a>. He worked out how the R8’s hardware and stock firmware work, and how to run new code on it safely. The launcher, the core and drivers R8DRUM runs on, and the simulator of the R8’s processor are his.')}${source() ? ` ${t(`R8DRUM 和这个网页的源代码在 <a href="${source()}">GitHub</a> 上。`, `The source of R8DRUM and of this page is on <a href="${source()}">GitHub</a>.`)}` : ''}</p>
       <p class="small">${t('R8DRUM 不是 Zoom 公司的产品，和 Zoom 没有关系。它是 MIT 许可的自由软件。DRUM.BIN、APP.BIN 和启动器里有几个 TI 编译器的运行库函数，按 TI 的 BSD 许可使用。全文见 <a href="LICENSES.txt">LICENSES.txt</a>。', 'R8DRUM is not a product of Zoom Corporation and has nothing to do with it. It is free software under the MIT licence. DRUM.BIN, APP.BIN and the launcher contain a few runtime functions of TI’s compiler, used under TI’s BSD licence. The full texts are in <a href="LICENSES.txt">LICENSES.txt</a>.')}</p>
     </article>`;
     const $ = s => this.el.querySelector(s), input = $('input[type=file]'), drop = $('.drop');

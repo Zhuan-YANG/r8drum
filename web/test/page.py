@@ -244,6 +244,15 @@ def t_install(c, p):
     r = c.js('(async () => { const card = { ZOOM_R8: {}, R8APPS: { "DRUM.BIN": new Uint8Array(4) } }; const r = await r8.install.write(fake(card), await r8.install.pieces()); return [r.ok, Object.keys(card).sort().join(), Object.keys(card.R8DRUM.SAMPLES.FACTORY).sort().join(), r.lines.at(-1)[1]]; })()')
     check(f'a card set up before gets only the demo pieces ({r[3][:50]})', r[:3] == [True, 'R8APPS,R8DRUM,ZOOM_R8', 'BREAKS,DRUMS,TEXTURE,TONES'] and 'PROJECT' in r[3], r)
     check('and the page offers that', c.js('!!document.querySelector("#install .pieces")'))
+def t_credit(c, p):
+    # every page credits Andrew Turley's work; the link to R8DRUM's own repository shows once index.html has its address
+    p.open(power=False); head = c.js('document.querySelector("header .credit").textContent'); p.shot('header')
+    check(f'the header says whose work it is built on ({head})', head.startswith('Built on Andrew Turley’s work') and c.js('document.querySelector("header .credit a").href') == 'https://github.com/aturley/zoom-r8-hardware-and-firmware')
+    check('no link to a repository that has no address yet', c.js('document.querySelector("#source").hidden'))
+    c.js('location.hash = "#install"'); c.sleep(0.3); check('the Install page thanks him too', 'aturley/zoom-r8-hardware-and-firmware' in c.js('document.querySelector("#install").innerHTML'))
+    c.js('document.querySelector("#lang").click()'); c.sleep(0.2); zh = c.js('document.querySelector("header .credit").textContent'); p.shot('header-zh')
+    check(f'and in Chinese ({zh})', zh.startswith('基于 Andrew Turley 的工作'))
+    c.js('document.querySelector("#lang").click()')
 def t_cat(c, p):
     # the cat comes by: its paws play pads, it leaves nothing pressed, and to the lessons and to its own idle clock it is nobody
     p.open(power=False); c.js('localStorage.removeItem("desk")'); p.open(); cat = 'r8.decor.things.tuxedo'

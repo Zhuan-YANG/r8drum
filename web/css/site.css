@@ -22,6 +22,8 @@ nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
 nav a { font: 600 17px/1 var(--cond); color: var(--soft); text-decoration: none; padding: 8px 12px; border-radius: 4px; }
 nav a:hover { color: var(--ink); }
 nav a[aria-current] { color: var(--amber-ink); background: var(--amber); }
+.credit { margin: 0; font-size: 13px; color: var(--soft); white-space: nowrap; } .credit a { color: inherit; } #source::before { content: "·"; display: inline-block; margin: 0 8px; color: var(--soft); }
+@media (max-width: 820px) { .credit { display: none; } }
 #lang { border: 1px solid var(--edge); background: none; border-radius: 4px; padding: 4px 10px; cursor: pointer; font: 600 15px/1.2 var(--cond); }
 .page { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .page[hidden] { display: none; }

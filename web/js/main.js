@@ -21,6 +21,7 @@ Object.assign(globalThis, { r8: { sounds, files, midi, install, decor, hands, vi
 
 // ---- language, pages
 $('#lang').onclick = () => setLang(lang === 'zh' ? 'en' : 'zh');
+$('#source').hidden = !$('#source').getAttribute('href');           // R8DRUM's repository, once index.html has its address
 onLang(() => { $('#lang').textContent = lang === 'zh' ? 'English' : '中文'; scene.reprint({ lang }); });
 setLang(lang);
 function page() {
