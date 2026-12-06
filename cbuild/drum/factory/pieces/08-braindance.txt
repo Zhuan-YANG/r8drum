@@ -1,0 +1,135 @@
+piece 8 Braindance
+about Braindance at 165 in A minor: a break cut into new orders, snares that drill eight times in half a step, rising, and an acid bass whose filter you open by hand, over a sweet, detuned pad and a simple tune. Its tempo is part of the piece: in the middle you take it down to 120 with the wheel, and back up.
+
+pattern D5
+tempo 165
+swing 50
+master 32
+
+track 1 Break
+sample BRK 170B
+set FINE=-52 LEVEL=100 WIDTH=80
+len 16
+step 1 n=0:110 START=0
+step 3 n=0:90 START=6.25
+step 5 n=0:110 START=12.5
+step 7 n=0:80 START=6.25
+step 9 n=0:110 START=25
+step 11 n=0:90 START=37.5
+step 12 n=0:70 START=12.5 cond=1:2
+step 13 n=0:110 START=50
+step 14 n=0:80 SMPL=BRK_170A START=12.5 cond=2:2
+step 15 n=0:100 START=87.5 rep=4 span=1 ramp=+50
+
+track 2 Kick
+sample BD BREAK
+set LEVEL=94 DRIVE=25
+grid x.....x...x.....
+
+track 3 Drill snare
+sample SD TIGHT
+set LEVEL=94 PAN=8L REVRB=15
+len 32
+grid ....x.......x.......x.......x...
+step 16 n=0:100 rep=8 span=1/2 ramp=+80 TUNE=+3
+step 31 n=0:100 rep=8 span=1 ramp=+90 TUNE=+7 cond=1:2
+step 32 n=0:110 rep=6 span=1/2 ramp=+60 TUNE=+12 cond=2:2
+step 9-15/2 n=0:80 cond=FILL rep=8 span=1/2 ramp=+70
+step 9 TUNE=+1
+step 11 TUNE=+3
+step 13 TUNE=+5
+step 15 TUNE=+8
+step 25-31/2 n=0:90 cond=FILL rep=8 span=1 ramp=+80 TUNE=+10
+
+track 4 Hats
+sample HH CLOSED
+set LEVEL=100 DEC=40m SUS=0 PAN=15R VEL=80
+grid xgog xgog xgog xgxx
+step 3 7 11 prob=70
+step 14 cond=!1ST rep=3 span=1
+
+track 5 Acid
+engine fm
+set ALGO=2 RATC=0.5 RATA=0.5 RATB=1 FDBK=60 LEVA=50 LEVB=35 A.DEC=180m A.END=40 B.END=60
+set TYPE=LP24 CUTOF=300 RESO=70 ENV=+5 F.DEC=160m DRIVE=45 ATK=1m DEC=200m SUS=60 REL=20m VCE=MONO VEL=80 LEVEL=96 DELAY=10
+step 1 n=-15:120:0:3
+step 2 n=-3:70:0:2
+step 3 n=-15:90:0:2
+step 4 n=-12:70:0:2
+step 5 n=-15:120:0:3
+step 6 n=-8:80:0:2
+step 7 n=-15:70:0:2
+step 8 n=-5:110:0:3
+step 9 n=-15:120:0:3
+step 10 n=-3:70:0:2
+step 11 n=-10:100:0:2
+step 12 n=-15:70:0:2
+step 13 n=-15:120:0:3
+step 14 n=-8:80:0:2
+step 15 n=-5:100:0:2
+step 16 n=-3:110:0:2
+
+track 6 Pad
+fm PAD
+set DETUN=30 CUTOF=2.2k LEVEL=50 REL=350m REVRB=45 CHORS=50
+len 32
+step 1 n=-7:80:0:62 n=-3:76:0:62 n=0:74:0:62 n=4:72:0:62      # F major 7
+step 17 n=-8:80:0:62 n=-5:76:0:62 n=-1:74:0:62 n=2:72:0:62     # E minor 7
+
+track 7 Tune
+sample SAW C3
+set MODE=GATE TYPE=LP12 CUTOF=2k RESO=20 ATK=5m REL=150m LEVEL=80 PAN=12L DELAY=40 REVRB=25
+set DEST=PITCH WAVE=SINE SPEED=6 DEPTH=+1 TRIG=TRIG LFO.FADE=300m
+len 32
+step 1 n=16:90:0:10
+step 5 n=12:80:0:6
+step 8 n=14:80:0:6
+step 11 n=11:84:0:10
+step 17 n=16:90:0:10
+step 21 n=19:84:0:6
+step 24 n=17:80:0:6
+step 27 n=16:84:0:18
+
+track 8 Voice (for the pads)
+sample VOX OO
+set LEVEL=96 DEC=250m SUS=0 REVRB=40 DELAY=30 PAN=20R
+
+fx DLY.TIME=1/8T DLY.FB=40 DLY.MODE=PINGPONG REV.DEC=2.2s REV.SIZE=65 REV.LEV=100 CHO.SPD=0.6 CHO.DEP=50
+fx CMP.THR=-15 CMP.RAT=3 CMP.ATK=4m CMP.REL=100m CMP.KEY=T2
+
+song
+row D5 4 1,2,3,4,5
+row D5 2 1,2,3,5
+row D5 2 2,3,5
+row D5 16
+row D5 4 1,2,3,5
+row D5 4 4,7
+
+score
+1 mute 1,2,3,4,5 | Before PLAY: the pad and the tune.
+1 play | F major 7, E minor 7, slowly; the tune's vibrato comes in on every long note.
+9 mute 4 | Hats.
+13 mute 1 | The break, cut up: some of its pieces are played twice, one comes from the other break.
+17 mute 2,3,5 | Kick, the drill snare and the acid bass. The snare drills eight times in half a step, rising.
+24:4 fill 25 | FILL: drill rolls, each one higher.
+25:2 ride 5 CUTOF 300 1.6k 33 | Open the acid filter by hand. The loud notes open it further: the filter envelope follows the velocity.
+32:4 fill 33 | FILL.
+33 tempo 120 | Hold TEMPO and turn the wheel down to 120: everything slows, the drills turn into rolls you can count.
+35 hit 8 100 | A voice on the pad ...
+37:3 hit 8 90 | ... and another.
+39 ride 5 RESO 70 92 41 | More resonance.
+41 tempo 165 | And back up to 165.
+41:2 ride 5 CUTOF 1.6k 500 49 | Close the acid again, slowly.
+48:4 fill 49 | FILL.
+49 hit 8 110 | Voices on the pads.
+50:3 hit 8 90
+51 hit 8 100
+56:4 fill 57 | FILL.
+57 ride 5 CUTOF 500 2.5k 65 | Open it all the way.
+64:4 fill 65 | FILL.
+65:2 ride 5 CUTOF 2.5k 700 73 | And let it close over eight bars.
+72:4 fill 73 | The last FILL.
+73 mute 1,2,3,5 | Break, kick, snare and acid out.
+77 mute 4,7 | The pad alone.
+80:4 stop
+81 end

@@ -1,4 +1,5 @@
 #include "app.h"
+#include "rec.h"
 #include "../forth/fadergain.h"
 const char *app_name[APP_NAMES];
 
@@ -17,10 +18,11 @@ void app_init(engine_t *e, const app_mem_t *m, u32 fs, u32 bpm10, int cur, int k
     if (!keep) { pattern_clear(m->patterns); kit_demo(m->patterns); }
     pj_init(m->patterns, APP_PATTERNS, m->ckpts, m->blank, m->pjwork);
     eng_init(e, fs); eng_fx(e, m->fx);
-    kit_make(m->samples, e->smp, fs);
+    u32 kit = kit_make(m->samples, e->smp, fs);
     for (int i = 0; i < APP_NAMES; i++) app_name[i] = i < 8 ? kit_name[i] : 0;
     ctl_init(e, bpm10);
     ui_init(e, app_name, m->patterns, APP_PATTERNS, cur);
+    ui_samples(m->samples, m->sample_words > kit ? m->sample_words : kit, kit);     /* no quiet hook: with one thread the next block silences first */
 }
 int app_open_last(u32 ms) { char n[PJ_NAME]; return pj_last(n) == PJ_OK && ui_load(n, ms); }
 
@@ -29,8 +31,9 @@ void app_render(engine_t *e, int master, int balance, float out[BUSES][DM_BLK])
     e->master_t = fader_gain[master & 127];
     e->cue_t = (float)balance * (1.0f / 127.0f);
     ctl_block();
-    eng_render(e, out);
+    eng_render(e, out); rec_in(0, 0, out);
     fx_limit(out[BUS_ML], out[BUS_MR], DM_BLK); fx_limit(out[BUS_PL], out[BUS_PR], DM_BLK);          /* the last thing, so nothing can pass full scale */
+    rec_out(out, &e->seq);
 }
 #define HELD(id) (held[(id) >> 5] >> ((id) & 31) & 1)
 int app_pad_how(const volatile u32 *held) { return HELD(KEY_REPEAT) || HELD(KEY_MASTER) || HELD(KEY_RHYTHM) ? PAD_QUIET : HELD(KEY_EFFECT) ? PAD_THROW : PAD_PLAY; }    /* mute, select, pattern; into the effect */

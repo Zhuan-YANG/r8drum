@@ -45,6 +45,7 @@ static inline float cval(engine_t *e, voice_t *v, int slot, int id)        /* re
     return v->cval[slot];
 }
 
+DM_SLOW(eng_init)
 void eng_init(engine_t *e, u32 fs)
 {
     seq_init(&e->seq, fs, 0x2F6E2B1u);
@@ -411,6 +412,7 @@ void eng_on(engine_t *e, int trk, int note, int pitch, int vel, int frame)
         step_add(&e->pat->trk[trk].step[st], pitch, vel, mic, 0);
     }
 }
+DM_SLOW(eng_fx)
 void eng_fx(engine_t *e, float *mem) { for (int i = 0; i < SENDS; i++) e->sres[i][0] = e->sres[i][1] = 0.0f; e->fx_on = mem != 0; if (mem) fx_init(&e->fx, mem, (float)e->fs); }
 static void metronome(engine_t *e, float out[BUSES][DM_BLK], u64 from)      /* a short click on every beat of the pattern, a higher one on the bar */
 {
@@ -463,6 +465,7 @@ void eng_render(engine_t *e, float out[BUSES][DM_BLK])
     }
     nhit = 0;
     int k = seq_advance(&e->seq, DM_BLK, ev, 48);
+    if (e->seq.mute_now) { e->mute = e->seq.mute_new; e->seq.mute_now = 0; }           /* a song's row begins in this block */
     for (int i = 0; i < k; i++) {
         if (e->mute >> ev[i].trk & 1) continue;
         if (e->note_out) e->note_out(ev[i].trk, &ev[i].n, ev[i].frame);

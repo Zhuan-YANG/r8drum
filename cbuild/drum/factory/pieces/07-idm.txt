@@ -1,0 +1,111 @@
+piece 7 IDM
+about IDM at 100 in D: eight loops of different lengths, 13, 11, 7, 5, 9, 16, 64 and 3 steps, and a master length of INF, so that they never line up again. Steps decide by chance whether they play, and others follow those decisions, on their own track or on the track before.
+about Flams of four notes, glitches that fall away in half a step, samples played backwards, a notch filter that lands somewhere else with every note. You keep a checkpoint, break the pattern on purpose, and bring it back.
+
+pattern D1
+tempo 100
+swing 53
+master INF
+
+track 1 Kick (13)
+sample BD BREAK
+set LEVEL=108 DRIVE=20
+len 13
+grid x..x....x.x..
+step 4 prob=60
+step 11 n=0:80 cond=PRE                          # only when step 4 played
+
+track 2 Snare (11)
+sample SD TIGHT
+set LEVEL=108 REVRB=20 PAN=6L
+len 11
+step 3 n=0:110
+step 6 n=0:70 prob=50
+step 7 n=0:60 cond=!PRE                          # when step 6 did not play
+step 8 n=0:60 cond=PRE                           # when it did
+step 10 n=0:90 rep=6 span=1/2 ramp=-80           # a glitch that falls away in half a step
+
+track 3 Hats (7)
+sample HH CLOSED
+set LEVEL=120 DEC=80m SUS=0 PAN=18R JITTR=35 VEL=50
+len 7
+step 1 n=0:96 n=0:56:+18 n=0:40:+36 n=0:28:+54  # a flam of four
+step 3 n=0:70
+step 4 n=0:50 prob=70
+step 6 n=0:80 rep=3 span=1/2 ramp=+60 TUNE=+5
+
+track 4 Glitch (5)
+sample GLITCH
+set LEVEL=104 TYPE=NOTCH CUTOF=1.5k RESO=60 PAN=20L DELAY=25
+set DEST=CUTOF DEPTH=+60 WAVE=RND TRIG=HOLD     # a random place for the notch, held for the note
+len 5
+step 1 n=0:100 prob=80
+step 3 n=0:80 prob=60 MODE=<ONE BITS=80 SRR=70  # backwards, with fewer bits and a lower rate
+step 4 n=-5:70 prob=40 START=40
+
+track 5 Clang (9)
+fm CLANG
+set LEVEL=104 DEC=300m SUS=0 PAN=25R DELAY=40 REVRB=30
+len 9
+step 1 n=2:90 cond=NEI                           # when the glitch's last chance step played
+step 4 n=9:70 prob=50
+step 6 n=14:80 cond=NEI
+step 8 n=5:60 cond=!NEI
+
+track 6 Bass (16)
+fm BASS HARD
+set LEVEL=104 CUTOF=700 RESO=35 ENV=+3 F.DEC=120m
+step 1 n=-10:110:0:6
+step 4 n=-10:90:0:3
+step 7 n=-3:100:0:5
+step 11 n=-7:96:0:4
+step 14 n=-5:90:0:4 cond=!NEI                    # when the clang's last chance step did not play
+
+track 7 Voices (64)
+sample VOX AH
+set MODE=GATE ATK=400m REL=900m SRC.FADE=5 VCE=POLY TYPE=LP12 CUTOF=1.8k LEVEL=104 REVRB=55 CHORS=40
+len 64
+step 1 n=5:76:0:124 n=9:72:0:124 n=12:70:0:124 n=16:68:0:124       # D minor 9, without its root
+step 33 n=-2:76:0:124 n=2:72:0:124 n=5:70:0:124 n=9:68:0:124       # B flat major 7
+
+track 8 Ticks (3)
+sample WOOD
+set LEVEL=116 TYPE=HP CUTOF=1.2k PAN=30L
+len 3
+step 1 n=0:70 prob=70
+step 2 n=7:40 prob=30 TUNE=+7
+
+fx DLY.TIME=1/16. DLY.FB=50 DLY.MODE=PINGPONG REV.DEC=3s REV.SIZE=70 REV.LEV=100 CHO.SPD=0.5 CHO.DEP=45
+fx CMP.THR=-16 CMP.RAT=3 CMP.ATK=5m CMP.REL=150m CMP.KEY=MAIN
+
+song                                             # with INF a row is a bar
+row D1 4 1,2,6,7,8
+row D1 4 2,6,7,8
+row D1 8 6,7,8
+row D1 8 8
+row D1 24
+row D1 4 1,2,6,8
+row D1 4 1,2,3,4,5,6,8
+
+score
+1 metro | Before PLAY: the metronome, in your headphones only (METRONOME switch at PHONES ONLY). With INF nothing comes back to step 1; the click tells you where the bar is.
+1 mute 1,2,6,7,8 | Mute all but the hats (7 steps), the glitch (5) and the clang (9).
+1 play | Three loops that turn against each other. The clang plays when the glitch's chance step before it played.
+5 mute 1 | The kick, 13 steps. Its last hit comes only when the one before it came.
+9 mute 2 | The snare, 11 steps: if one ghost plays, the next is the one after it, else the one before. And a glitch that falls away.
+9:2 metro | The metronome off.
+13 mute 6,7 | Bass and voices: D minor 9, B flat major 7.
+21 mute 8 | Ticks, three steps.
+24:4 keep | This is good: keep a checkpoint of the pattern, sound and all.
+25 clear 3 | Now break it. Clear the hats ...
+27:2 ride 1 SRR 0 80 31 | ... crush the kick's sample rate ...
+29 clear 2 | ... and clear the snare.
+32:4 back | Back to the checkpoint, at once: the hats, the snare and the clean kick.
+36:4 undo | Undo: the broken one again.
+38:4 undo | Undo again, which is redo: back to the checkpoint.
+41:2 ride 7 CUTOF 1.8k 4k 45 | The voices open.
+45:2 ride 7 CUTOF 4k 1.8k 49 | And close.
+49 mute 1,2,6 | Kick, snare and bass leave.
+53 mute 3,4,5,8 | Only the voices.
+55:4 stop
+56 end

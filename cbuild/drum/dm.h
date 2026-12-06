@@ -9,6 +9,14 @@ typedef unsigned int u32; typedef int s32; typedef unsigned short u16; typedef s
 #endif
 typedef signed char s8; typedef long long s64; typedef unsigned long long u64;
 
+/* DM_SLOW(f): f is only called from the main loop, so on the R8 it goes to the DDR window and leaves L2 to the audio code */
+#ifdef __TI_COMPILER_VERSION__
+#define DM_PRAGMA_(x) _Pragma(#x)
+#define DM_SLOW(f) DM_PRAGMA_(CODE_SECTION(f, ".ddrtext"))
+#else
+#define DM_SLOW(f)
+#endif
+
 #define DM_BLK    32                    /* frames per render block */
 #define DM_TRACKS 8
 #define DM_STEPS  64

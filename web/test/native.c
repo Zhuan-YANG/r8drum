@@ -3,9 +3,12 @@
 #include <string.h>
 #include "web.h"
 #include "project.h"
+#include "pool.h"
 int pio_ready(void) { return 0; } int pio_open(const char *n) { (void)n; return PJ_NOCARD; } int pio_create(const char *n, u32 b) { (void)n; (void)b; return PJ_NOCARD; }
 int pio_list(char (*n)[PJ_NAME], int m) { (void)n; (void)m; return -1; } int pio_read(u32 b, u32 n, void *d) { (void)b; (void)n; (void)d; return -1; }
 int pio_write(u32 b, u32 n, const void *s) { (void)b; (void)n; (void)s; return -1; } int pio_busy(void) { return -1; } u32 pj_random(void) { return 1; }
+int sio_list(const char *f, sio_ent *e, int m) { (void)f; (void)e; (void)m; return -PJ_NOCARD; } int sio_new(const char *f, char *p, const void *b, u32 n) { (void)f; (void)p; (void)b; (void)n; return PJ_NOCARD; }
+int sio_read(const char *p, void *d, u32 m, u32 *g, void (*poll)(int)) { (void)p; (void)d; (void)m; (void)g; (void)poll; return PJ_NOCARD; }
 /* stdin: lines "block what a b": K key down, P pad strike, F fader value, W clicks 0, B balance 0. Output: 4 x 32 floats a block, a screen every 1000 */
 int main(void)
 {

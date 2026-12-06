@@ -33,11 +33,11 @@ SECTIONS
     .stack : {} > L2
     GROUP > DDR
     {
-        .ddrtext : { ui.obj(.text) gfx.obj(.text) midimap.obj(.text) project.obj(.text) card.obj(.text) main.obj(.text) kit.obj(.text) forth.obj(.text) core.obj(.text) fat.obj(.text) msc.obj(.text) aio.obj(.text) clock.obj(.text) lcd.obj(.text) battery.obj(.text) *(.ddrtext) }
-        .ddrdata : { ui.obj(.fardata) ui.obj(.const) gfx.obj(.const) card.obj(.const) main.obj(.const) kit.obj(.const) forth.obj(.const) core.obj(.const) fat.obj(.const) *(.ddrdata) }
+        .ddrtext : { ui.obj(.text) gfx.obj(.text) midimap.obj(.text) project.obj(.text) pool.obj(.text) card.obj(.text) main.obj(.text) kit.obj(.text) forth.obj(.text) core.obj(.text) fat.obj(.text) msc.obj(.text) aio.obj(.text) clock.obj(.text) lcd.obj(.text) battery.obj(.text) *(.ddrtext) }
+        .ddrdata : { ui.obj(.fardata) ui.obj(.const) gfx.obj(.const) pool.obj(.const) card.obj(.const) main.obj(.const) kit.obj(.const) forth.obj(.const) core.obj(.const) fat.obj(.const) *(.ddrdata) }
         GROUP : RUN_START(__r8_ddrbss_start), RUN_END(__r8_ddrbss_end)
         {
-            .ddrbss : { ui.obj(.far) gfx.obj(.far) midimap.obj(.far) project.obj(.far) card.obj(.far) usb.obj(.far) *(.ddrbss) }
+            .ddrbss : { ui.obj(.far) gfx.obj(.far) midimap.obj(.far) project.obj(.far) pool.obj(.far) card.obj(.far) usb.obj(.far) *(.ddrbss) }
         }
     }
 }

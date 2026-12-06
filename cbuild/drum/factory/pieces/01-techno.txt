@@ -1,0 +1,104 @@
+piece 1 Techno
+about Warehouse techno at 130: a deep kick, the rumble behind it, hats that never play the same bar twice, and two short loops of five and seven steps that turn against the bar.
+about The compressor listens to track 8, a kick nobody hears, so the rumble and the stab keep breathing when you mute the real kick in the break.
+
+pattern A1
+tempo 130
+swing 52
+master 64
+
+track 1 Kick
+sample BD DEEP
+set LEVEL=100 DRIVE=15
+grid x...x...x...x...
+step 16 n=0:60 cond=1:4 prob=60          # a ghost before every fourth bar, sometimes
+
+track 2 Rumble
+sample BD DEEP
+set TUNE=-5 TYPE=LP24 CUTOF=180 RESO=15 DEC=300m SUS=0 LEVEL=108 REVRB=80
+grid ..og..og..og..og
+step 3 7 11 15 prob=85
+
+track 3 Hats
+sample HH CLOSED
+set LEVEL=104 PAN=12R DEC=70m SUS=0 CHOKE=1 VEL=60
+grid xgog xgog xgog xgog
+step 2 6 10 14 prob=70
+step 4 8 12 16 prob=90
+step 16 cond=1:2 rep=2 span=1
+step 12 cond=2:4 n=0:90:+28                 # late, on the second of every four bars
+
+track 4 Open hat
+sample HH OPEN
+set LEVEL=100 PAN=12R DEC=200m SUS=0 CHOKE=1 REVRB=20
+grid ..x...x...x...x.
+step 15 cond=!1ST
+
+track 5 Metal (5 steps)
+engine fm
+set ALGO=4 RATC=1 RATA=5.4 RATB=13.34 DETUN=20 FDBK=10 LEVA=70 LEVB=45 A.DEC=90m B.DEC=40m
+set TYPE=HP CUTOF=900 DEC=160m SUS=0 REL=60m LEVEL=88 PAN=30L DELAY=55
+len 5
+grid x.o..
+step 1 n=7:100
+step 3 n=0:70:+6
+step 3 cond=PRE
+
+track 6 Clap
+sample CLAP
+set LEVEL=108 REVRB=40
+grid ....x.......x...
+step 9-16 cond=FILL n=0:60 rep=2 span=1 ramp=60
+step 15 16 cond=FILL n=0:90 rep=4 span=1 ramp=80 TUNE=+3
+step 5 13 cond=!FILL
+
+track 7 Stab (7 steps)
+fm PLUCK
+set TYPE=LP24 CUTOF=500 RESO=35 ENV=+3 F.DEC=180m DEC=220m SUS=0 REL=200m LEVEL=96 PAN=15L DELAY=60 REVRB=40
+set DEST=CUTOF DEPTH=40 WAVE=TRI TRIG=FREE SYNC=ON SPEED=128st
+len 7
+step 1 n=-12:96 n=-9:90:+4 n=-5:88:+8 n=-2:84:+12
+step 5 n=-12:70 n=-9:66:+4 n=-5:64:+8 n=-2:60:+12 prob=60
+
+track 8 Ghost kick (heard by the compressor only)
+sample BD DEEP
+set LEVEL=0
+grid x...x...x...x...
+
+fx DLY.TIME=1/8. DLY.FB=45 DLY.HI=4.5k DLY.LO=300 REV.DEC=4s REV.SIZE=85 REV.HI=25 REV.LO=30 REV.LEV=100
+fx CMP.THR=-14 CMP.RAT=4 CMP.ATK=8m CMP.REL=150m CMP.UP=0 CMP.KEY=T8
+
+song                                             # rows of four bars (master 64)
+row A1 2 2,4,5,6,7
+row A1 1 4,5,6,7
+row A1 1 4,6,7
+row A1 2 7
+row A1 4
+row A1 2 1,3,4
+row A1 4
+row A1 2 5,7
+row A1 1 2,4,5,6,7
+row A1 1 1,2,4,5,6,7
+
+score
+1 mute 2,4,5,6,7 | Before PLAY: only the kick and the hats will sound.
+1 play | Kick and hats. The hats change from bar to bar: some steps play by chance, some every second or fourth bar.
+9 mute 2 | The rumble: the same kick, lower, filtered and sent deep into the reverb, between the beats.
+13 mute 5 | A metallic FM loop of five steps against the bar of sixteen.
+17 mute 4,6 | Open hats on the offbeats and the clap: the groove is complete.
+25 mute 7 | The stab, a loop of seven steps through the dotted delay. Its filter moves slowly by itself (an LFO over eight bars).
+25:2 ride 7 CUTOF 300 1.2k 41 | You open the stab's filter over sixteen bars.
+33:4 throw 6 delay 34 | One clap thrown into the delay: the echo stays, the next clap is dry.
+37:4 throw 6 delay 38 | And again.
+41 mute 1,3,4 | Break: kick and hats gone. The rumble and the stab still pump, because the compressor listens to the ghost kick on track 8.
+41:2 ride 7 CUTOF 1.2k 3k 47 | The stab opens fully.
+47 fill 49 | FILL: the claps roll into the drop, faster and higher.
+49 mute 1,3,4 | Drop: everything back.
+49:2 ride 7 CUTOF 3k 900 57 | Close the stab again.
+57 ride fx DLY.FB 45 85 61 | More delay feedback: the stab's echoes pile up.
+61 ride fx DLY.FB 85 45 65 | And back.
+65 mute 5,7 | The loops leave.
+73 mute 2,4,6 | Kick and hats again, as at the start.
+77 mute 1 | Only the hats.
+80:4 stop
+81 end

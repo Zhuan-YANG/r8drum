@@ -1,0 +1,117 @@
+piece 6 Drum & bass
+about Drum and bass at 174 in E minor: a two-bar break of our own, cut into four pieces that are started again on time, with the second bar taken from another break and a snare played backwards into the next one. Under it a Reese bass, two detuned voices that beat against each other, and a pad whose filter opens once with every chord.
+about The break is tuned up 40 cents so that a break played at 170 fits 174, and its room is made narrower, so that the sides belong to the pad and the echoes.
+
+pattern C5
+tempo 174
+swing 50
+master 32
+
+track 1 Break
+sample BRK 170A
+set FINE=+40 WIDTH=55 LEVEL=114 TYPE=HP CUTOF=60
+len 32
+step 1 n=0:110 START=0
+step 9 n=0:110 START=25
+step 17 n=0:110 SMPL=BRK_170B START=50          # the third quarter from the other break
+step 25 n=0:110 START=75
+step 15 n=0:90 START=12.5 cond=1:2              # one snare more
+step 27 n=0:100 MODE=<ONE START=37.5 END=44 cond=4:4    # a snare backwards, swelling into the next one
+step 31 n=0:100 START=87.5 rep=2 span=1 cond=2:4
+
+track 2 Kick
+sample BD PUNCH
+set LEVEL=104 DEC=250m SUS=0
+len 32
+grid x.........x.......x.......x.....
+
+track 3 Snare
+sample SD TIGHT
+set LEVEL=104 REVRB=25 TUNE=+1
+len 32
+grid ....x.......x.......x.......x...
+
+track 4 Ride
+sample RIDE
+set LEVEL=98 PAN=25L DEC=600m SUS=0 VEL=60
+grid x...x...x...x...
+step 3 7 11 15 n=0:60 prob=45
+
+track 5 Reese
+engine fm
+set ALGO=7 RATC=0.5 RATA=0.5 RATB=0.5 DETUN=14 FDBK=55 LEVA=55 LEVB=80 A.END=90 B.END=100
+set TYPE=LP24 CUTOF=500 RESO=25 DRIVE=30 ATK=5m SUS=100 REL=60m VCE=MONO LEVEL=90 CHORS=35
+set DEST=CUTOF DEPTH=+25 WAVE=SINE TRIG=FREE SYNC=ON SPEED=32st
+len 64
+step 1 n=-8:110:0:92
+step 25 n=-10:100:0:28
+step 33 n=-12:110:0:92
+step 57 n=-13:100:0:28
+
+track 6 Pad
+fm PAD
+set CUTOF=600 LEVEL=74 REVRB=45 DELAY=15 PAN=10R
+set DEST=CUTOF DEPTH=+45 WAVE=SAW TRIG=ONE SYNC=ON SPEED=32st       # once per chord: the filter opens over two bars
+len 64
+step 1 n=-5:76:0:124 n=-1:72:0:124 n=2:70:0:124 n=6:68:0:124       # E minor 9
+step 33 n=-8:76:0:124 n=-5:72:0:124 n=-1:70:0:124 n=2:68:0:124     # C major 9
+
+track 7 Pluck
+fm PLUCK
+set LEVEL=94 PAN=15L DELAY=45 REVRB=20 CUTOF=5k
+len 32
+step 1 n=11:90
+step 4 n=9:70
+step 7 n=7:84
+step 11 n=4:76
+step 15 n=7:70 prob=60
+step 17 n=14:90
+step 20 n=11:70
+step 23 n=9:84
+step 27 n=7:76 cond=1:2
+step 27 n=2:76 cond=2:2
+
+track 8 Sub
+engine fm
+set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO LEVEL=80
+len 64
+step 1 n=-20:110:0:92
+step 25 n=-22:100:0:28
+step 33 n=-24:110:0:92
+step 57 n=-25:100:0:28
+
+fx DLY.TIME=1/8. DLY.FB=45 DLY.MODE=PINGPONG DLY.WID=100 DLY.HI=5k
+fx REV.DEC=2.8s REV.SIZE=80 REV.LEV=100
+fx CHO.SPD=0.35 CHO.DEP=55 CHO.WID=100
+fx CMP.THR=-16 CMP.RAT=3 CMP.ATK=5m CMP.REL=100m CMP.KEY=MAIN
+
+song
+row C5 4 1,2,3,4,5,7,8
+row C5 4 1,2,3,5,8
+row C5 4 2,3,5,8
+row C5 4 5,8
+row C5 8
+row C5 4 1,2,3
+row C5 8
+row C5 4 5,8
+row C5 4 1,2,3,4,5,7,8
+
+score
+1 mute 1,2,3,4,5,7,8 | Before PLAY: only the pad.
+1 play | E minor 9, C major 9. With every chord an LFO that runs once opens the filter, over two bars.
+9 mute 4,7 | Ride, and a pluck melody through the ping-pong delay.
+17 mute 1 | The break: two bars of drums cut into four pieces, each started again on time. The third piece is from the other break.
+25 mute 2,3 | A kick and a snare under the break: harder.
+31:4 throw 7 delay 32:2 | Throw the pluck into the delay.
+33 mute 5,8 | The Reese and the sub. Two detuned voices beat against each other; the chorus widens them.
+41:2 ride 5 CUTOF 500 1.6k 49 | Open the Reese.
+49:2 ride 5 CUTOF 1.6k 500 57 | And close it.
+57 mute 1,2,3 | The drums out: Reese, pad, ride.
+63:4 throw 7 delay 64:2 | A throw.
+65 mute 1,2,3 | The drums back.
+73 ride fx DLY.FB 45 80 77 | The echoes pile up.
+77 ride fx DLY.FB 80 45 81 | And settle.
+81 mute 5,8 | Reese and sub out.
+89 mute 1,2,3,4,7 | The pad alone.
+95:4 stop
+96 end

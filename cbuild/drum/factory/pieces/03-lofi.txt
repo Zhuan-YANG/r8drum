@@ -1,0 +1,130 @@
+piece 3 Lofi hip hop
+about Lofi hip hop at 82: dusty drums through fewer bits and a lower rate, a snare that comes late, E-piano chords strummed one note after the other and wobbling like an old tape, and the crackle of a record that never ends.
+about The chords go round D minor 9, G 13, C major 9, A 7. You play the melody yourself on the pads, in the major pentatonic scale, where no note is wrong.
+
+pattern B1
+tempo 82
+swing 62
+master 64
+
+track 1 Kick
+sample BD DUST
+set LEVEL=108 BITS=30 SRR=20 TYPE=LP12 CUTOF=3k
+grid x......x..x.....
+step 16 n=0:50 prob=35
+
+track 2 Snare
+sample SD DUST
+set LEVEL=104 BITS=30 SRR=20 END=70 REVRB=12
+grid ....x.......x...
+step 5 13 micro=+45                              # late, about 30 ms: the lazy backbeat
+step 10 n=0:34:+30 prob=50
+step 15 n=0:28:+30 cond=2:4
+
+track 3 Hats
+sample HH DUST
+set LEVEL=112 BITS=30 SRR=20 PAN=10R DEC=90m SUS=0 VEL=60
+grid x.ox x.o. x.ox x.oo
+
+track 4 Rim
+sample RIM
+set LEVEL=110 BITS=30 SRR=20 PAN=25L REVRB=20
+grid ......o.......x.
+step 7 prob=60
+step 15 cond=!1ST
+
+track 5 Bass
+fm BASS
+set LEVA=30 LEVB=10 CUTOF=520 RESO=10 ATK=4m LEVEL=102
+len 64
+step 1 n=-10:110:0:24
+step 11 n=-10:80:0:4
+step 15 n=-8:90:0:4
+step 17 n=-17:110:0:24
+step 27 n=-5:80:0:4
+step 31 n=-7:90:0:4
+step 33 n=-12:110:0:24
+step 43 n=-12:80:0:4
+step 47 n=-13:90:0:4
+step 49 n=-15:110:0:24
+step 59 n=-15:80:0:4
+step 63 n=-11:90:0:4
+
+track 6 E piano
+fm E PIANO
+set CUTOF=2.2k LEVEL=108 PAN=8L REVRB=35 CHORS=30
+set DEST=PITCH WAVE=TRI SPEED=0.45 DEPTH=+1 TRIG=FREE    # the tape's wow
+len 64
+step 1 n=-7:88:0:56 n=-3:80:+16:52 n=0:76:+32:48 n=4:72:+48:44              # D minor 9, strummed upwards
+step 11 n=-7:52:+8:8 n=-3:48:+20:8 n=0:46:+32:8 n=4:44:+44:8 prob=50
+step 17 n=-7:88:0:56 n=-1:80:+16:52 n=4:76:+32:48 n=9:72:+48:44             # G 13
+step 33 n=-8:88:0:56 n=-5:80:+16:52 n=-1:76:+32:48 n=2:72:+48:44            # C major 9
+step 43 n=-8:52:+8:8 n=-5:48:+20:8 n=-1:46:+32:8 n=2:44:+44:8 cond=1:2
+step 49 n=-5:88:0:56 n=1:80:+16:52 n=4:76:+32:48 n=10:72:+48:44             # A 7 with a flat 9: back to D
+
+track 7 Melody (yours)
+sample SQUARE C3
+set MODE=GATE SRC.FADE=4 TYPE=LP12 CUTOF=1.6k RESO=10 ATK=25m REL=220m LEVEL=88 PAN=10R DELAY=35 REVRB=40
+set DEST=PITCH WAVE=SINE SPEED=5.5 DEPTH=+1 TRIG=TRIG LFO.FADE=450m     # a vibrato that comes in while the note is held
+
+track 8 Record
+sample VINYL
+set MODE=LOOP LOOP=30 XFADE=60 TYPE=HP CUTOF=400 LEVEL=112 SUS=100
+len 64
+step 1 n=0:100
+
+fx REV.DEC=1.6s REV.SIZE=50 REV.HI=40 REV.LEV=100 DLY.TIME=1/4 DLY.FB=30 DLY.MODE=STEREO DLY.HI=3k
+fx CHO.SPD=0.3 CHO.DEP=40
+fx CMP.THR=-18 CMP.RAT=3 CMP.ATK=20m CMP.REL=200m CMP.KEY=MAIN
+
+song
+row B1 1 1,2,3,4,5,7
+row B1 1 1,2,5,7
+row B1 4 7
+row B1 1 1,2,3,4,7
+row B1 2 7
+row B1 1 1,2,5,7
+row B1 1 1,2,3,4,5,6,7
+
+score
+1 mute 1,2,3,4,5,7 | Before PLAY: only the record and the chords.
+1 play | Crackle, and the E-piano: each chord strummed upwards, the pitch wobbling slowly.
+5 mute 3,4 | Hats and rim, swung, dusty: 30 bits are gone and the rate is lower.
+9 mute 1,2,5 | Kick, the late snare, the bass.
+16:3 keys 7 MAJPENTA 1 | Get ready: the pads become the melody, C major pentatonic, an octave up. Hold a pad as long as the note should last.
+17 hit 5 96 6 | Your melody. The vibrato comes in by itself while you hold a note.
+17:2:3 hit 4 80 2
+17:3 hit 3 88 4
+17:4 hit 2 84 4
+18 hit 3 96 6
+18:2:3 hit 2 80 2
+18:3 hit 1 90 8
+19 hit 2 84 4
+19:2 hit 3 88 4
+19:3 hit 4 92 6
+19:4:3 hit 5 80 2
+20 hit 6 100 6
+20:2:3 hit 5 84 2
+20:3 hit 4 92 8
+21 hit 5 96 6
+21:2:3 hit 4 80 2
+21:3 hit 3 88 4
+21:4 hit 2 84 4
+22 hit 3 96 6
+22:2:3 hit 5 84 2
+22:3 hit 6 96 8
+23 hit 7 92 4
+23:2 hit 6 84 4
+23:3 hit 5 88 6
+23:4:3 hit 4 80 2
+24 hit 5 100 12
+25 keys off | The pads are tracks again.
+28 throw 6 reverb 28:3 | The A 7 chord thrown into the reverb ...
+29 mute 1,2,3,4 | ... and the drums out for two bars.
+31 mute 1,2,3,4 | Back in.
+33:2 ride 6 CUTOF 2.2k 700 41 | Close the E-piano's filter slowly: it goes far away, as on a worn tape.
+41:2 ride 6 CUTOF 700 2.2k 45 | And open it again.
+45 mute 1,2,5 | Kick, snare and bass leave.
+49 mute 3,4,6 | Only the record.
+51:4 stop
+52 end

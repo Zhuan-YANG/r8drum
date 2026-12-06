@@ -40,10 +40,14 @@ typedef struct {
 typedef struct {
     u16 master;                         /* steps until every track restarts, 1-1024; 0 = never (INF) */
     u8 swing;                           /* 50-80 % */
-    u8 rsv[5];
+    u8 rsv[5];                          /* 0-2: kept for RANDOM; 3-4: the pattern's own tempo (pattern_tempo) */
     u16 fx[64];                         /* effect parameters */
     track_t trk[DM_TRACKS];
 } pattern_t;
+
+/* A pattern's own tempo in tenths of a BPM, 0 = none: then it plays at whatever tempo is set */
+static inline u32 pattern_tempo(const pattern_t *p) { return (u32)p->rsv[3] | (u32)p->rsv[4] << 8; }
+static inline void pattern_set_tempo(pattern_t *p, u32 bpm10) { p->rsv[3] = (u8)bpm10; p->rsv[4] = (u8)(bpm10 >> 8); }
 
 void pattern_clear(pattern_t *p);       /* empty steps, default sounds, all lengths 16 */
 void step_clear(step_t *s);
@@ -51,4 +55,5 @@ void step_clear(step_t *s);
 int  step_add(step_t *s, int pitch, int vel, int micro, int len);
 static inline int step_on(const step_t *s) { return (s->n[0].vel | s->n[1].vel | s->n[2].vel | s->n[3].vel) != 0; }
 int  step_locks(const step_t *s);       /* how many parameters are locked */
+typedef struct { u8 pat, times, mute, rsv; } song_row_t;     /* a row of a song: pattern 0-63, how often (1-32), muted tracks */
 #endif

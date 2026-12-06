@@ -20,6 +20,14 @@ static void shorten(u8 *head, u8 *data, u32 n)           /* a saved thing as a v
 {
     u32 *h = (u32 *)head; h[6] = n; h[7] = crc(data, n); for (u32 i = n; i < 1024; i++) data[i] = (u8)rnd(); h[127] = crc(head, 508);
 }
+static void old_state(file_t *f)                       /* the state on the card as a version before milestone 6 wrote it: 40 bytes */
+{
+    for (int side = 0; side < 2; side++) {
+        u8 *h = f->b + (128 + side * 16384) * 512; u32 *w = (u32 *)h;
+        if (w[0] != 0x50443852u || w[4] != 0 || !w[6]) continue;
+        w[6] = 40; w[7] = crc(h + 512, 40); w[127] = crc(h, 508);
+    }
+}
 
 int main(void)
 {
@@ -31,11 +39,19 @@ int main(void)
     boot(); CHECK("after a restart it is found and loaded", pj_last(n) == PJ_OK && !strcmp(n, "P01") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, Q, sizeof P) && !same(&C[3], &blank) && S.mute == 5 && S.bpm10 == 1280); run(9000);
 
     S.cur = 7; long w0 = writes; run(500); edit(7); run(600); long w1 = writes; run(2500); CHECK("a change is saved a second or two after the last one", writes > w0 && pj_status() == PJ_SAVED && w1 < writes); Q[7] = P[7];
-    w0 = writes; run(20000); CHECK("nothing is written while nothing changes", writes == w0 || writes < w0 + 10);
+    w0 = writes; run(20000); CHECK("nothing is written while nothing changes", writes == w0 || writes < w0 + 24);          /* the state, opened anew: 18 blocks */
     w0 = writes; for (int i = 0; i < 12000; i += 20) { edit(7); run(20); } long per = (writes - w0) / 123; printf("  12 s of constant changes: written about %ld times\n", per); CHECK("constant changes are saved every few seconds", per >= 2 && per <= 4); run(3000);
     { step_t a = P[7].trk[0].step[5], b = P[7].trk[0].step[6]; step_add(&P[7].trk[0].step[5], 1, 2, 3, 4); run(3000); a = P[7].trk[0].step[5]; b = P[7].trk[0].step[6]; P[7].trk[0].step[5] = b; P[7].trk[0].step[6] = a; w0 = writes; run(3000); CHECK("exchanging two steps counts as a change", writes - w0 >= 123 && pj_status() == PJ_SAVED); }
     edit(7); S.cur = 8; run(150); memcpy(Q, P, sizeof P); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("going to another pattern saves the one before at once", same(&P[7], &Q[7]));
     run(9000); edit(S.cur); S.bpm10 = 999; memcpy(Q, P, sizeof P); p = S.cur; CHECK("switching off: everything in one go", pj_flush(S.cur, &S, clk) == PJ_OK); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("and all of it is there", !memcmp(P, Q, sizeof P) && S.bpm10 == 999 && S.cur == p);
+
+    /* ---- milestone 6: sample names and songs in the state, and a state from before them */
+    strcpy(S.smp[9], "KICKS/BD 909.WAV"); S.song[2].n = 3; S.song[2].loop = 1; S.song[2].row[1].pat = 17; S.song[2].row[1].times = 4; S.song[2].row[1].mute = 0x81; S.bpm10 = 1111;
+    pj_flush(S.cur, &S, clk); boot(); pj_last(n); pj_open(n, &S, 0);
+    CHECK("sample names and songs are kept with the project", !strcmp(S.smp[9], "KICKS/BD 909.WAV") && S.song[2].n == 3 && S.song[2].loop == 1 && S.song[2].row[1].pat == 17 && S.song[2].row[1].times == 4 && S.song[2].row[1].mute == 0x81);
+    pj_flush(S.cur, &S, clk); old_state(&F[0]); boot(); pj_last(n); pj_open(n, &S, 0);
+    CHECK("a state saved before them is read, and what it lacks is empty", S.bpm10 == 1111 && !S.smp[9][0] && !S.song[2].n);
+    run(6000); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("and is written in the new size afterwards", S.bpm10 == 1111 && pj_status() != PJ_ERROR);
 
     /* ---- checkpoints and undo */
     S.cur = 2; run(6000); for (int i = 0; i < 9; i++) edit(2); pattern_t good = P[2]; pj_checkpoint(2); for (int i = 0; i < 9; i++) edit(2); pattern_t bad = P[2]; ok = pj_back(2) && same(&P[2], &good); ok &= pj_undo(&p) == 1 && p == 2 && same(&P[2], &bad); ok &= pj_undo(&p) == 1 && same(&P[2], &good); CHECK("back to the checkpoint, undo, and again", ok); CHECK("no checkpoint, no way back", !pj_back(60));
@@ -57,7 +73,7 @@ int main(void)
     /* ---- card out, another card, a computer */
     S.cur = 0; run(6000); present = 0; edit(0); Q[0] = P[0]; run(8000); ok = pj_status() != PJ_SAVED; present = 1; run(8000); CHECK("the card was out for a while: saved when it is back", ok && pj_status() == PJ_SAVED);
     run(3000); present = 0; edit(0); run(3000); ok = pj_status() == PJ_ERROR || pj_status() == PJ_DIRTY; { file_t keep = F[0]; u8 *x = malloc((size_t)F[1].n * 512); memcpy(x, F[1].b, (size_t)F[1].n * 512); F[0].b = malloc((size_t)keep.n * 512); memcpy(F[0].b, F[1].b, (size_t)F[1].n * 512); present = 1; w0 = writes; run(20000); CHECK("another card with a project of the same name is left alone", ok && writes == w0 && !memcmp(F[0].b, x, (size_t)F[1].n * 512) && pj_status() == PJ_ERROR); free(F[0].b); F[0] = keep; free(x); run(8000); CHECK("the right card again: saved", pj_status() == PJ_SAVED); }
-    run(3000); host = 1; edit(0); w0 = writes; run(9000); ok = writes == w0 && strays == 0 && pj_status() == PJ_DIRTY; host = 0; pj_moved(); run(3000); CHECK("nothing is written while a computer has the card, all of it afterwards", ok && pj_status() == PJ_SAVED);
+    run(3000); host = 1; edit(0); edit(0); edit(0); w0 = writes; run(9000); ok = writes == w0 && strays == 0 && pj_status() == PJ_DIRTY; host = 0; pj_moved(); run(3000); CHECK("nothing is written while a computer has the card, all of it afterwards", ok && pj_status() == PJ_SAVED);
     host = 1; edit(0); run(5000); ok = strays == 0; host = 0; { file_t g = F[0]; F[0].name[0] = 'X'; pj_moved(); w0 = writes; run(12000); CHECK("a file that the computer took away is not written to", ok && writes == w0 && pj_status() == PJ_ERROR); F[0] = g; run(8000); }
 
     /* ---- power cuts: whatever is being written, every pattern afterwards is whole, and no older than its last confirmed save */

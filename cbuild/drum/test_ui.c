@@ -7,18 +7,20 @@
 #include "kit.h"
 #include "../forth/font.h"
 #include "test_card.h"
+#include "rec.h"
 static int fails; static u16 g_fx;
 #define CHECK(name, c) do { int ok_ = (c); printf("%s %s\n", ok_ ? "PASS" : "FAIL", name); if (!ok_) fails++; } while (0)
 static engine_t E; static pattern_t PS[64];
 #define P PS[0]
-static s16 kit[KIT_WORDS]; static u8 fb[1024]; static u32 ms = 10000; static ui_lights_t L;
+#define SM_WORDS (KIT_WORDS + (4u << 20))
+static s16 *kit; static u8 fb[1024]; static u32 ms = 10000; static ui_lights_t L;
 static const char *nm[SMP_SLOTS]; static pattern_t CK[64], BL; static u32 wk[PJ_WORK / 4];
 static void run(int blocks) { float o[BUSES][DM_BLK]; while (blocks--) { ctl_block(); eng_render(&E, o); } }
 static void fresh(void)
 {
-    pattern_clear(&P); eng_init(&E, 44100); kit_make(kit, E.smp, 44100); kit_tracks(&P); E.pat = &P; ctl_init(&E, 1200); memset(nm, 0, sizeof nm); for (int i = 0; i < 8; i++) nm[i] = kit_name[i];
+    if (!kit) kit = calloc(SM_WORDS, 2); pattern_clear(&P); eng_init(&E, 44100); kit_make(kit, E.smp, 44100); kit_tracks(&P); E.pat = &P; ctl_init(&E, 1200); memset(nm, 0, sizeof nm); for (int i = 0; i < 8; i++) nm[i] = kit_name[i];
     pattern_clear(&BL); kit_tracks(&BL); pj_init(PS, 64, CK, &BL, wk);
-    ui_init(&E, nm, PS, 64, 0); ms += 5000; ui_service(ms); ui_key(KEY_TRACK, 1, ms); ui_key(KEY_TRACK, 0, ms);          /* from the mixer to SRC 1 */
+    ui_init(&E, nm, PS, 64, 0); ui_samples(kit, SM_WORDS, KIT_WORDS); pool_reset(); memset(&rec, 0, sizeof rec); present = 1; host = 0; ms += 5000; ui_service(ms); ui_key(KEY_TRACK, 1, ms); ui_key(KEY_TRACK, 0, ms);          /* from the mixer to SRC 1 */
 }
 static void dn(int k) { ui_key(k, 1, ms += 20); } static void up(int k) { ui_key(k, 0, ms += 20); } static void press(int k) { dn(k); up(k); }
 static int lcd(const char *file)
@@ -35,6 +37,56 @@ static int st(int k) { return k < 4 ? KEY_ST1 + k : KEY_ST5 + k - 4; }
 
 #define SLOT(raw) param_enum(ENG_SAMPLE, S_SAMPLE, raw)
 static void turn(int clicks, int gap) { for (int i = 0; i < (clicks < 0 ? -clicks : clicks); i++) { ms += (u32)gap; ui_service(ms); ui_wheel(clicks < 0 ? -1 : 1); } }
+
+/* ---- M6: WAV files on the card, the inputs */
+static u32 wbw[1 << 18];
+#define wb ((u8 *)wbw)
+static s16 wv(int i, int c) { return (s16)((i * 37 + c * 5000) % 20000 - 10000); }
+static u32 mkwav(int fmt, int bits, int ch, int frames, int odd)          /* into wb; its size */
+{
+    u32 p = 0, bps = (u32)bits / 8;
+#define W4(v) do { u32 v_ = (u32)(v); for (int k_ = 0; k_ < 4; k_++) wb[p++] = (u8)(v_ >> 8 * k_); } while (0)
+#define W2(v) do { u32 v_ = (u32)(v); wb[p++] = (u8)v_; wb[p++] = (u8)(v_ >> 8); } while (0)
+    W4(0x46464952u); W4(0); W4(0x45564157u);
+    if (odd) { W4(0x5453494Cu); W4(3); wb[p++] = 1; wb[p++] = 2; wb[p++] = 3; wb[p++] = 0; }          /* LIST of odd length, and its pad byte */
+    W4(0x20746D66u); W4(fmt == 0xFFFE ? 40 : 16); W2(fmt); W2(ch); W4(44100); W4(44100u * (u32)ch * bps); W2((u32)ch * bps); W2(bits);
+    if (fmt == 0xFFFE) { W2(22); W2(bits); W4(3); W2(1); for (int i = 0; i < 14; i++) wb[p++] = 0; }     /* extensible: PCM inside */
+    W4(0x61746164u); W4((u32)(frames * ch) * bps);
+    for (int i = 0; i < frames; i++) for (int c = 0; c < ch; c++) {
+        s16 v = wv(i, c);
+        if (bits == 8) wb[p++] = 128;
+        else if (bits == 16) W2((u16)v);
+        else if (bits == 24) { wb[p++] = 0x5A; W2((u16)v); }
+        else if (fmt == 3) { union { float f; u32 u; } x; x.f = (float)v / 32767.0f; W4(x.u); }
+        else W4((u32)v << 16 | 0x1234);
+    }
+    u32 n = p; p = 4; W4(n - 8);
+    return n;
+#undef W4
+#undef W2
+}
+static void sfclear(void) { while (nsf) free(SF[--nsf].b); }
+static void cardfiles(void)
+{
+    sfclear(); u32 n;
+    n = mkwav(1, 16, 1, 3000, 0); put_file("KICKS/BD1.WAV", wb, n); n = mkwav(1, 24, 2, 4000, 1); put_file("KICKS/BD2.WAV", wb, n);
+    n = mkwav(1, 16, 1, 2000, 0); put_file("SNARE.WAV", wb, n); put_file("readme.txt", "hi", 2); n = mkwav(3, 32, 2, 5000, 0); put_file("LOOPS/AMEN.WAV", wb, n);
+    put_file("BAD.WAV", "RIFF\4\0\0\0WAVX", 12);
+}
+static s32 inb[2 * DM_BLK]; static u32 gfr, trig_at; static float ro[BUSES][DM_BLK]; static u64 T0[256];
+static void rrun(int blocks, int mode)      /* blocks as the audio interrupt does them, with input: 0 silence, 1 a tone, 2 a step at trig_at, 3 each frame's number */
+{
+    while (blocks--) {
+        T0[gfr / DM_BLK & 255] = E.seq.now; ctl_block(); eng_render(&E, ro);
+        for (int j = 0; j < DM_BLK; j++, gfr++) {
+            float x = mode == 1 ? 0.25f * sinf((float)gfr * 0.05f) : mode == 2 ? (gfr >= trig_at ? 0.5f : 0.001f) : 0.0f;
+            inb[2 * j] = mode == 3 ? (s32)(((gfr / DM_BLK & 255) * DM_BLK + (u32)j + 1) << 16) : (s32)(x * 8388607.0f) * 256; inb[2 * j + 1] = mode == 3 ? 0 : -inb[2 * j] / 2;
+        }
+        rec_in(inb, DM_BLK, ro); rec_out(ro, &E.seq);
+    }
+}
+static const char *smp_of(int t) { return pool_name(SLOT(E.pat->trk[t].param[S_SAMPLE])); }
+static int named(const char *a, const char *b) { return a && b && !strcmp(a, b); }
 
 int main(void)
 {
@@ -84,7 +136,7 @@ int main(void)
 
     /* choices on the wheel */
     #define CENTS(st) (100 * param_enum(ENG_SAMPLE, S_TUNE, (st)->lock[S_TUNE]) + param_enum(ENG_SAMPLE, S_FINE, (st)->lock[S_FINE]))
-    fresh(); nm[20] = "EXTRA"; lcd("src"); ui_wheel(3); a = SLOT(P.trk[0].param[S_SAMPLE]) == 3; ui_wheel(5); a &= SLOT(P.trk[0].param[S_SAMPLE]) == 20; ui_wheel(9); a &= SLOT(P.trk[0].param[S_SAMPLE]) == 20; ui_wheel(-1); a &= SLOT(P.trk[0].param[S_SAMPLE]) == 7; ui_wheel(-99); nm[20] = 0;
+    fresh(); { u32 b_; memset(pool_mem(&b_), 0, 4000); pool_put(20, "EXTRA.WAV", 1000, 1, 44100); } lcd("src"); ui_wheel(3); a = SLOT(P.trk[0].param[S_SAMPLE]) == 3; ui_wheel(5); a &= SLOT(P.trk[0].param[S_SAMPLE]) == 20; ui_wheel(9); a &= SLOT(P.trk[0].param[S_SAMPLE]) == 20; ui_wheel(-1); a &= SLOT(P.trk[0].param[S_SAMPLE]) == 7; ui_wheel(-99); pool_drop(20);
     CHECK("the wheel chooses the sample, from the slots that have one", a && SLOT(P.trk[0].param[S_SAMPLE]) == 0);
     press(KEY_RIGHT); ui_wheel(2); lcd("src_mode"); a = param_enum(ENG_SAMPLE, S_MODE, P.trk[0].param[S_MODE]) == MODE_LOOP && SLOT(P.trk[0].param[S_SAMPLE]) == 0; press(KEY_RIGHT); ui_wheel(-9); a &= param_enum(ENG_SAMPLE, S_MODE, P.trk[0].param[S_MODE]) == MODE_ONE; press(KEY_LEFT); ui_wheel(1);
     CHECK("RIGHT and LEFT choose what it turns: sample or play mode", a && SLOT(P.trk[0].param[S_SAMPLE]) == 1);
@@ -112,6 +164,11 @@ int main(void)
 
     fresh(); dn(KEY_TEMPO); ui_wheel(5); up(KEY_TEMPO); run(1); a = ctl_bpm10 == 1250; for (int i = 0; i < 5; i++) { ui_key(KEY_TEMPO, 1, ms); ui_key(KEY_TEMPO, 0, ms + 30); ms += 400; } run(1);
     CHECK("TEMPO + wheel, and tapping at 150 BPM", a && abs((int)ctl_bpm10 - 1500) <= 2);
+    fresh(); press(KEY_TOOL); ui_fader(2, 0); ui_fader(2, 127); run(1); a = pattern_tempo(&P) == 3000 && ctl_bpm10 == 3000; ui_fader(2, 64); run(1); b = pattern_tempo(&P) / 10; turn(3, 200); run(1); a &= pattern_tempo(&P) / 10 == (u32)b + 3 && ctl_bpm10 == pattern_tempo(&P); lcd("setup_tempo");
+    ui_fader(2, 127); ui_fader(2, 0); a &= pattern_tempo(&P) == 0; ui_fader(2, 60);          /* after the wheel the fader picks the value up again */ run(1); press(KEY_TOOL); dn(KEY_TEMPO); ui_wheel(-2); up(KEY_TEMPO); run(1); a &= ctl_bpm10 == pattern_tempo(&P) && pattern_tempo(&P) % 10 == 0;
+    pattern_set_tempo(&PS[5], 820); dn(KEY_RHYTHM); ui_pad(5, 90, ms); up(KEY_RHYTHM); run(1); b = ctl_bpm10 == 820; ms += 2000; ui_service(ms);
+    dn(KEY_RHYTHM); ui_pad(1, 90, ms); up(KEY_RHYTHM); run(1); b &= ctl_bpm10 == 820; dn(KEY_TEMPO); ui_wheel(5); up(KEY_TEMPO); run(1); b &= pattern_tempo(&PS[1]) == 0 && pattern_tempo(&PS[5]) == 820 && ctl_bpm10 == 870; dn(KEY_RHYTHM); ui_pad(0, 90, ms); up(KEY_RHYTHM); pattern_set_tempo(&PS[5], 0);
+    CHECK("SETUP fader 3: the pattern's own tempo, heard at once; TEMPO then changes it; a pattern chosen while stopped brings its tempo, one without keeps the tempo", a && b);
     fresh(); a = ctl_cfg.pad == PAD_MID && ctl_pad(8) == 11 && ctl_pad(65) > 100 && ctl_pad(65) < 112; press(KEY_TOOL); lcd("setup"); press(KEY_RIGHT); turn(-5, 200); b = 1;
     for (int c = 0; c < 4; c++) { b &= ctl_cfg.pad == c; for (int v = 2; v < 128; v++) b &= ctl_pad(v) >= ctl_pad(v - 1) && ctl_pad(v) >= 1 && ctl_pad(v) <= 127; b &= ctl_pad(120) >= 120; turn(1, 200); }
     CHECK("pad response on the SETUP page: four curves, rising, full velocity within reach", a && b && ctl_cfg.pad == PAD_FIXED && ctl_pad(9) == 127); turn(-1, 200); a = ctl_pad(30) > 80; turn(-2, 200); CHECK("HIGH, LOW", a && ctl_pad(30) == 30); turn(1, 200);
@@ -201,6 +258,65 @@ int main(void)
     /* ---- live recording of faders */
     fresh(); for (int i = 0; i < 16; i += 2) press(st(i & 7)), i == 6 ? press(KEY_F4) : (void)0; press(KEY_F3); u16 t0 = P.trk[0].param[S_START]; ui_fader(1, 10); press(KEY_REC); press(KEY_PLAY); for (int i = 0; i < 2756 + 60; i++) { run(1); if (i % 14 == 0) { ms += 10; ui_service(ms); if (i > 600 && i < 1500) ui_fader(1, 10 + i / 20); } } press(KEY_STOP); run(1);
     a = 0; for (int i = 0; i < 16; i++) a |= (P.trk[0].step[i].lock[S_START] != LOCK_NONE) << i; CHECK("REC while playing: a moving fader locks the trigs that pass, up to 0.3 s after it stops, not the empty steps, and not the track", a == 0x0550 && P.trk[0].param[S_START] == t0);
+
+    /* ---- M6: samples from the card */
+    { static const int fm[5][4] = { { 1, 16, 1, 0 }, { 1, 24, 2, 1 }, { 1, 32, 2, 0 }, { 3, 32, 1, 1 }, { 0xFFFE, 24, 2, 0 } }; a = 1; u32 fr, ch, rate;
+      for (int k = 0; k < 5; k++) { u32 n = mkwav(fm[k][0], fm[k][1], fm[k][2], 1000, fm[k][3]); const char *w = pool_wav(wb, n, &fr, &ch, &rate); const s16 *o = (const s16 *)wb; a &= !w && fr == 1000 && ch == (u32)fm[k][2] && rate == 44100;
+          for (int i = 0; i < 1000 * fm[k][2] && a; i++) { int d = o[i] - wv(i / fm[k][2], i % fm[k][2]); a &= d >= -1 && d <= 1; } }
+      u32 n = mkwav(1, 8, 1, 100, 0); b = named(pool_wav(wb, n, &fr, &ch, &rate), "8-BIT: NOT YET"); n = mkwav(1, 16, 1, 3, 0); b &= named(pool_wav(wb, n, &fr, &ch, &rate), "TOO SHORT"); memcpy(wb, "RIFX", 4); b &= named(pool_wav(wb, n, &fr, &ch, &rate), "NOT A WAV FILE");
+      CHECK("WAV files: 16, 24, 32 bits, float, extensible, a chunk of odd length; what is not read says why", a && b); }
+    fresh(); { u32 r; s16 *m; int sl3[3]; s16 k0 = E.smp[3].data[100]; for (int k = 0; k < 3; k++) { m = pool_mem(&r); for (int i = 0; i < 2000; i++) m[i] = (s16)(k * 3000 + i); sl3[k] = pool_put(-1, k == 0 ? "A.WAV" : k == 1 ? "X/B.WAV" : "C.WAV", 2000, 1, 44100); }
+      u32 used0 = pool_bytes(); u8 u[PJ_SAMPLES] = { 0 }; for (int i = 0; i < POOL_KIT; i++) u[i] = 1; u[sl3[0]] = u[sl3[2]] = 1; u32 freed = pool_compact(u); const s16 *c = E.smp[sl3[2]].data;
+      a = sl3[0] == 8 && sl3[1] == 9 && sl3[2] == 10 && !pool_has(9) && pool_find("x/b.wav") < 0 && pool_find("c.WAV") == 10 && named(pool_name(10), "C") && freed == 2 * 2256 && pool_bytes() == used0 - freed && c[0] == 6000 && c[1999] == 7999 && c[-1] == 0 && c[2000] == 0 && E.smp[8].data[5] == 5 && E.smp[3].data[100] == k0;
+      pool_drop(10); CHECK("the pool: what no pattern plays is let go, the rest moved together; the last one's memory is free at once", a && pool_bytes() == used0 - 2 * freed && pool_free_slot() == 9); }
+    fresh(); cardfiles(); press(KEY_ON1); ui_service(ms); ms += 300; ui_service(ms); lcd("smp_card"); ui_lights(&L, ms); a = SLOT(P.trk[0].param[S_SAMPLE]) == 0 && (L.leds[5] & 4);
+    press(KEY_DOWN); press(KEY_DOWN); ms += 300; ui_service(ms); lcd(0); a &= !strcmp(ui_top, "NOT A WAV FILE") && SLOT(P.trk[0].param[S_SAMPLE]) == 0; press(KEY_DOWN); ms += 100; ui_service(ms); b = SLOT(P.trk[0].param[S_SAMPLE]) == 0; ms += 200; ui_service(ms); lcd("smp_snare"); run(2);
+    CHECK("ON/OFF 1: the card's samples, folders first; the file at the cursor is put on the track after a moment, and heard", a && b && named(smp_of(0), "SNARE") && E.smp[8].frames == 2000 && E.trigs[0] > 0);
+    for (int i = 0; i < 3; i++) press(KEY_UP); press(KEY_RIGHT); ms += 300; ui_service(ms); a = named(smp_of(0), "BD1") && pool_find("SNARE.WAV") < 0; press(KEY_DOWN); ms += 300; ui_service(ms); lcd("smp_bd2"); a &= named(smp_of(0), "BD2") && E.smp[8].ch == 2 && E.smp[8].frames == 4000 && pool_find("KICKS/BD1.WAV") < 0;
+    press(KEY_EXIT); lcd(0); CHECK("RIGHT into a folder; trying file after file reuses the memory; EXIT puts the sample before back", a && SLOT(P.trk[0].param[S_SAMPLE]) == 0 && !pool_has(8) && !strcmp(ui_top, "SAMPLE PUT BACK"));
+    ms += 300; ui_service(ms); a = SLOT(P.trk[0].param[S_SAMPLE]) == 0; press(KEY_UP); ms += 300; ui_service(ms); press(KEY_ON1); ui_service(ms); ui_lights(&L, ms); a &= named(smp_of(0), "BD1") && pool_has(SLOT(P.trk[0].param[S_SAMPLE])) && !(L.leds[5] & 4);
+    press(KEY_ON1); ms += 300; ui_service(ms); press(KEY_LEFT); ms += 300; ui_service(ms); lcd("smp_back"); CHECK("leaving the page keeps it; LEFT goes out of the folder", a && named(smp_of(0), "BD1"));
+    fresh(); sfclear(); { u32 n = mkwav(1, 16, 1, 3000, 0); char p[16]; for (int i = 0; i < 7; i++) { snprintf(p, sizeof p, "F%d.WAV", i); put_file(p, wb, n); } }
+    press(KEY_ON1); ui_service(ms); ms += 300; ui_service(ms); b = SLOT(P.trk[0].param[S_SAMPLE]) == 0 && E.trigs[0] == 0;
+    press(KEY_DOWN); ms += 300; ui_service(ms); press(KEY_EXIT); press(KEY_SOFT1 + 1); press(KEY_SOFT1); ui_service(ms); ms += 300; ui_service(ms); b &= SLOT(P.trk[0].param[S_SAMPLE]) == 0;
+    press(KEY_ON1); press(KEY_ON1); ui_service(ms); ms += 300; ui_service(ms); b &= SLOT(P.trk[0].param[S_SAMPLE]) == 0; press(KEY_UP); ms += 300; ui_service(ms);
+    CHECK("opening the page, or CARD again, tries nothing; a move does", b && named(smp_of(0), "F0"));
+    for (int i = 0; i < 5; i++) press(KEY_DOWN); lcd("smp_scroll"); a = 1;
+    for (int r = 0; r < 4; r++) { int ink = 0; for (int y = 11 + 9 * r; y < 18 + 9 * r; y++) for (int x = 8; x < 100; x++) ink += fb[y / 8 * 128 + x] >> (y & 7) & 1; a &= ink > 0; }
+    CHECK("a long list scrolls with four rows on the screen, also near its end", a);
+    fresh(); present = 0; press(KEY_ON1); ui_service(ms); lcd("smp_nocard"); present = 1; host = 1; ms += 2100; ui_service(ms); a = lcd(0) == 0; host = 0; ms += 2100; ui_service(ms); CHECK("without the card, or while the computer has it, the page says so and looks again every 2 s", a && lcd(0) != 0);
+    /* a project keeps its samples by name */
+    fresh(); for (int i = 1; i < 64; i++) { pattern_clear(&PS[i]); kit_tracks(&PS[i]); } cardfiles(); press(KEY_ON1); ms += 300; ui_service(ms); press(KEY_RIGHT); ms += 300; ui_service(ms); ui_pad(1, 90, ms); press(KEY_DOWN); ms += 300; ui_service(ms); press(KEY_ON1); ui_service(ms);
+    a = named(smp_of(0), "BD1") && named(smp_of(1), "BD2"); press(KEY_PROJECT); press(KEY_SOFT1 + 1); for (int i = 0; i < 4000; i++) { ms++; ui_service(ms); pj_service(ms, ui_pattern_now(), ui_state()); } press(KEY_PROJECT);
+    a &= pj_status() == PJ_SAVED && named(ui_state()->smp[8], "KICKS/BD1.WAV") && named(ui_state()->smp[9], "KICKS/BD2.WAV"); pj_close(); pool_reset(); P.trk[0].param[S_SAMPLE] = 0;
+    b = ui_load("P01", ms); lcd(0); CHECK("a project names its samples and loads them again", a && b && named(smp_of(0), "BD1") && named(smp_of(1), "BD2") && pool_has(8) && pool_has(9) && E.smp[9].ch == 2 && !strcmp(ui_top, "PROJECT P01"));
+    for (int i = 0; i < nsf; i++) if (!strcmp(SF[i].p, "KICKS/BD2.WAV")) strcpy(SF[i].p, "KICKS/BD3.WAV"); pj_close(); pool_reset(); b = ui_load("P01", ms); lcd("smp_missing");
+    CHECK("a missing file is counted; its name stays in the project", b && !strcmp(ui_top, "P01: 1 MISSING") && pool_has(8) && !pool_has(9) && named(pool_name(9), "BD2") && named(ui_state()->smp[9], "KICKS/BD2.WAV"));
+    pj_close(); while (nf) free(F[--nf].b); sfclear();
+    /* ---- recording */
+    fresh(); press(KEY_ON1); press(KEY_SOFT1 + 1); lcd("smp_rec"); rrun(10, 1); a = rec.peak[0] > 0.24f && rec.peak[1] > 0.12f && rec.peak[1] < 0.13f; press(KEY_REC); a &= rec.state == REC_WAIT && rec.src == RS_IN12 && rec.when == RT_KEY && rec.steps == 16; rrun(1, 1); ui_lights(&L, ms); a &= rec.state == REC_ON && (L.leds[4] & 4);
+    for (int i = 0; i < 3000 && rec.state == REC_ON; i++) rrun(1, 1); u32 n = rec.n; ui_service(ms); lcd("smp_recd"); const s16 *d = E.smp[SLOT(P.trk[0].param[S_SAMPLE])].data; b = 0; int c = 0; for (u32 i = 0; i < 2 * n; i += 2) { if (d[i] > b) b = d[i]; c += abs(2 * d[i + 1] + d[i]) <= 8; }
+    a &= n >= 88199 && n <= 88201 && named(smp_of(0), "REC001") && E.smp[8].ch == 2 && E.smp[8].frames == n && b >= 29150 && b <= 29204 && c >= (int)n - 4 && nsf == 1 && !strcmp(SF[0].p, "REC/REC001.WAV") && SF[0].n == 44 + 4 * n && !strcmp(ui_top, "REC001 ON T1");
+    { u32 fr, ch, rate; static u8 cp[44 + 4 * 88300]; memcpy(cp, SF[0].b, SF[0].n); a &= !pool_wav(cp, SF[0].n, &fr, &ch, &rate) && fr == n && ch == 2 && rate == 44100 && !memcmp(cp, d, 4 * n); }
+    CHECK("REC on the SAMPLE page: 16 steps of both inputs at once, made loud, on the track and on the card as REC/REC001.WAV", a);
+    trig_at = ~0u; press(KEY_LEFT); ui_wheel(1); press(KEY_RIGHT); ui_wheel(1); press(KEY_REC); a = rec.src == RS_IN1 && rec.when == RT_LEVEL; rrun(30, 2); a &= rec.state == REC_WAIT; trig_at = gfr + 10; rrun(100, 2); a &= rec.state == REC_ON; press(KEY_REC); rrun(1, 2); a &= rec.state == REC_DONE && rec.n == gfr - trig_at;
+    ui_service(ms); d = E.smp[SLOT(P.trk[0].param[S_SAMPLE])].data; CHECK("from the moment the input is loud enough, mono from IN 1; REC again ends it", a && named(smp_of(0), "REC002") && E.smp[9].ch == 1 && d[0] >= 29150 && d[0] <= 29204 && nsf == 2);
+    press(KEY_REC); press(KEY_REC); rrun(1, 2); CHECK("REC twice while it waits: nothing", rec.state == REC_OFF && nsf == 2);
+    ui_wheel(1); press(KEY_LEFT); ui_wheel(-1); press(KEY_PLAY); rrun(1000, 3); press(KEY_REC); a = rec.when == RT_BAR && rec.src == RS_IN12; u32 code = 0; for (int i = 0; i < 4000 && rec.state == REC_WAIT; i++) { rrun(1, 3); if (rec.state == REC_ON) code = (u16)rec.dst[0]; }
+    { u64 t = T0[code / DM_BLK] + (code % DM_BLK) * E.seq.inc, rel = t - E.seq.start; a &= code && (rel + E.seq.inc - 1) % (16ull << 40) < E.seq.inc && rel + E.seq.inc > (16ull << 40); }     /* the frame the bar's first step sounds on */
+    for (int i = 0; i < 3000 && rec.state == REC_ON; i++) rrun(1, 3); a &= rec.n >= 88199 && rec.n <= 88201; press(KEY_STOP); ui_service(ms); CHECK("on the next bar while playing, on the frame its first step sounds", a && named(smp_of(0), "REC003"));
+    fresh(); press(KEY_ON1); press(KEY_SOFT1 + 1); ui_wheel(3); ctl_on(0, 125, 0, 100); rrun(20, 0); a = rec.mpeak[0] > 0.01f && rec.peak[0] == 0.0f; lcd("smp_main");
+    { int ink = 0; for (int y = 12; y < 15; y++) for (int x = 8; x < 66; x++) ink += fb[y / 8 * 128 + x] >> (y & 7) & 1; a &= ink > 0; }
+    CHECK("FROM MAIN: the meters show the main output, not the silent inputs", a);
+    fresh(); press(KEY_ON2); rrun(1, 1); ui_lights(&L, ms); a = rec.mon && (L.leds[6] & 4) && ro[BUS_ML][5] != 0 && ro[BUS_ML][5] == ro[BUS_PL][5]; press(KEY_ON2); rrun(1, 1); CHECK("ON/OFF 2: the inputs are heard in both outputs", a && !rec.mon && ro[BUS_ML][5] == 0); sfclear();
+    /* ---- songs */
+    fresh(); for (int i = 1; i < 64; i++) { pattern_clear(&PS[i]); kit_tracks(&PS[i]); } press(st(0)); P.master = PS[1].master = 16; dn(KEY_MASTER); press(KEY_RHYTHM); up(KEY_MASTER); lcd("song_empty"); press(KEY_PLAY); run(1); a = !E.seq.running;
+    press(KEY_SOFT1); dn(KEY_RHYTHM); ui_pad(1, 90, ms); up(KEY_RHYTHM); dn(KEY_REPEAT); ui_pad(2, 90, ms); up(KEY_REPEAT); press(KEY_SOFT1); press(KEY_RIGHT); ui_wheel(2); press(KEY_SOFT1); press(KEY_SOFT1 + 2); a &= ui_state()->song[0].n == 3; press(KEY_SOFT1 + 2);
+    const pj_song_t *g = &ui_state()->song[0]; a &= g->n == 2 && g->row[0].pat == 0 && g->row[0].mute == 0 && g->row[0].times == 1 && g->row[1].pat == 1 && g->row[1].mute == 4 && g->row[1].times == 3; lcd("song");
+    CHECK("FUNC + RHYTHM: the song page; ADD takes the pattern and mutes of now, the wheel the times, DEL twice takes a row out", a);
+    press(KEY_UP); press(KEY_UP); press(KEY_UP); press(KEY_RIGHT); ui_wheel(1); a = g->loop == 1; ui_wheel(-1); press(KEY_DOWN); press(KEY_PLAY); run(100); ui_service(ms); a &= E.seq.running && ui_pattern_now() == 0 && E.mute == 0 && g->loop == 0; lcd("song_play");
+    run(2756); ui_service(ms); a &= ui_pattern_now() == 1 && E.mute == 4; run(2756 * 2); ui_service(ms); a &= E.seq.running && ui_pattern_now() == 1; run(2756); ui_service(ms); lcd(0);
+    CHECK("PLAY on the page plays the song from the row at the cursor, with its mutes, and stops at its end", a && !E.seq.running && !strcmp(ui_top, "END OF THE SONG"));
 
     fresh(); lcd(0); a = lcd(0); press(st(1)); b = lcd(0); CHECK("only changed rows are sent to the display", a == 0 && b == 0x80);
 

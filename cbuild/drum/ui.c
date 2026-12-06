@@ -2,6 +2,8 @@
 #include "kit.h"
 #include "gfx.h"
 #include "dmath.h"
+#include "pool.h"
+#include "rec.h"
 
 static engine_t *E;
 static const char *const *names;
@@ -63,31 +65,36 @@ static int mix(void) { return mode_mix && step_key < 0; }                /* hold
    held step or to the pattern and the machine. Faders take quantities, the wheel takes choices from a list. Two items share a
    control with another: the fader of TUNE sets semitones and the wheel then adds cents (S_FINE), the fader of REPEAT sets how
    often and the wheel then over how many steps (V_SPAN). */
-enum { V_PROB = 64, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, V_COND, V_SPAN, V_SWING, V_QUANT, V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI, V_PRESET, V_METRO, V_PHONE, V_FX = 128 };      /* V_FX + FXR_.., the effects of the pattern */
+enum { V_PROB = 64, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, V_COND, V_SPAN, V_SWING, V_QUANT, V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI, V_PRESET, V_METRO, V_PHONE, V_RLEN, V_RTHR, V_RSRC, V_RWHEN, V_RNORM, V_PTEMPO, V_FX = 128 };      /* V_FX + FXR_.., the effects of the pattern */
 static const struct { const char *name, *full; s16 lo, hi; } vt[] = {
     { "PRB", "PROBABILITY", 1, 100 }, { "LEN", "NOTE LENGTH", 0, 127 }, { "RPT", "REPEAT", 1, 8 }, { "RMP", "REPEAT RAMP", -100, 100 }, { "VEL", "VELOCITY", 1, 127 },
     { "PIT", "NOTE PITCH", -24, 24 }, { "CND", "CONDITION", 0, 43 }, { "SPN", "REPEAT SPAN", 0, 3 }, { "SWG", "SWING", 50, 80 }, { "QNT", "REC QUANTIZE", 0, 100 },
-    { "", "MASTER LENGTH", 0, 1024 }, { "", "PAD RESPONSE", 0, 3 }, { "", "CLOCK IN", 0, 1 }, { "", "CLOCK OUT", 0, 1 }, { "", "NOTES TO MIDI", 0, 1 }, { "", "PRESET", 0, FM_PRESETS - 1 }, { "", "METRONOME", 0, 3 }, { "", "PHONE JACK", 0, 1 } };
+    { "", "MASTER LENGTH", 0, 1024 }, { "", "PAD RESPONSE", 0, 3 }, { "", "CLOCK IN", 0, 1 }, { "", "CLOCK OUT", 0, 1 }, { "", "NOTES TO MIDI", 0, 1 }, { "", "PRESET", 0, FM_PRESETS - 1 }, { "", "METRONOME", 0, 3 }, { "", "PHONE JACK", 0, 1 },
+    { "LEN", "REC LENGTH", 0, 64 }, { "THR", "REC THRESHOLD", 0, 60 }, { "", "RECORD FROM", 0, RS_N - 1 }, { "", "REC START", 0, RT_N - 1 }, { "", "NORMALISE", 0, 1 },
+    { "BPM", "PATTERN TEMPO", 29, 300 } };                     /* 29: OFF, the pattern plays at the tempo that is set */
 static const s8 fsrc[2][2][8] = {
     { { S_TUNE, S_START, S_END, S_LOOP, S_PENV, S_PDEC, S_FADEIN, S_VSTART }, { S_XFADE, S_VTUNE, S_JITTER, S_WIDTH, -1, -1, -1, -1 } },
     { { F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB, -1 }, { F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC } } };
-static const s8 fpage[7][8] = {
+static const s8 fpage[PG_N - PG_FLT][8] = {
     { P_CUTOFF, P_RESO, P_FENV, -1, P_FATK, P_FDEC, P_FSUS, P_FREL }, { P_ATK, P_DEC, P_SUS, P_REL, P_LEVEL, P_PAN, P_VEL, -1 },
     { P_DRIVE, P_BITS, P_SRR, P_CHO, P_DLY, P_REV, -1, -1 },          { P_LSPEED, P_LDEPTH, P_LPHASE, P_LFADE, -1, -1, -1, -1 },
-    { V_PROB, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, -1, -1 },         { V_SWING, V_QUANT, -1, -1, -1, -1, -1, -1 },
-    { -1, -1, -1, -1, -1, -1, -1, -1 } };
+    { V_PROB, V_LEN, V_REP, V_RAMP, V_VEL, V_PITCH, -1, -1 },         { V_SWING, V_QUANT, V_PTEMPO, -1, -1, -1, -1, -1 },
+    { -1, -1, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1 }, { V_RLEN, V_RTHR, -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1, -1 } };
 #define LISTS 7
 static const s8 lsrc[2][LISTS] = { { S_SAMPLE, S_MODE, -1, -1, -1, -1, -1 }, { V_PRESET, F_ALGO, -1, -1, -1, -1, -1 } };
 static const u8 fxf[4][8] = {                            /* 1: the one moved most, 5 and 6: low cut and high cut, 7: what goes on into the reverb (or the make-up), 8: how much of it */
     { FXH_RATE, FXH_DEPTH, FXH_FDBK, FXH_WIDTH, FXH_LOCUT, FX_N, FXH_REV, FXH_LEVEL }, { FXD_FDBK, FXD_WIDTH, FX_N, FX_N, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL },
     { FXR_DEC, FXR_SIZE, FXR_PRE, FXR_MOD, FXR_LOCUT, FXR_HICUT, FX_N, FXR_LEVEL }, { FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_HPF, FX_N, FXC_MAKE, FXC_MIX } };
 static const u8 fxl[4][2] = { { FX_N, FX_N }, { FXD_TIME, FXD_MODE }, { FX_N, FX_N }, { FXC_SRC, FX_N } };
-static const s8 lpage[7][LISTS] = { { P_FTYPE, -1, -1, -1, -1, -1, -1 }, { P_VOICE, -1, -1, -1, -1, -1, -1 }, { P_ROUTE, P_CHOKE, -1, -1, -1, -1, -1 }, { P_LDEST, P_LWAVE, P_LTRIG, P_LSYNC, -1, -1, -1 },
-    { V_COND, -1, -1, -1, -1, -1, -1 }, { V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI, V_METRO, V_PHONE }, { -1, -1, -1, -1, -1, -1, -1 } };
+static const s8 lpage[PG_N - PG_FLT][LISTS] = { { P_FTYPE, -1, -1, -1, -1, -1, -1 }, { P_VOICE, -1, -1, -1, -1, -1, -1 }, { P_ROUTE, P_CHOKE, -1, -1, -1, -1, -1 }, { P_LDEST, P_LWAVE, P_LTRIG, P_LSYNC, -1, -1, -1 },
+    { V_COND, -1, -1, -1, -1, -1, -1 }, { V_MASTER, V_PAD, V_CLKIN, V_CLKOUT, V_MIDI, V_METRO, V_PHONE }, { -1, -1, -1, -1, -1, -1, -1 },
+    { -1, -1, -1, -1, -1, -1, -1 }, { V_RSRC, V_RWHEN, V_RNORM, -1, -1, -1, -1 }, { -1, -1, -1, -1, -1, -1, -1 } };
 static int is_fm(void) { return T()->engine == ENG_FM; }
-static int pg(void) { return pgsel == PG_EFF && step_key >= 0 ? PG_FX : pgsel; }        /* with a step held the effects give way to the track's sends, which can be locked */
-static int page_param(int f) { int p = pg(); return p == PG_EFF ? (fxf[eff][f] < FX_N ? V_FX + fxf[eff][f] : -1) : p < PG_FLT ? fsrc[is_fm()][p][f] : fpage[p - PG_FLT][f]; }
-static int list_param(int i) { int p = pg(); return i < 0 || i >= LISTS ? -1 : p == PG_EFF ? (i < 2 && fxl[eff][i] < FX_N ? V_FX + fxl[eff][i] : -1) : p < PG_FLT ? lsrc[is_fm()][i] : lpage[p - PG_FLT][i]; }
+static int pg(void) { return pgsel == PG_EFF && step_key >= 0 ? PG_FX : pgsel; }
+static int sview;                                         /* the SAMPLE page: 0 the card, 1 recording */
+static int card_view(int p) { return p == PG_SMP && !sview; }        /* with a step held the effects give way to the track's sends, which can be locked */
+static int page_param(int f) { int p = pg(); return card_view(p) ? -1 : p == PG_EFF ? (fxf[eff][f] < FX_N ? V_FX + fxf[eff][f] : -1) : p < PG_FLT ? fsrc[is_fm()][p][f] : fpage[p - PG_FLT][f]; }
+static int list_param(int i) { int p = pg(); return i < 0 || i >= LISTS || card_view(p) ? -1 : p == PG_EFF ? (i < 2 && fxl[eff][i] < FX_N ? V_FX + fxl[eff][i] : -1) : p < PG_FLT ? lsrc[is_fm()][i] : lpage[p - PG_FLT][i]; }
 static int mix_param(void) { static const u8 m[6] = { P_LEVEL, P_LEVEL, P_PAN, P_CHO, P_DLY, P_REV }; return m[mode_mix]; }
 static int cur_param(int f) { return mix() ? mix_param() : page_param(f); }     /* -1: this fader has none */
 static int list_now(void) { int i = lsel[pgsel]; if (list_param(i) < 0) i = lsel[pgsel] = 0; return i; }
@@ -104,6 +111,7 @@ static int cond_index(int c)
     for (int k = 2; k < b; k++) i += k;
     return i + a;
 }
+static int r_len = 16, r_thr = 30, r_src, r_when, r_norm = 1;              /* recording: steps (0 free), threshold (dB + 60), source, start, normalise */
 static const u8 span_of[4] = { SPAN_HALF, SPAN_1, SPAN_2, SPAN_4 };
 static const char *const span_text[4] = { "1/2", "1", "2", "4" };
 static int span_index(int s) { return s == SPAN_HALF ? 0 : s == SPAN_1 ? 1 : s; }
@@ -113,6 +121,8 @@ static int vget(int id)                                  /* V_ items of the step
     switch (id) {
     case V_SWING: return E->pat->swing; case V_QUANT: return E->quant; case V_MASTER: return E->pat->master; case V_PAD: return ctl_cfg.pad;
     case V_CLKIN: return ctl_cfg.clk_in; case V_CLKOUT: return ctl_cfg.clk_out; case V_MIDI: return ctl_cfg.note_out >> trk & 1; case V_PRESET: return preset[trk]; case V_METRO: return E->metro ? metro : 0; case V_PHONE: return E->out2;
+    case V_RLEN: return r_len; case V_RTHR: return r_thr; case V_RSRC: return r_src; case V_RWHEN: return r_when; case V_RNORM: return r_norm;
+    case V_PTEMPO: { u32 b = pattern_tempo(E->pat); return b ? (int)(b + 5) / 10 : 29; }
     }
     if (!st) return 0;
     switch (id) {
@@ -131,6 +141,8 @@ static void vset(int id, int v)
     case V_MIDI: ctl_cfg.note_out = (u8)((ctl_cfg.note_out & ~(1 << trk)) | v << trk); return;
     case V_PRESET: preset[trk] = v; fm_preset(T(), v); return;
     case V_PHONE: E->out2 = v; return;
+    case V_RLEN: r_len = v; return; case V_RTHR: r_thr = v; return; case V_RSRC: r_src = v; return; case V_RWHEN: r_when = v; return; case V_RNORM: r_norm = v; return;
+    case V_PTEMPO: pattern_set_tempo(E->pat, v < 30 ? 0 : (u32)v * 10); if (v >= 30 && !ctl_cfg.clk_in) ctl_tempo((u32)v * 10); return;        /* heard at once */
     case V_METRO: { static const float lev[4] = { 0, 0.12f, 0.35f, 1.0f }; E->metro = v > 0; if (v) { metro = v; E->metro_lev = lev[v]; } return; }
     }
     if (step_key < 0) return;
@@ -206,6 +218,12 @@ void ui_fader(int f, int v)
 }
 
 /* ---- tempo */
+static void set_tempo(u32 b)                             /* TEMPO: a pattern with a tempo of its own keeps the new one */
+{
+    b = b < 300 ? 300 : b > 3000 ? 3000 : b;
+    ctl_tempo(b);
+    if (pattern_tempo(E->pat) && !ctl_cfg.clk_in) pattern_set_tempo(E->pat, b);
+}
 static void tap(u32 ms)
 {
     if (tap_n && ms - tap_t[(tap_n - 1) & 3] > 2000) tap_n = 0;
@@ -213,7 +231,7 @@ static void tap(u32 ms)
     int k = tap_n > 4 ? 4 : tap_n;
     if (k < 3) return;
     u32 span = ms - tap_t[(tap_n - k) & 3];
-    if (span) ctl_tempo((u32)(600000 * (k - 1)) / span);
+    if (span) set_tempo((u32)(600000 * (k - 1)) / span);
 }
 
 /* ---- keys */
@@ -242,6 +260,7 @@ const pj_state_t *ui_state(void)
 }
 static void show_pattern(int n);
 static void forget(void);
+static int pool_on; static int load_samples(u32 ms); static void quiet(int t);         /* samples, below */
 void ui_progress(int percent) { busy_pct = percent; }
 static void hook(int p) { if (ui_progress_hook) ui_progress_hook(p); else ui_progress(p); }
 static const char *why(int r) { static const char *const t[9] = { "", "NO CARD, OR IN USE", "NOT ON THE CARD", "EXISTS ALREADY", "THE CARD IS FULL", "CARD ERROR", "ANOTHER PROJECT", "NOT A PROJECT", "FROM A NEWER VERSION" }; return t[r < 0 || r > 8 ? PJ_IO : r]; }
@@ -256,7 +275,10 @@ int ui_load(const char *name, u32 ms)
     if (ST.metro & 3) { vset(V_METRO, ST.metro & 3); if (!(ST.metro & 8)) vset(V_METRO, 0); }
     E->out2 = ST.phone & 1; E->quant = ST.quant > 100 ? 100 : ST.quant; E->mute = ST.mute; scale = ST.scale; oct = ST.oct; shift = ST.shift;
     if (ST.bpm10 >= 300 && ST.bpm10 <= 3000) { if (E->fs && !E->seq.running) seq_tempo(&E->seq, ST.bpm10); ctl_bpm10 = ST.bpm10; }
-    queued = -1; forget(); show_pattern(ST.cur); cat(cat(t, "PROJECT "), name); ui_message(t, ms);
+    queued = -1; forget(); show_pattern(ST.cur);
+    int miss = pool_on ? load_samples(ms) : 0;
+    if (miss) { char *e = num(cat(cat(t, name), ": "), miss); cat(e, " MISSING"); } else cat(cat(t, "PROJECT "), name);
+    ui_message(t, ms);
     return 1;
 }
 static int second(int what, const char *ask, u32 ms)     /* what cannot be taken back needs its key twice */
@@ -287,17 +309,214 @@ static void project_key(int k, u32 ms)                   /* the keys under the d
     if (k == 2) {                                        /* empty patterns; if the card refuses them, those of now stay */
         pj_close(); for (int i = 0; i < npat; i++) { pattern_clear(&pats[i]); kit_tracks(&pats[i]); }
         pj_forget(); E->mute = 0; forget(); show_pattern(0);
+        if (pool_on) { quiet(-1); pool_reset(); }
+        for (int g = 0; g < PJ_SONGS; g++) ST.song[g].n = 0;
     }
     ui_state();
     if (tell(pj_create(n, &ST, hook), ms)) { cat(cat(t, k == 2 ? "NEW " : "SAVED AS "), n); ui_message(t, ms); }
     look();
 }
 
+/* ---- samples (SPEC.md section 6): the SAMPLE page, ON/OFF 1. CARD lists R8DRUM/SAMPLES; the file the cursor rests on is loaded onto the
+   selected track at once, to be heard in the beat. It stays when the page or the track is left; EXIT puts the sample before it back.
+   REC records the inputs or the main output into a new slot of the selected track, and writes it to the card as REC/RECnnn.WAV. */
+void (*ui_quiet_hook)(void);
+static int pool_on;
+#define SLIST 200
+static sio_ent sl[SLIST]; static int sn = -1, ssel, stried = -1; static u32 ssel_t; static char sdir[PJ_PATH];
+static int pv_slot = -1, pv_new, pv_trk; static u16 pv_was;
+static int rec_trk;
+static void switch_engine(u32 ms);
+static void quiet(int t) { ctl_silence(t); if (ui_quiet_hook) ui_quiet_hook(); }      /* no voice reads the memory that is about to change */
+void ui_samples(s16 *mem, u32 words, u32 kit_words) { pool_init(E, mem, words, kit_words, ST.smp); pool_on = 1; }
+int ui_samples_back(const char (*p)[PJ_PATH], u32 ms) { for (int k = POOL_KIT; k < PJ_SAMPLES; k++) for (int i = 0; i < PJ_PATH; i++) ST.smp[k][i] = p[k][i]; return pool_on ? load_samples(ms) : 0; }
+static int slot_ok(int k) { return pool_on ? pool_has(k) : names && names[k]; }
+static const char *slot_name(int k) { const char *n = pool_on ? pool_name(k) : names ? names[k] : 0; return n ? n : "(EMPTY)"; }
+static int make_room(void)                               /* let go of the samples that no pattern plays; moves the rest together only while stopped */
+{
+    static u8 used[PJ_SAMPLES]; int i;
+    for (i = 0; i < PJ_SAMPLES; i++) used[i] = i < POOL_KIT;
+    for (i = 0; i < npat; i++) { pool_used(&pats[i], used); if (pj_ckpt(i)) pool_used(pj_ckpt(i), used); }
+    if (clip.kind == 3) pool_used(&clip.pat, used);
+    if (pv_slot >= 0) used[param_enum(ENG_SAMPLE, S_SAMPLE, pv_was)] = 1;
+    if (E->seq.running) { for (i = POOL_KIT; i < PJ_SAMPLES; i++) if (!used[i] && !pool_has(i)) pool_drop(i); return 0; }
+    quiet(-1);
+    return pool_compact(used) > 0;
+}
+static int load_file(const char *path, int slot, u32 ms)      /* into slot (-1: a free one); the slot, or -1 and the display says why */
+{
+    u32 room, got, fr, ch, rate; s16 *m = pool_mem(&room); const char *why;
+    if (slot < 0 && pool_free_slot() < 0) make_room();
+    if (slot < 0 && pool_free_slot() < 0) { ui_message("ALL SLOTS IN USE", ms); return -1; }
+    int r = sio_read(path, m, room, &got, hook);
+    if (r == PJ_FULL && make_room()) { m = pool_mem(&room); r = sio_read(path, m, room, &got, hook); }
+    busy_pct = -1;
+    if (r) { ui_message(r == PJ_FULL ? (E->seq.running ? "MEMORY FULL: STOP" : "SAMPLE MEMORY FULL") : r == PJ_NOFILE ? "FILE NOT FOUND" : "NO CARD, OR IN USE", ms); return -1; }
+    if ((why = pool_wav(m, got, &fr, &ch, &rate))) { ui_message(why, ms); return -1; }
+    return pool_put(slot, path, fr, ch, rate);
+}
+static int load_samples(u32 ms)                           /* a project's samples, after it was opened: how many are missing */
+{
+    int missing = 0;
+    pool_unload();
+    for (int k = POOL_KIT; k < PJ_SAMPLES; k++) if (ST.smp[k][0]) {
+        char p[PJ_PATH]; for (int i = 0; i < PJ_PATH; i++) p[i] = ST.smp[k][i];
+        if (load_file(p, k, ms) < 0) { missing++; for (int i = 0; i < PJ_PATH; i++) ST.smp[k][i] = p[i]; }        /* the name stays: the file may come back */
+    }
+    busy_pct = -1;
+    return missing;
+}
+static int join(char *d, const char *dir, const sio_ent *f)    /* the path from R8DRUM/SAMPLES; the long names if they fit, else the short ones */
+{
+    for (int k = 0; k < 2; k++) {
+        const char *n = k ? f->n83 : f->name; char *e = d, *end = d + PJ_PATH - 1; int i;
+        for (i = 0; dir[i] && e < end; i++) *e++ = dir[i];
+        if (dir[0] && e < end) *e++ = '/';
+        for (i = 0; n[i] && e < end; i++) *e++ = n[i];
+        *e = 0;
+        if (!n[i]) return 1;
+    }
+    return 0;
+}
+static void card_list(void) { sn = pio_ready() ? sio_list(sdir, sl, SLIST) : -2; if (sn < 0) sn = -2; if (ssel >= (sn > 0 ? sn : 1)) ssel = sn > 0 ? sn - 1 : 0; stried = ssel; ssel_t = ui_ms; }     /* opening the page tries nothing: only a move does */
+static void preview_end(int keep);
+static void card_move(int d) { if (pv_slot >= 0 && trk != pv_trk) preview_end(1); if (sn > 0) { int k = ssel + d; ssel = k < 0 ? 0 : k >= sn ? sn - 1 : k; ssel_t = ui_ms; stried = -1; } }
+static void card_dir(int in)                             /* RIGHT: into the folder at the cursor, LEFT: out */
+{
+    int n = 0; while (sdir[n]) n++;
+    if (in) {
+        if (sn <= 0 || !sl[ssel].dir) return;
+        char p[PJ_PATH]; if (!join(p, sdir, &sl[ssel])) { ui_message("NAME TOO LONG", ui_ms); return; }
+        for (int i = 0; i < PJ_PATH; i++) sdir[i] = p[i];
+        ssel = 0;
+        card_list(); stried = -1;                       /* going in is a move: its first file is tried */
+        return;
+    } else {
+        if (!n) return;
+        while (n && sdir[n - 1] != '/') n--;
+        const char *was = sdir + n; char w[SIO_NAME]; int i = 0; for (; was[i] && i < SIO_NAME - 1; i++) w[i] = was[i]; w[i] = 0;
+        sdir[n ? n - 1 : 0] = 0;
+        card_list(); ssel = 0;
+        for (int k = 0; k < sn; k++) { const char *a = sl[k].name, *b = w; while (*a && *a == *b) a++, b++; if (!*a && !*b) ssel = k; }
+        stried = ssel; return;
+    }
+}
+static void audition_off(void) { if (pv_slot >= 0) ctl_off(pv_trk, 125); }
+static void preview(u32 ms)                              /* the file at the cursor onto the selected track */
+{
+    char p[PJ_PATH]; int s;
+    stried = ssel;
+    if (!join(p, sdir, &sl[ssel])) { ui_message("NAME TOO LONG", ms); return; }
+    if (pv_slot >= 0 && pv_trk != trk) pv_slot = -1;
+    audition_off();
+    if (is_fm()) switch_engine(ms);
+    if (pv_slot < 0) { pv_was = T()->param[S_SAMPLE]; pv_trk = trk; pv_new = 0; }
+    s = pool_find(p);
+    if (pv_slot >= 0 && pv_new && pv_slot != s) { quiet(trk); pool_drop(pv_slot); pv_slot = -1; T()->param[S_SAMPLE] = pv_was; }   /* the last file tried: its memory is used again */
+    if (s < 0 || !pool_has(s)) { if ((s = load_file(p, s, ms)) < 0) return; if (pv_slot < 0 || pv_slot != s) pv_new = 1; }
+    else if (pv_slot != s) pv_new = 0;
+    pv_slot = s;
+    T()->param[S_SAMPLE] = param_raw_enum(s, SMP_SLOTS);
+    if (!E->seq.running) ctl_on(trk, 125, 0, 100);       /* heard once */
+}
+static void preview_end(int keep)                        /* keep: the track keeps it; else the sample before comes back */
+{
+    if (pv_slot < 0) return;
+    audition_off();
+    if (!keep) {
+        E->pat->trk[pv_trk].param[S_SAMPLE] = pv_was;
+        if (pv_new) { quiet(pv_trk); pool_drop(pv_slot); }
+        ui_message("SAMPLE PUT BACK", ui_ms);
+    }
+    pv_slot = -1; stried = ssel;
+}
+static void rec_key(u32 ms)                              /* REC on the SAMPLE page: start (or wait for the moment), again: stop */
+{
+    if (rec.state == REC_WAIT || rec.state == REC_ON) { rec.stop = 1; return; }
+    u32 room, ch = (u32)rec_ch(r_src); s16 *m = pool_mem(&room);
+    if (room / (2 * ch) < E->fs && make_room()) m = pool_mem(&room);
+    if (room / (2 * ch) < E->fs) { ui_message(E->seq.running ? "MEMORY FULL: STOP" : "SAMPLE MEMORY FULL", ms); return; }
+    if (pool_free_slot() < 0 && (make_room(), pool_free_slot() < 0)) { ui_message("ALL SLOTS IN USE", ms); return; }
+    sview = 1; rec_trk = trk;
+    rec.src = r_src; rec.when = r_when; rec.steps = (u32)r_len; rec.thr = dm_exp2((float)(r_thr - 60) * (1.0f / 6.0206f));
+    rec.dst = m; rec.max = room / (2 * ch) - 64; rec.n = 0; rec.stop = 0; rec.state = REC_WAIT;
+}
+static void wav_header(u8 *h, u32 frames, u32 ch, u32 rate)
+{
+    u32 data = frames * ch * 2, v[11] = { 0x46464952u, 36 + data, 0x45564157u, 0x20746D66u, 16, 1 | ch << 16, rate, rate * ch * 2, (2 * ch) | 16u << 16, 0x61746164u, data };
+    for (int i = 0; i < 11; i++) for (int k = 0; k < 4; k++) h[4 * i + k] = (u8)(v[i] >> 8 * k);
+}
+static void rec_done(u32 ms)                             /* what was recorded becomes a sample of the track, on the card too */
+{
+    u32 n = rec.n, ch = (u32)rec_ch(rec.src); char p[PJ_PATH], t[32]; int s;
+    rec.state = REC_OFF;
+    if (n < 64) { ui_message("NOTHING RECORDED", ms); return; }
+    if (r_norm) {
+        int top = 1; s16 *d = rec.dst;
+        for (u32 i = 0; i < n * ch; i++) { int a = d[i] < 0 ? -d[i] : d[i]; if (a > top) top = a; }
+        if (top < 29204) { float g = 29204.0f / (float)top; for (u32 i = 0; i < n * ch; i++) d[i] = (s16)((float)d[i] * g); }     /* -1 dB */
+    }
+    wav_header((u8 *)rec.dst - 44, n, ch, E->fs);
+    int r = pio_ready() ? sio_new("REC", p, (u8 *)rec.dst - 44, 44 + n * ch * 2) : PJ_NOCARD;
+    if (r) cat(p, "REC/UNSAVED.WAV");
+    if ((s = pool_put(-1, p, n, ch, E->fs)) < 0) { ui_message("ALL SLOTS IN USE", ms); return; }
+    track_t *tr = &E->pat->trk[rec_trk];
+    if (tr->engine != ENG_SAMPLE) { int was = trk; trk = rec_trk; switch_engine(ms); trk = was; }
+    tr->param[S_SAMPLE] = param_raw_enum(s, SMP_SLOTS); tr->param[S_START] = 0; tr->param[S_END] = PARAM_MAX;
+    if (r) ui_message("NOT ON THE CARD", ms); else { char *e = cat(t, pool_name(s)); e = cat(e, " ON T"); num(e, rec_trk + 1); ui_message(t, ms); }
+}
+
+/* ---- songs (SPEC.md section 3.6): FUNC + RHYTHM. A header line (which song, LOOP or STOP at the end) and the rows; UP, DOWN choose the
+   line, LEFT, RIGHT the field, the wheel its value. ADD puts in a row after the cursor with the pattern and mutes of now, SET writes
+   them into the row, DEL (twice) takes it out. PLAY on this page plays the song from the cursor's row. */
+static int sg, srow = -1, scol;
+static pj_song_t *SG(void) { return &ST.song[sg]; }
+static void song_key(int k, u32 ms)
+{
+    pj_song_t *g = SG(); int at = srow < 0 ? 0 : srow + 1 > g->n ? g->n : srow + 1;
+    if (k == 0) {                                        /* ADD */
+        if (g->n >= PJ_ROWS) { ui_message("64 ROWS AT MOST", ms); return; }
+        if (srow >= 0 && srow < g->n) at = srow + 1; else if (srow >= g->n) at = g->n;
+        for (int i = g->n; i > at; i--) g->row[i] = g->row[i - 1];
+        g->row[at].pat = (u8)cur; g->row[at].times = 1; g->row[at].mute = (u8)E->mute; g->row[at].rsv = 0; g->n++; srow = at; scol = 0;
+    } else if (k == 1) {                                 /* SET */
+        if (srow < 0 || srow >= g->n) { ui_message("CHOOSE A ROW", ms); return; }
+        g->row[srow].pat = (u8)cur; g->row[srow].mute = (u8)E->mute; ui_message("ROW SET", ms);
+    } else if (k == 2) {                                 /* DEL */
+        static u32 asked;
+        if (srow < 0 || srow >= g->n) return;
+        if (!asked || ms - asked > 1500) { asked = ms; ui_message("DEL AGAIN", ms); return; }
+        asked = 0;
+        for (int i = srow; i < g->n - 1; i++) g->row[i] = g->row[i + 1];
+        g->n--; if (srow >= g->n) srow = g->n - 1;
+    }
+}
+static void song_play(u32 ms)
+{
+    pj_song_t *g = SG();
+    if (!g->n) { ui_message("EMPTY: ADD ROWS", ms); return; }
+    queued = -1;
+    ctl_song(pats, g->row, g->n, g->loop, srow < 0 || srow >= g->n ? 0 : srow);
+}
+static void song_wheel(int d)
+{
+    pj_song_t *g = SG();
+    if (srow < 0) { if (scol) g->loop = !g->loop; else { sg += d; sg = sg < 0 ? 0 : sg >= PJ_SONGS ? PJ_SONGS - 1 : sg; } return; }
+    if (srow >= g->n) return;
+    pj_row_t *r = &g->row[srow];
+    if (scol) { int v = r->times + d; r->times = (u8)(v < 1 ? 1 : v > 32 ? 32 : v); }
+    else { int v = r->pat + d; r->pat = (u8)(v < 0 ? 0 : v >= npat ? npat - 1 : v); }
+}
+
 /* ---- patterns */
 static int pat_used(const pattern_t *p) { for (int t = 0; t < DM_TRACKS; t++) for (int i = 0; i < p->trk[t].len; i++) if (step_on(&p->trk[t].step[i])) return 1; return 0; }
 static void show_bank(int b) { bank = b; bank_used = 0; for (int i = 0; i < 8 && 8 * b + i < npat; i++) bank_used |= (u32)pat_used(&pats[8 * b + i]) << i; }
 static char *pat_name(char *d, int n) { *d++ = (char)('A' + n / 8); *d++ = (char)('1' + n % 8); *d = 0; return d; }
-static void show_pattern(int n) { pop_on = 0; cur = n; E->pat = &pats[n]; step_key = -1; if (page * 8 >= T()->len) page = 0; wheel_end(); inf_on = 0; pickup(); }
+static void show_pattern(int n)
+{
+    pop_on = 0; cur = n; E->pat = &pats[n]; step_key = -1; if (page * 8 >= T()->len) page = 0; wheel_end(); inf_on = 0; pickup();
+    if (!E->seq.running && !ctl_cfg.clk_in && pattern_tempo(E->pat)) ctl_tempo(pattern_tempo(E->pat));         /* playing, the sequencer does it on the bar */
+}
 static void select_pattern(int n, u32 ms)                /* at once when stopped, else at the pattern's end */
 {
     char t[22];
@@ -459,6 +678,11 @@ static void cursor(int id)
 {
     int up = id == KEY_RIGHT || id == KEY_UP ? 1 : -1;
     if (step_key >= 0) { edit_note(id, note_value(id) + 4 * up); return; }
+    if (pgsel == PG_SMP && !sview && !mix()) { if (id == KEY_UP || id == KEY_DOWN) card_move(-up); else card_dir(id == KEY_RIGHT); return; }
+    if (pgsel == PG_SONG && !mix()) {
+        if (id == KEY_UP || id == KEY_DOWN) { int n = SG()->n; srow -= up; srow = srow < -1 ? -1 : srow > n ? n : srow; } else scol = id == KEY_RIGHT;
+        return;
+    }
     if (keys) {                                          /* the keyboard: LEFT, RIGHT by one key, UP, DOWN by an octave */
         if (id == KEY_UP || id == KEY_DOWN) oct = oct + up > 3 ? 3 : oct + up < -3 ? -3 : oct + up; else shift = shift + up > 12 ? 12 : shift + up < -12 ? -12 : shift + up;
         keys_message(); return;
@@ -509,6 +733,10 @@ void ui_key(int id, int down, u32 ms)
     if (!down && bit(ignored, id)) { ignored[id >> 5] &= ~m; return; }
     if (down) held[id >> 5] |= m; else held[id >> 5] &= ~m;
     int func = ui_held(KEY_MASTER), s = step_of(id), clipk = id == KEY_REC || id == KEY_PLAY || id == KEY_STOP;
+    if (id == KEY_RHYTHM && down && func) { side_page(PG_SONG); return; }      /* the patterns in order */
+    if (id == KEY_ON1) { if (down) { side_page(PG_SMP); if (pgsel == PG_SMP && !sview) sn = -1; } return; }
+    if (id == KEY_ON2) { if (down) { rec.mon = !rec.mon; ui_message(rec.mon ? "INPUT MONITOR ON" : "INPUT MONITOR OFF", ms); } return; }
+    if (id == KEY_EXIT) { if (down && pv_slot >= 0) preview_end(0); return; }
     if (id == KEY_RHYTHM) { if (down) { step_key = -1; wheel_end(); show_bank((queued >= 0 ? queued : cur) / 8); } return; }
     if (ui_held(KEY_RHYTHM) && (s >= 0 || clipk || (id >= KEY_F1 + 1 && id <= KEY_F5) || id == KEY_REW || id == KEY_FF)) { if (down) rhythm_key(id, s, ms); return; }
     if (s >= 0) { if (down) step_press(s, func, ms); else step_release(s); return; }
@@ -534,11 +762,13 @@ void ui_key(int id, int down, u32 ms)
     if (!down) return;
     if (step_key < 0 && id >= KEY_SOFT1 && id < KEY_SOFT1 + 4 && (in_eff() || ui_held(KEY_EFFECT))) { if (ui_held(KEY_EFFECT)) eff_used = 1; effect_key(id - KEY_SOFT1); return; }
     if (pgsel == PG_PROJ && !mix() && id >= KEY_SOFT1 && id < KEY_SOFT1 + 4) { project_key(id - KEY_SOFT1, ms); return; }
+    if (pgsel == PG_SMP && !mix() && step_key < 0 && id >= KEY_SOFT1 && id < KEY_SOFT1 + 4) { if (id < KEY_SOFT1 + 2 && rec.state == REC_OFF) { sview = id - KEY_SOFT1; sn = -1; inf_on = 0; wf = -1; pickup(); } return; }
+    if (pgsel == PG_SONG && !mix() && id >= KEY_SOFT1 && id < KEY_SOFT1 + 4) { song_key(id - KEY_SOFT1, ms); return; }
     if ((func || step_key >= 0 || ui_held(KEY_EFFECT)) && clipk) { eff_used = 1; clip_key(id, ms); return; }
     switch (id) {
-    case KEY_PLAY: ctl_play(); break;                    /* from step 1, also while playing */
+    case KEY_PLAY: if (pgsel == PG_SONG && !mix()) song_play(ms); else ctl_play(); break;          /* from step 1, also while playing; the song on its page */
     case KEY_STOP: ctl_stop(); pj_soon(); queued = -1; if (E->rec) E->rec = 0; break;
-    case KEY_REC: E->rec = !E->rec; break;
+    case KEY_REC: if (pgsel == PG_SMP && !mix()) rec_key(ms); else E->rec = !E->rec; break;         /* on the SAMPLE page: sampling */
     case KEY_F3: if (page) page--; step_key = -1; wheel_end(); break;
     case KEY_F4: if ((page + 1) * 8 < (func ? DM_STEPS : (int)T()->len)) page++; else if (func && page < 7) page++; step_key = -1; wheel_end(); break;
     case KEY_F5: if (step_key >= 0) {                    /* what this page has put on the step */
@@ -582,6 +812,16 @@ void ui_service(u32 ms)
     if (inf_on && ms - inf_t > 1500) inf_on = 0;
     if (pop_on && ms - pop_t > 1500) pop_on = 0;
     keys_service();
+    if (pv_slot >= 0 && (pgsel != PG_SMP || sview || mix() || trk != pv_trk)) preview_end(1);              /* left: it stays */
+    if (pgsel != PG_SMP && pv_slot < 0) sn = -1;                                                            /* back again: the card may have changed */
+    else if (pgsel == PG_SMP && !sview && !mix() && rec.state == REC_OFF) {
+        static u32 list_t;
+        if (sn == -1 || (sn < -1 && ms - list_t > 2000)) { card_list(); list_t = ms; }
+        else if (sn > 0 && !sl[ssel].dir && stried != ssel && ms - ssel_t > 250) preview(ms);
+    }
+    if (rec.state == REC_DONE) rec_done(ms);
+    if (E->seq.ended == 2) { E->seq.ended = 0; ui_message("END OF THE SONG", ms); }
+    { static u32 jumps; if (E->seq.jumps != jumps) { char t[16]; u32 b = E->seq.bpm10; jumps = E->seq.jumps; char *e = num(cat(t, "TEMPO "), (int)(b / 10)); *e++ = '.'; *e++ = (char)('0' + b % 10); *e = 0; ui_message(t, ms); } }      /* a pattern's own */
     if (E->pat->fx[FX_MARK] != FX_VERSION) { fx_default(E->pat->fx); pickup(); }            /* a pattern from before the effects */
     if (ctl_pc >= 0) { int n = ctl_pc; ctl_pc = -1; select_pattern(n, ms); }
     if (E->seq.running && E->seq.pat && E->seq.pat != E->pat && E->seq.pat >= pats && E->seq.pat < pats + npat) { queued = -1; show_pattern((int)(E->seq.pat - pats)); }        /* it was its turn */
@@ -595,7 +835,7 @@ void ui_wheel(int d)
     if (!d || throwing()) return;
     int gap = wheel_t ? (int)(ui_ms - wheel_t) : 1 << 20, fast = gap < 40 ? 4 : 1;
     wheel_t = ui_ms;
-    if (ui_held(KEY_TEMPO)) { tempo_used = 1; ctl_tempo(ctl_bpm10 + (u32)(d * (ui_held(KEY_MASTER) ? 1 : 10))); return; }
+    if (ui_held(KEY_TEMPO)) { tempo_used = 1; set_tempo((u32)((s32)ctl_bpm10 + d * (ui_held(KEY_MASTER) ? 1 : 10))); return; }
     if (ui_held(KEY_F1 + 1)) { f2_used = keys = 1; scale = scale + d < 0 ? 0 : scale + d >= SCALES ? SCALES - 1 : scale + d; keys_message(); return; }
     if (stale && gap < 150 && ui_ms - stale_t < 400) return;
     stale = 0;
@@ -616,6 +856,8 @@ void ui_wheel(int d)
         return;
     }
     if (pgsel == PG_PROJ) { if (pn) psel = psel + d < 0 ? 0 : psel + d >= pn ? pn - 1 : psel + d; return; }
+    if (pgsel == PG_SMP && !sview) { card_move(d * fast); return; }
+    if (pgsel == PG_SONG) { song_wheel(d); return; }
     int id = wf >= 0 ? wf : list_param(list_now());
     if (id < 0) wf = id = page_param(0);                 /* a page without a list: its first fader */
     if (id < 0) return;
@@ -633,7 +875,7 @@ void ui_wheel(int d)
         const param_t *pi = param_info(t->engine, id);
         if (id == S_SAMPLE && !is_fm()) {                /* only slots that have one */
             int n = param_enum(t->engine, id, raw), k = n;
-            for (int left = d < 0 ? -d : d; left; left--) { do k += d < 0 ? -1 : 1; while (k >= 0 && k < SMP_SLOTS && !(names && names[k])); if (k < 0 || k >= SMP_SLOTS) break; n = k; }
+            for (int left = d < 0 ? -d : d; left; left--) { do k += d < 0 ? -1 : 1; while (k >= 0 && k < SMP_SLOTS && !slot_ok(k)); if (k < 0 || k >= SMP_SLOTS) break; n = k; }
             set_raw(id, param_raw_enum(n, SMP_SLOTS));
         } else if (id == S_TUNE && !is_fm()) {           /* cents, carried into the semitones */
             int c = 100 * param_enum(t->engine, S_TUNE, raw) + param_enum(t->engine, S_FINE, get_raw(t, st, S_FINE)) + d * fast;
@@ -653,7 +895,7 @@ void ui_wheel(int d)
 }
 
 /* ---- display (SPEC.md section 7): a bar with where one is and what the wheel chooses, pictures, the eight faders, the four keys, the steps */
-static const char *smp_name(int slot) { return names && names[slot] ? names[slot] : "(EMPTY)"; }
+static const char *smp_name(int slot) { return slot_name(slot); }
 static int value_text(char *d, const track_t *t, const step_t *st, int id, int full)        /* full: for the whole line, else for a small place */
 {
     int raw = get_raw(t, st, id); char *e = d;
@@ -689,6 +931,12 @@ static int vtext(char *d, int id, int full)
     case V_CLKOUT: case V_MIDI: e = cat(e, v ? "ON" : "OFF"); break;
     case V_PRESET: e = cat(e, fm_preset_name[v]); break; case V_METRO: e = cat(e, met[v & 3]); break;
     case V_PHONE: e = cat(e, v ? "OUT2" : "MON"); break;
+    case V_RLEN: if (!v) e = cat(e, "FREE"); else { e = num(e, v); if (full) e = cat(e, v == 1 ? " STEP" : " STEPS"); } break;
+    case V_RTHR: e = cat(num(e, v - 60), "DB"); break;
+    case V_RSRC: { static const char *const w[RS_N] = { "IN 1+2", "IN 1", "IN 2", "MAIN" }; e = cat(e, w[v]); } break;
+    case V_RWHEN: { static const char *const w[RT_N] = { "REC KEY", "LEVEL", "NEXT BAR" }; e = cat(e, w[v]); } break;
+    case V_RNORM: e = cat(e, v ? "ON" : "OFF"); break;
+    case V_PTEMPO: { u32 b = pattern_tempo(E->pat); if (!b) e = cat(e, "OFF"); else { e = num(e, (int)(b / 10)); if (b % 10) { *e++ = '.'; *e++ = (char)('0' + b % 10); *e = 0; } } } break;
     default: e = num(e, v); if (id == V_PROB || id == V_SWING || id == V_QUANT) e = cat(e, "%");
     }
     return (int)(e - d);
@@ -850,10 +1098,10 @@ static void draw_pan(void)
 }
 static void draw_setup(void)
 {
-    cell(0, V_SWING, GX_TALL_Y, GX_TALL_H); cell(1, V_QUANT, GX_TALL_Y, GX_TALL_H);
+    cell(0, V_SWING, GX_TALL_Y, GX_TALL_H); cell(1, V_QUANT, GX_TALL_Y, GX_TALL_H); cell(2, V_PTEMPO, GX_TALL_Y, GX_TALL_H);
     for (int i = 0; i < LISTS; i++) {
-        char t[32], v[24]; int id = list_param(i), n = vtext(v, id, 0); cat(t, vt[id - V_PROB].full); if (id == V_MIDI) num(cat(t, "T"), trk + 1), cat(t + gx_len(t), " NOTES TO MIDI");
-        gx_small(38, 11 + 6 * i, t, GX_SET); gx_small(126 - 4 * n, 11 + 6 * i, v, GX_SET); if (i == list_now() && wf < 0) gx_fill(124 - 4 * n, 10 + 6 * i, 4 * n + 3, 7, GX_FLIP);
+        char t[32], v[24]; int id = list_param(i), n = vtext(v, id, 0); cat(t, vt[id - V_PROB].full); if (id == V_MIDI) num(cat(t, "T"), trk + 1), cat(t + gx_len(t), " TO MIDI");
+        gx_small(51, 11 + 6 * i, t, GX_SET); gx_small(126 - 4 * n, 11 + 6 * i, v, GX_SET); if (i == list_now() && wf < 0) gx_fill(124 - 4 * n, 10 + 6 * i, 4 * n + 3, 7, GX_FLIP);
     }
 }
 static void draw_projects(void)
@@ -864,6 +1112,58 @@ static void draw_projects(void)
         int i = top + r, k = 0, y = 10 + 9 * r; const char *n = pj_name(); while (plist[i][k] && plist[i][k] == n[k]) k++;
         gx_text(14, y + 1, plist[i], GX_SET); if (!plist[i][k] && !n[k]) { gx_text(5, y + 1, "\2", GX_SET); gx_text(98, y + 1, "OPEN", GX_SET); }
         if (i == psel) gx_fill(0, y, 128, 9, GX_FLIP);
+    }
+}
+/* The SAMPLE page: the card's files, four lines; or the input meters and what recording is set to */
+static void draw_samples(void)
+{
+    char t[32], *e;
+    if (sview) {
+        static const char *const lab[3] = { "FROM", "START", "NORM" };
+        volatile float *m = r_src == RS_MAIN ? rec.mpeak : rec.peak;      /* the meters show what would be recorded */
+        for (int c = 0; c < 2; c++) {
+            float pk = m[c]; int x = 0, y = 11 + 7 * c;
+            for (int i = 1; i <= 40; i++) if (pk >= dm_exp2(-(float)(40 - i) * 0.249f)) x = i;
+            t[0] = (char)('1' + c); t[1] = 0; gx_small(0, y, t, GX_SET);
+            gx_box(5, y - 1, 64, 7); gx_fill(7, y + 1, x * 3 / 2, 3, GX_SET);
+            if (r_when == RT_LEVEL) gx_fill(6 + r_thr, y - 2, 1, 9, GX_FLIP);
+            m[c] = pk * 0.8f;                            /* falls back slowly */
+        }
+        for (int i = 0; i < 3; i++) list_item(74, 11 + 6 * i, i, lab[i], 96);
+        if (rec.state == REC_ON) { u32 ds = rec.n * 10 / (E->fs ? E->fs : 44100); e = num(cat(t, "REC "), (int)(ds / 10)); *e++ = '.'; *e++ = (char)('0' + ds % 10); cat(e, " S"); gx_small(74, 31, t, GX_SET); }    /* under the list, clear of the faders */
+        return;
+    }
+    if (sn < -1) { gx_text(4, 14, "NO CARD, OR THE", GX_SET); gx_text(4, 24, "COMPUTER HAS IT", GX_SET); return; }
+    if (sn == 0) { gx_text(4, 14, sdir[0] ? "NO WAV FILES HERE" : "NO WAV FILES IN", GX_SET); if (!sdir[0]) gx_text(4, 24, "R8DRUM/SAMPLES", GX_SET); return; }
+    if (sn < 0) return;
+    int top = ssel - 1 < sn - 4 ? ssel - 1 : sn - 4;    /* the cursor on the second row, the last four at the end */
+    if (top < 0) top = 0;
+    for (int r = 0; r < 4 && top + r < sn; r++) {
+        const sio_ent *f = &sl[top + r]; int y = 10 + 9 * r, n = 0;
+        for (; f->name[n] && n < 16; n++) t[n] = f->name[n];
+        if (f->dir) t[n++] = '/';
+        t[n] = 0; gx_text(8, y + 1, t, GX_SET);
+        if (!f->dir) { u32 k = (f->size + 1023) / 1024; e = k >= 10000 ? cat(num(t, (int)(k / 1024)), "M") : cat(num(t, (int)k), "K"); gx_small(127 - 4 * gx_len(t), y + 2, t, GX_SET); }
+        if (pv_slot >= 0 && top + r == stried) gx_text(1, y + 1, "\2", GX_SET);
+        if (top + r == ssel) gx_fill(0, y, 128, 9, GX_FLIP);
+    }
+}
+/* The SONG page: the song and what happens at its end, then its rows: number, pattern, how often, which tracks are muted */
+static void draw_song(void)
+{
+    const pj_song_t *g = SG(); char t[16]; int playing = E->seq.running && E->seq.song == g->row ? E->seq.row : -1, x;
+    num(cat(t, "SONG "), sg + 1); gx_small(2, 11, t, GX_SET); if (srow < 0 && !scol) gx_fill(0, 10, 4 * gx_len(t) + 3, 7, GX_FLIP);
+    x = gx_small(56, 11, "AT END ", GX_SET); gx_small(x, 11, g->loop ? "LOOP" : "STOP", GX_SET); if (srow < 0 && scol) gx_fill(x - 2, 10, 19, 7, GX_FLIP);
+    int top = srow < 4 ? 0 : srow - 3;
+    for (int i = 0; i < 5 && top + i <= g->n; i++) {
+        int r = top + i, y = 19 + 6 * i;
+        if (r == g->n) { gx_small(10, y, r ? "+" : "ADD A ROW", GX_SET); if (r == srow) gx_fill(8, y - 1, r ? 7 : 39, 7, GX_FLIP); continue; }
+        const pj_row_t *w = &g->row[r];
+        if (r == playing) gx_small(0, y, ">", GX_SET);
+        num(t, r + 1); gx_small(14 - 4 * gx_len(t), y, t, GX_SET);
+        t[0] = (char)('A' + w->pat / 8); t[1] = (char)('1' + w->pat % 8); t[2] = 0; gx_small(22, y, t, GX_SET); if (r == srow && !scol) gx_fill(20, y - 1, 11, 7, GX_FLIP);
+        num(cat(t, "X"), w->times ? w->times : 1); gx_small(38, y, t, GX_SET); if (r == srow && scol) gx_fill(36, y - 1, 4 * gx_len(t) + 3, 7, GX_FLIP);
+        for (int k = 0; k < 8; k++) { if (w->mute >> k & 1) gx_fill(64 + 7 * k, y + 2, 4, 1, GX_SET); else gx_fill(64 + 7 * k, y, 4, 5, GX_SET); }
     }
 }
 /* The window while a cursor key moves a note of the held step: its time on a ruler of one step, half on either side, or its velocity */
@@ -900,6 +1200,19 @@ void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
             else { cat(cat(t, efull[eff]), " SENDS"); num(cat(v, "T"), trk + 1); }
         } else if (p == PG_SET) { cat(t, "SETUP"); e = num(cat(v, "CPU "), cpu > 99 ? 99 : cpu); cat(e, "%"); }
         else if (p == PG_PROJ) { static const char *const w[4] = { "MEMORY", "SAVED", "SAVING", "ERROR" }; cat(t, "PROJECT"); cat(v, w[pj_status()]); }
+        else if (p == PG_SMP) {
+            e = cat(trk_title(t), sview ? "REC" : "CARD");
+            if (sview) {
+                static const char *const w[4] = { "READY", "WAITING", "RECORDING", "" };
+                if (rec.state == REC_WAIT && rec.when == RT_BAR && !E->seq.running) cat(v, "PRESS PLAY");
+                else if (rec.state == REC_OFF) { e = num(cat(v, "MEM "), (int)((u64)pool_bytes() * 100 / (pool_size() ? pool_size() : 1))); cat(e, "%"); }
+                else cat(v, w[rec.state]);
+            } else { const char *d = sdir; for (const char *q = sdir; *q; q++) if (*q == '/') d = q + 1; cat(v, d[0] ? d : "SAMPLES"); }
+        } else if (p == PG_SONG) {
+            const pj_song_t *g = SG(); cat(t, "SONG");
+            if (E->seq.running && E->seq.song == g->row) { e = num(cat(v, "ROW "), E->seq.row + 1); *e++ = '/'; num(e, g->n); }
+            else { e = num(v, g->n); cat(e, g->n == 1 ? " ROW" : " ROWS"); }
+        }
         else if (p == PG_EFF) { cat(t, efull[eff]); if (li >= 0) { if (li == V_FX + FXC_SRC) { int n = fx_enum(FXC_SRC, E->pat->fx[FXC_SRC]); cat(v, n ? trk_name(n - 1) : "MAIN"); if (n) { char u[24]; cat(t, "COMP"); e = num(cat(u, "T"), n); *e++ = ' '; cat(e, v); u[8] = 0; cat(v, u); } } else item_text(v, tr, 0, li, 0); } }
         else {
             e = trk_title(t);
@@ -913,6 +1226,9 @@ void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
     else if (mix()) { if (mode_mix == 2) draw_pan(); else draw_mix(mix_param(), 0); }
     else if (p == PG_SET) draw_setup();
     else if (p == PG_PROJ) draw_projects();
+    else if (p == PG_SONG) draw_song();
+    else if (card_view(p)) draw_samples();
+    else if (p == PG_SMP) { draw_samples(); for (int f = 0; f < 2; f++) cell(f, page_param(f), GX_BAR_Y, GX_BAR_H); }
     else { page_pic(p); for (int f = 0; f < 8; f++) if (p != PG_LFO || f < 4) cell(f, page_param(f), GX_BAR_Y, GX_BAR_H); }
     if (st && (wk >= 0 || pop_on)) draw_pop();
     /* the keys under the display */
@@ -922,6 +1238,8 @@ void ui_draw(u8 *out, const u8 (*font)[6], int cpu, int *dirty)
         for (int k = 0; k < 4; k++) key[k] = par[k];
         on = mix() || p >= PG_STEP ? -1 : p < PG_FLT ? 0 : p == PG_FLT ? 1 : p == PG_AMP ? 2 : 3;
         if (p == PG_SRC2) key[0] = "SRC2"; if (p == PG_LFO) key[3] = "LFO"; if (p == PG_PROJ && !mix()) { key[0] = "LOAD"; key[1] = pj_name()[0] ? "COPY" : "SAVE"; key[2] = "NEW"; key[3] = ""; }
+        if (p == PG_SMP && !mix()) { key[0] = "CARD"; key[1] = "REC"; key[2] = key[3] = ""; on = sview; }
+        if (p == PG_SONG && !mix()) { key[0] = "ADD"; key[1] = "SET"; key[2] = "DEL"; key[3] = ""; }
     }
     if (p != PG_SET || mix()) gx_keys(key, on);
     /* 64 steps, two pixels each: trigs tall, empty steps a dot */
@@ -957,6 +1275,9 @@ void ui_lights(ui_lights_t *l, u32 ms)
     if (ui_held(KEY_MASTER)) l->leds[1] |= 4;            /* FUNC: MASTER green */
     if (E->seq.running) l->leds[2] |= 4; else l->leds[3] |= 4;
     if (E->rec && (E->seq.running || ms / 250 & 1)) l->leds[4] |= 4;
+    if (rec.state == REC_ON || (rec.state == REC_WAIT && ms / 125 & 1)) l->leds[4] |= 4;        /* sampling: waits, records */
+    if (pgsel == PG_SMP && !mix()) l->leds[5] |= 4;      /* ON/OFF 1: the SAMPLE page */
+    if (rec.mon) l->leds[6] |= 4;                        /* ON/OFF 2: the inputs are heard */
     l->pads = 0;
     for (int t = 0; t < 8; t++) {
         if (E->trigs[t] != flash_seen[t]) { flash_seen[t] = E->trigs[t]; flash_t[t] = ms; }
@@ -984,5 +1305,6 @@ void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, 
     for (int i = 0; i < DM_TRACKS; i++) preset[i] = 0;
     forget();
     msg_on = inf_on = 0; tap_n = 0; clip.kind = 0; shadow_ok = 0;
+    sview = 0; sn = -1; ssel = 0; stried = -1; sdir[0] = 0; pv_slot = -1; sg = 0; srow = -1; scol = 0;
     for (int i = 0; i < 8; i++) { flash_seen[i] = e->trigs[i]; flash_t[i] = 0u - 1000u; }
 }

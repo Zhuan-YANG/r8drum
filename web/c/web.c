@@ -1,6 +1,7 @@
 /* R8DRUM in a browser: what js/machine.js calls. One thread calls everything (see app.h). Also builds for a computer, so that a test can
    compare the two (test/native.c). The card (pio_ in project.h) is made of JavaScript: js/disk.js. */
 #include "app.h"
+#include "pool.h"
 #include "../forth/font.h"
 #ifdef __wasm__
 #define EXPORT(name) __attribute__((export_name(#name))) name
@@ -13,7 +14,9 @@ static engine_t E;
 static pattern_t patterns[APP_PATTERNS], ckpts[APP_PATTERNS], blank;
 static u32 pjwork[PJ_WORK / 4];
 static float fx[FX_MEM];
-static s16 samples[KIT_WORDS];
+#define SAMPLE_WORDS (KIT_WORDS + (8u << 20))      /* the kit, then 16 MB for the projects' samples */
+static s16 samples[SAMPLE_WORDS];
+_Static_assert(sizeof(sio_ent) == 88 && __builtin_offsetof(sio_ent, n83) == 64 && __builtin_offsetof(sio_ent, size) == 80 && __builtin_offsetof(sio_ent, dir) == 84, "js/disk.js reads sio_ent so");
 static float out[BUSES][DM_BLK];
 static u8 fb[1024];
 static ui_lights_t lights;
@@ -22,7 +25,7 @@ static s32 info[INFO_N];
 
 void EXPORT(web_init)(u32 fs)
 {
-    static const app_mem_t m = { patterns, ckpts, &blank, pjwork, fx, samples };
+    static const app_mem_t m = { patterns, ckpts, &blank, pjwork, fx, samples, SAMPLE_WORDS };
     app_init(&E, &m, fs, KIT_DEMO_BPM, 0, 0);
 }
 int  EXPORT(web_open_last)(u32 ms) { return app_open_last(ms); }

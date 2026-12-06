@@ -13,6 +13,8 @@
 #include "kit.h"
 #include "ui.h"
 #include "project.h"
+#include "pool.h"
+#include "rec.h"
 #include <c6x.h>
 #define puts_ core_puts
 
@@ -27,6 +29,9 @@
 #define METRO_SW (1u << 10)                         /* GP8[10]: 1 = METRONOME at PHONES ONLY */
 #define SAMPLES  ((s16 *)0xC1000000u)
 #define WARM     ((volatile u32 *)0xC0FFFFE0u)       /* left by s_stop for the next start: magic, size, sum, tempo */
+#define SAMPLES_END 0xC4000000u
+#define KEEPN    ((u32 *)0xC0FF0000u)               /* with kept patterns, their samples' names: magic, sum, then PJ_SAMPLES names (effects end at 0xC0EC8000) */
+#define KEEPN_W  (PJ_SAMPLES * PJ_PATH / 4)
 #define WARM_MAGIC 0x444D5752u
 static engine_t E;
 static const char *names[SMP_SLOTS];
@@ -134,6 +139,9 @@ static u32 pat_sum(u32 bytes) { const u32 *p = (const u32 *)PATTERNS; u32 s = 0;
 static void s_stop(void)                            /* RELOAD keeps the memory: the patterns survive an update of the app */
 {
     audio_stop(); up = 0;
+    const u32 *nm = (const u32 *)ui_state()->smp; u32 sum = 0;
+    for (u32 i = 0; i < KEEPN_W; i++) { KEEPN[2 + i] = nm[i]; sum += nm[i]; }
+    KEEPN[1] = sum; KEEPN[0] = WARM_MAGIC;
     int saved = pj_name()[0] && pj_flush(ui_pattern_now(), ui_state(), now_ms) == PJ_OK;
     WARM[5] = (u32)saved;                           /* then the card has it all, and the next start reads it from there */
     WARM[1] = NPAT * sizeof(pattern_t); WARM[4] = (u32)ui_pattern_now(); WARM[2] = pat_sum(WARM[1]); WARM[3] = ctl_bpm10; WARM[0] = WARM_MAGIC;
@@ -141,7 +149,7 @@ static void s_stop(void)                            /* RELOAD keeps the memory: 
 static void s_rate(void) { E.fs = E.seq.fs = clk_rate; ctl_tempo(ctl_bpm10); hz_t = 0; }          /* after the Forth word RATE */
 static void s_released(void) { pj_moved(); }        /* a computer has had the card */
 static void prepare(void);
-static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, s_released, prepare };
+static const struct core_app drum_app = { "R8DRUM", "R8DRUM (Forth)", s_busy, s_poll, 0, s_stop, s_rate, s_released, prepare, 1 };     /* writable: no file is touched while the computer has the card */
 
 /* ---- Forth words: the instrument from a computer */
 static void w_stat(void)                            /* ( -- ) load, voices, errors */
@@ -196,6 +204,14 @@ static void w_lcd(void)                             /* ( -- ) the screen as 8 li
 }
 static void w_clkin(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.clk_in = v != 0; }                  /* ( flag -- ) follow MIDI clock */
 static void w_pad(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.pad = (u8)(v & 3); }                   /* ( 0-3 -- ) pad response: low, mid, high, fixed */
+static void w_rec(void)                             /* ( -- ) sampling: state, frames, input peaks, input errors, sample memory */
+{
+    puts_("\r\n rec "); forth_dot(rec.state); puts_("frames "); forth_dot((int)rec.n);
+    for (int c = 0; c < 2; c++) { float p = rec.peak[c]; puts_(c ? "in2-db10 " : "in1-db10 "); forth_dot(p > 1e-6f ? (int)(60.206f * dm_log2(p)) : -1200); }      /* tenths of dB below full scale, since the last REC-STAT */
+    rec.peak[0] = rec.peak[1] = 0.0f;
+    puts_("monitor "); forth_dot(rec.mon); puts_("\r\n in-overruns "); forth_dot((int)au_in_overruns); puts_("in-realigned "); forth_dot((int)au_rx_fixes); puts_("in-short "); forth_dot((int)rec.short_blocks);
+    puts_("mem-kb "); forth_dot((int)(pool_bytes() / 1024)); puts_("of "); forth_dot((int)(pool_size() / 1024)); puts_("\r\n ");
+}
 static void w_noteout(void) { int v = forth_pop(); if (!forth_failed()) ctl_cfg.note_out = (u8)v; }               /* ( mask -- ) tracks that send notes */
 
 static void copy(void *d, const void *s, u32 bytes)  /* by words: the library's copy goes by bytes */
@@ -204,6 +220,7 @@ static void copy(void *d, const void *s, u32 bytes)  /* by words: the library's 
     for (u32 i = 0; i < bytes / 4; i++) a[i] = b[i];
 }
 static int usb_up;
+static void quiet_wait(void) { if (!up) return; u32 b = au_blocks, t = TSCL; while (au_blocks - b < 2 && TSCL - t < CPU_HZ / 50) {} }     /* the audio side has silenced the voices (ctl_silence) */
 static void progress(int percent) { ui_progress(percent); screen(); lcd_flush(); if (usb_up) core_service(); }      /* while a project is read: the display and USB go on */
 static void prepare(void)                           /* a second's work or two, before the computer sees the R8 (core.h) */
 {
@@ -220,12 +237,18 @@ static void prepare(void)                           /* a second's work or two, b
     if (!kept && !one) { pattern_clear(PATTERNS); kit_demo(PATTERNS); }
     pj_init(PATTERNS, NPAT, CKPTS, BLANK, PJWORK);
     eng_init(&E, clk_rate); eng_fx(&E, FXMEM);
-    kit_make(SAMPLES, E.smp, clk_rate);
+    u32 kit = kit_make(SAMPLES, E.smp, clk_rate);
     for (int i = 0; i < SMP_SLOTS; i++) names[i] = i < 8 ? kit_name[i] : 0;
     ctl_init(&E, bpm0);
-    ui_init(&E, names, PATTERNS, NPAT, cur0); ui_progress_hook = progress;
-    if (kept || one) ui_message("PATTERNS KEPT", now_ms());
+    ui_init(&E, names, PATTERNS, NPAT, cur0); ui_progress_hook = progress; ui_quiet_hook = quiet_wait;
+    ui_samples(SAMPLES, (SAMPLES_END - (u32)SAMPLES) / 2, kit);
+    if (kept || one) {
+        u32 sum = 0; for (u32 i = 0; i < KEEPN_W; i++) sum += KEEPN[2 + i];
+        int miss = kept && KEEPN[0] == WARM_MAGIC && KEEPN[1] == sum ? ui_samples_back((const char (*)[PJ_PATH])(KEEPN + 2), now_ms()) : 0;
+        ui_message(miss ? "PATTERNS KEPT, SAMPLES MISSING" : "PATTERNS KEPT", now_ms());
+    }
     else if (pj_last(last) == PJ_OK) ui_load(last, now_ms());
+    KEEPN[0] = 0;
 }
 static void start(void)
 {
@@ -242,7 +265,7 @@ int main(void)
     forth_word("DM-STAT", w_stat); forth_word("DM-PLAY", w_play); forth_word("DM-STOP", w_stop); forth_word("BPM!", w_bpm);
     forth_word("KEY!", w_key); forth_word("PAD!", w_hit); forth_word("FADER!", w_fader); forth_word("WHEEL!", w_wheel); forth_word("BALANCE!", w_balance);
     forth_word("PARAM!", w_param); forth_word("NOTE!", w_note); forth_word("LEN!", w_len); forth_word("DM-CLEAR", w_clear); forth_word("DM-DEMO", w_demo);
-    forth_word("LCD-DUMP", w_lcd); forth_word("TOP?", w_top); forth_word("FX!", w_fx); forth_word("CLOCK-IN", w_clkin); forth_word("NOTE-OUT", w_noteout); forth_word("PAD-RESPONSE", w_pad);
+    forth_word("LCD-DUMP", w_lcd); forth_word("TOP?", w_top); forth_word("FX!", w_fx); forth_word("CLOCK-IN", w_clkin); forth_word("NOTE-OUT", w_noteout); forth_word("PAD-RESPONSE", w_pad); forth_word("REC-STAT", w_rec);
     start();
     core_run();
 }

@@ -9,6 +9,7 @@
 void ctl_on(int trk, int note, int pitch, int vel);
 void ctl_off(int trk, int note);
 void ctl_play(void);                                /* from step 1 */
+void ctl_song(const pattern_t *pats, const song_row_t *rows, int n, int loop, int from);       /* play a song (rows stay where they are) */
 void ctl_stop(void);                                /* a second stop silences every voice */
 void ctl_continue(void);
 void ctl_tempo(u32 bpm10);                          /* ignored while following a clock */

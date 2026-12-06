@@ -29,6 +29,12 @@ typedef struct {
     int nq;
     u32 ord, dropped;                   /* dropped: events lost to a full queue (a bug if not 0) */
     struct { u64 t, iv, until; u32 ord; const track_t *tr; const step_t *st; note_t n; u8 trk, vel, i, reps; } q[SEQ_QMAX];
+    /* a song: its rows (0: none), the row playing and how many more rounds of it (a round: the master length, or 16 steps with INF) */
+    const pattern_t *pats; const song_row_t *song; int song_n, song_loop; volatile int row; u32 left;
+    u64 end_at; volatile int ended;     /* the last row is over: no more steps, and at end_at it stops (ended for the main loop) */
+    u64 mute_at; u32 mute_new; int mute_due; volatile int mute_now;          /* a row's mutes; mute_now: from this block on */
+    u32 bpm10; int follow;              /* the tempo set; follow: an outside clock sets the speed, patterns' own tempos are ignored */
+    u64 tempo_at; u32 tempo_new; int tempo_due; volatile u32 jumps;          /* a pattern's own tempo, from its first step on; jumps: how many so far */
                                         /* iv: time between repeats; until: no repeats from here on; vel: the step's; i: of reps, the one t is for */
 } seq_t;
 
@@ -36,7 +42,8 @@ void seq_init(seq_t *s, u32 fs, u32 seed);
 void seq_tempo(seq_t *s, u32 bpm10);                    /* 300..3000: tenths of a BPM */
 void seq_play(seq_t *s, const pattern_t *p);            /* from step 1; the first step sounds on the next frame */
 void seq_stop(seq_t *s);
-void seq_queue(seq_t *s, const pattern_t *p);           /* change pattern at the next boundary */
+void seq_queue(seq_t *s, const pattern_t *p);           /* change pattern at the next boundary; ends a song */
+void seq_song(seq_t *s, const pattern_t *pats, const song_row_t *rows, int n, int loop, int from);    /* play a song from that row */
 /* Advance by n frames (at most 4096). Writes the notes that start in them, in time order; returns how many. Notes
    beyond max wait for the next call. */
 int  seq_advance(seq_t *s, int n, seq_ev *out, int max);

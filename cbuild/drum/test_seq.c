@@ -160,6 +160,51 @@ int main(void)
       CHECK("parameters: ranges, centre detent, every list entry reachable, defaults", okp); }
     CHECK("pattern layout: step 120 bytes, pattern a multiple of 8", sizeof(step_t) == 120 && sizeof(pattern_t) % 8 == 0);
     printf("  pattern_t %lu bytes, 64 of them %.2f MB, seq_t %lu bytes\n", (unsigned long)sizeof(pattern_t), 64.0 * sizeof(pattern_t) / 1048576, (unsigned long)sizeof(seq_t));
+    /* ---- a pattern's own tempo (D35) */
+    {
+        double s60 = stepf(60);
+        fresh(); P.master = Q.master = 8; put(&P, 0, 0); put(&P, 0, 4); put(&Q, 1, 0); put(&Q, 1, 4); pattern_set_tempo(&Q, 600);
+        seq_play(&S, &P); run((long)(s * 3), DM_BLK);
+        ok = S.bpm10 == 1200 && S.jumps == 0;
+        seq_queue(&S, &Q); run((long)(s * 8 + s60 * 6), DM_BLK);
+        long q0 = -1, q4 = -1; for (int i = 0; i < nh; i++) if (H[i].trk == 1) { if (q0 < 0) q0 = H[i].f; else if (q4 < 0) q4 = H[i].f; }
+        CHECK("a pattern without a tempo plays at the one set; one with a tempo brings it on its first step",
+              ok && near_(q0, 8 * s) && fabs((double)q4 - (8 * s + 4 * s60)) <= DM_BLK && S.bpm10 == 600 && S.jumps == 1);
+        seq_queue(&S, &P); run((long)(s60 * 12), DM_BLK);
+        CHECK("the next pattern without one keeps that tempo", S.pat == &P && S.bpm10 == 600 && S.jumps == 1);
+        fresh(); pattern_set_tempo(&Q, 900); put(&Q, 1, 0); put(&Q, 1, 4); seq_play(&S, &Q); run((long)(stepf(90) * 6), DM_BLK);
+        CHECK("PLAY on a pattern with a tempo starts at it", S.bpm10 == 900 && nh == 2 && H[0].f == 0 && near_(H[1].f, 4 * stepf(90)));
+        fresh(); S.follow = 1; pattern_set_tempo(&Q, 900); seq_play(&S, &Q);
+        CHECK("an outside clock rules: the pattern's tempo is ignored", S.bpm10 == 1200 && S.jumps == 0);
+        fresh(); pattern_set_tempo(&Q, 600); P.master = Q.master = 8; seq_play(&S, &P); run((long)(s * 3), DM_BLK); seq_queue(&S, &Q); run((long)(s * 4.7), DM_BLK); seq_stop(&S);
+        CHECK("stopped half a step before the change: the tempo stays", S.bpm10 == 1200 && !S.tempo_due);
+    }
+    /* ---- songs */
+    {
+        static pattern_t pp[3]; song_row_t r[3] = { { 0, 2, 0, 0 }, { 1, 1, 0x04, 0 }, { 2, 3, 0, 0 } };
+        for (int i = 0; i < 3; i++) { pattern_clear(&pp[i]); pp[i].master = 16; put(&pp[i], i, 0); }
+        pp[2].master = 0;                               /* INF: counted in 16 steps, the tracks run on */
+        pp[2].trk[2].len = 12; put(&pp[2], 3, 11);
+        fresh(); seq_song(&S, pp, r, 3, 0, 0);
+        long mute_f = -1; u32 mask = 0; seq_ev e[64];
+        for (T = 0; T < (long)(s * 16 * 7); T += DM_BLK) {
+            int k = seq_advance(&S, DM_BLK, e, 64);
+            for (int i = 0; i < k; i++) { H[nh].f = T + e[i].frame; H[nh].trk = e[i].trk; nh++; }
+            if (S.mute_now) { if (S.mute_new && mute_f < 0) { mute_f = T; mask = S.mute_new; } S.mute_now = 0; }
+        }
+        int order[8], n = 0; for (int i = 0; i < nh && n < 8; i++) if (H[i].trk < 3 && near_(H[i].f, (double)n * 16 * s)) order[n++] = H[i].trk;
+        ok = n == 4 && order[0] == 0 && order[1] == 0 && order[2] == 1 && order[3] == 2;
+        int c3 = 0; for (int i = 0; i < nh; i++) c3 += H[i].trk == 3;
+        CHECK("a song plays its rows in order, each as often as it says", ok && count(2) == 4 && c3 == 3);          /* INF: track 3 (12 steps) is not set back after 16 */
+        CHECK("a row's mutes come with its first step, to the block", mask == 0x04 && mute_f >= (long)(32 * s) - DM_BLK && mute_f <= (long)(32 * s));
+        CHECK("after the last row it stops by itself", !S.running && S.ended && !S.song && H[nh - 1].f < (long)(s * 16 * 6));
+        fresh(); r[2].times = 1; seq_song(&S, pp, r, 3, 1, 1); run((long)(s * 16 * 4), DM_BLK);
+        ok = 0; for (int i = 0; i < nh; i++) if (H[i].trk == 0 && near_(H[i].f, 32 * s)) ok = 1;
+        CHECK("LOOP: after the last row the first one again; PLAY from any row", ok && H[0].trk == 1 && S.running && S.song);
+        seq_queue(&S, &pp[2]); run((long)(s * 16 * 8), DM_BLK);
+        CHECK("choosing a pattern ends the song", S.running && !S.song && S.pat == &pp[2]);
+    }
+
     printf("FAILURES: %d\n", fails);
     return fails != 0;
 }

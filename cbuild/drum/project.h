@@ -17,14 +17,22 @@ int pio_read(u32 block, u32 n, void *dst);
 int pio_write(u32 block, u32 n, const void *src);       /* starts writing: blocks taken, 0 = busy, < 0 = error */
 int pio_busy(void);                                     /* 0: everything written so far is safe, 1: not yet, < 0: error */
 
-/* ---- what is kept beside the patterns. All of it is written as it is: add at the end, take from rsv. A file with a shorter one (an older
-   version made it) is read, and the rest is 0 */
+/* ---- what is kept beside the patterns. All of it is written as it is: add at the end, take from rsv. A state saved by an
+   older version is shorter: what it lacks reads as zeros */
+#define PJ_SAMPLES 128                                  /* sample slots; 0-7 are the kit made at start */
+#define PJ_PATH 48                                      /* a sample's file, from R8DRUM/SAMPLES: "KICKS/BD 909.WAV"; "" = none */
+#define PJ_SONGS 8
+#define PJ_ROWS 64
+typedef song_row_t pj_row_t;
+typedef struct { u8 n, loop, rsv[2]; pj_row_t row[PJ_ROWS]; } pj_song_t;          /* loop 1: from the top again after the last row */
 typedef struct {
     char name[16];                                      /* for people; the file's name counts */
     u32 opened;                                         /* the project with the highest number is loaded at start */
     u16 bpm10; u8 cur, mute;
     u8 clk_in, clk_out, note_in, cc_in, note_out, pad, quant, scale;
     s8 oct, shift; u8 metro, phone, rsv[4];
+    char smp[PJ_SAMPLES][PJ_PATH];                      /* milestone 6 */
+    pj_song_t song[PJ_SONGS];
     midimap_t map[MIDIMAPS];                            /* what a MIDI controller does */
 } pj_state_t;
 
@@ -47,6 +55,7 @@ int  pj_flush(int cur, const pj_state_t *st, u32 (*now_ms)(void));             /
 
 /* ---- one checkpoint per pattern, and one step back. All of them work at once, from memory, also while playing */
 void pj_checkpoint(int pat);
+const pattern_t *pj_ckpt(int pat);                      /* the checkpoint, or 0 */
 int  pj_back(int pat);                                  /* 0: there is no checkpoint */
 void pj_forget(void);                                   /* the checkpoints: all patterns are new */
 void pj_keep(int pat);                                  /* before a change that pj_undo should take back */

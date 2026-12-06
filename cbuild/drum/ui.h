@@ -17,8 +17,11 @@ typedef struct {
     u8 tempo;                           /* the TEMPO LED */
 } ui_lights_t;
 
-enum { PG_STEP = PG_LFO + 1, PG_SET, PG_PROJ, PG_EFF, PG_N };                 /* pages beside the six of parameters: the held step, settings, projects, effects */
+enum { PG_STEP = PG_LFO + 1, PG_SET, PG_PROJ, PG_EFF, PG_SMP, PG_SONG, PG_N };   /* pages beside the six of parameters: the held step, settings, projects, effects, samples, songs */
 void ui_init(engine_t *e, const char *const *sample_names, pattern_t *patterns, int count, int now);       /* sets e->pat to patterns[now] */
+void ui_samples(s16 *mem, u32 words, u32 kit_words);                  /* the sample memory, the kit at its start (pool.h) */
+int  ui_samples_back(const char (*paths)[PJ_PATH], u32 ms);         /* after a restart that kept the patterns: their samples from the card again; how many are missing */
+extern void (*ui_quiet_hook)(void);                                   /* returns when the audio side has done what the queue held (ctl_silence) */
 const pj_state_t *ui_state(void);                                     /* what a project keeps beside its patterns, as it is now */
 int  ui_load(const char *project, u32 ms);                            /* from the card, with its settings; 1: done. Nothing may be playing */
 void ui_progress(int percent);                                        /* what the display says while that lasts */

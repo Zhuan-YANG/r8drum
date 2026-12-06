@@ -71,6 +71,7 @@ u16 param_raw_int(int engine, int id, int v)
     a = 65 + (a * 8126 + hi / 2) / hi; a = v < 0 ? MID - a : MID + a;
     return (u16)(a > PARAM_MAX ? PARAM_MAX : a < 0 ? 0 : a);
 }
+DM_SLOW(params_default)
 void params_default(u16 *p, int engine) { for (int i = 0; i < DM_PARAMS; i++) p[i] = param_info(engine, i)->def; }
 
 static const param_t fxp[FX_N] = {
@@ -86,6 +87,7 @@ static const param_t fxp[FX_N] = {
     { "KEY",   K_ENUM, 0, 9, 0 },            { "-",     K_LIN, 0, 1, 0 } };
 const float dly_steps[DLY_TIMES] = { 0.25f, 0.5f, 2.0f / 3, 0.75f, 1, 4.0f / 3, 1.5f, 2, 8.0f / 3, 3, 4, 6, 8, 12, 16, 32 };       /* 1/64 to two bars */
 const param_t *fx_info(int id) { return &fxp[id]; }
+DM_SLOW(fx_default)
 void fx_default(u16 *fx) { for (int i = 0; i < 64; i++) fx[i] = i < FX_N ? fxp[i].def : 0; fx[FX_MARK] = FX_VERSION; }
 int fx_enum(int id, int raw) { return (raw < 0 ? 0 : raw > PARAM_MAX ? PARAM_MAX : raw) * (int)fxp[id].hi / (PARAM_MAX + 1); }
 float fx_value(int id, int raw)
@@ -95,6 +97,7 @@ float fx_value(int id, int raw)
 }
 
 /* ---- text for the display */
+DM_SLOW(num)
 static char *num(char *d, int v)
 {
     char t[8]; int k = 0;
@@ -105,6 +108,7 @@ static char *num(char *d, int v)
 }
 static char *str(char *d, const char *s) { while (*s) *d++ = *s++; return d; }
 static int rnd(float x) { return (int)(x + (x < 0 ? -0.5f : 0.5f)); }
+DM_SLOW(param_text)
 int param_text(char *d, int engine, int id, int raw)
 {
     static const char *const mode[6] = { "ONE", "GATE", "LOOP", "<ONE", "<GATE", "<LOOP" }, *const ftype[6] = { "LP12", "LP24", "BP", "HP", "NOTCH", "OFF" };
@@ -135,6 +139,7 @@ int param_text(char *d, int engine, int id, int raw)
     *e = 0;
     return (int)(e - d);
 }
+DM_SLOW(secs)
 static char *secs(char *e, float v)
 {
     if (v < 0.01f) { e = num(e, rnd(v * 10000) / 10); *e++ = '.'; *e++ = (char)('0' + rnd(v * 10000) % 10); *e++ = 'm'; }
@@ -142,6 +147,7 @@ static char *secs(char *e, float v)
     else { int t = rnd(v * 10); e = num(e, t / 10); if (t < 100) { *e++ = '.'; *e++ = (char)('0' + t % 10); } *e++ = 's'; }
     return e;
 }
+DM_SLOW(fx_text)
 int fx_text(char *d, int id, int raw)
 {
     static const char *const tm[DLY_TIMES] = { "1/64", "1/32", "1/16T", "1/32.", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/4.", "1/2", "1/2.", "1BAR", "2BAR" };

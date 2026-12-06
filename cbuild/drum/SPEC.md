@@ -90,7 +90,7 @@ Each step of each track stores:
 - a **repeat**: the step's notes sound 1–8 times, evenly spread over ½, 1, 2 or 4 steps, with the velocity rising to the step's, level or falling from it. It follows the tempo, and every strike starts the sound and its envelopes again. The next step that plays on the track ends it;
 - one optional lock for each of the 48 parameters. There is no limit on the number of locks.
 
-A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings, swing and the lengths.
+A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings, swing, the lengths and, if it has one, its own tempo.
 
 ### 3.2 Timing
 
@@ -100,6 +100,7 @@ A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings,
 - On the first step after PLAY there is no earlier time, so a negative offset there plays at zero.
 - Swing (50–80%) delays every second step: at `s` percent by `(s − 50) / 50` of a step.
 - Tempo: 30.0–300.0 BPM from the internal clock, or USB MIDI clock (section 5).
+- **A pattern's own tempo.** A pattern may have a tempo of its own (SETUP, fader 3; OFF in every pattern made before it existed). It sets the tempo when the pattern starts: at PLAY, and when it follows another pattern or a song's row, from its first step on (at most one 32-frame block late). A pattern without one plays at whatever tempo is set. TEMPO, tapped or with the wheel, changes the tempo, and while the shown pattern has one of its own, that too. A pattern chosen while stopped brings its tempo at once. While the clock comes from USB MIDI the patterns' tempos are ignored. After a jump the top line shows the new tempo for a moment.
 
 ### 3.3 Polymetre
 
@@ -129,7 +130,11 @@ Each except `A:B` has an inverse (`!1ST`, `!FILL`, `!PRE`, `!NEI`). A step with 
 
 ### 3.6 Songs
 
-Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a mute mask.
+Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a mute mask. They are kept in the project's state.
+
+- **The SONG page** (FUNC + RHYTHM, again: back) shows a header line (the song's number; at the end LOOP or STOP) and five rows at a time: number, pattern, times, and the eight tracks' mutes. UP and DOWN choose the line, LEFT and RIGHT the field, the wheel its value.
+- The keys under the display: **ADD** puts in a row after the cursor with the pattern shown and the mutes of now, **SET** writes them into the row at the cursor, **DEL** (twice) takes it out. So a song is made by playing: choose a pattern, mute what should be quiet, ADD.
+- **PLAY** on the page plays the song from the row at the cursor. A row lasts its pattern's master length times its repeats (16 steps when the master length is infinite); tracks with their own lengths are not realigned between rows. A row's mutes apply at its first step, to the block. At the end the song loops or stops. Choosing a pattern while it plays leaves the song; STOP ends it.
 
 ## 4. Effects and routing
 
@@ -187,18 +192,23 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 
 ## 6. Samples and files
 
-- Card folders: `R8DRUM/SAMPLES/` (WAV files, one level of subfolders) and `R8DRUM/PROJECTS/`.
-- WAV files load as in the sampler app: 16, 24 or 32-bit integer or 32-bit float, converted to 16 bits.
-- A project uses up to 128 samples. Sample memory is 48 MB: about 9 minutes of mono at 44.1 kHz.
-- **Recording:** from inputs 1 and 2, or from the internal MAIN mix. Trim, normalise, assign to a track, save as a new WAV.
+- Card folders: `R8DRUM/SAMPLES/` (WAV files, in folders as deep as a path of 47 characters allows) and `R8DRUM/PROJECTS/`.
+- WAV files: mono or stereo, 8–96 kHz (played at their own rate), 16, 24 or 32-bit integer, 32-bit float, also in the extensible format; converted to 16 bits as they are read. 8-bit files are refused with a reason, as is anything else that is not read.
+- **Sample memory** is 48 MB: about 9 minutes of mono at 44.1 kHz. Slots 1–8 hold the built-in kit, slots 9–128 files and recordings. Each new sample goes after the last; a slot that no pattern, checkpoint or clipboard uses is let go when memory or slots run out, and the rest is moved together while the sequencer is stopped.
+- **The project names its samples** by their path in `R8DRUM/SAMPLES/`, and loads them when it is opened. A missing file is counted (`P01: 2 MISSING`); its name stays, so the file can come back.
+- **The SAMPLE page** (ON/OFF 1, again: back; its light shows it) has two views on the keys under the display.
+  - **CARD** lists a folder: subfolders first, then WAV files, by name, with their sizes. UP, DOWN and the wheel move, RIGHT goes into a folder, LEFT out. The file the cursor is moved to, or the first one of a folder just entered, is loaded onto the selected track after a quarter second's rest and heard once (while playing: in the beat). Opening the page or the CARD view tries nothing. Trying file after file reuses the memory of the last one tried. What is heard stays: leaving the page or the track keeps it, **EXIT** puts the track's sample from before back.
+  - **REC** records into a new slot of the selected track. Faders: length (1–64 steps at the tempo when it starts, or FREE until REC again or memory is full) and threshold. Lists: from (IN 1+2 as stereo, IN 1 or IN 2 as mono, MAIN: the line-out signal, for resampling), start (REC KEY: at once; LEVEL: the first frame over the threshold; BAR: the next bar of 16 steps while playing, on the frame its first step sounds), normalise (to −1 dB). REC starts or arms, again ends. The REC light blinks while it waits and is on while it records; the meters show what would be recorded (both inputs, or the main output's left and right for MAIN) and the threshold, and the seconds recorded so far appear under the lists.
+  - A recording becomes the track's sample with start and end at the ends; trimming is START and END, which can be locked. It is written to the card at once as `R8DRUM/SAMPLES/REC/RECnnn.WAV`. When the card cannot take it, it stays in memory only and the display says so.
+- **Monitoring:** ON/OFF 2 sends both inputs to both outputs, light on.
 - **Projects** are saved in place, by themselves. A project is one file, `R8DRUM/PROJECTS/Pnn.R8D`, created once at its full size (about 16 MB); after that only its own data blocks are overwritten, never the FAT or a directory. The first one is created when the user asks for it with the PROJECT key, not before.
-- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, MIDI assignment, later the sample names) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
+- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, the samples' names, the songs, the MIDI assignment; a state saved before these existed is read, and what it lacks is empty) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
 - **The PROJECT page** lists the projects. The wheel chooses, the keys under the display are LOAD, SAVE (with no project open: makes the first one from what is in memory) or COPY (goes on in a new project, the old one stays as it is), and NEW (empty patterns). LOAD and NEW need the sequencer stopped, and a second press when they would lose patterns that are only in memory.
 - **Where it stands:** `A1*` in the top line: not on the card, or not yet; `A1!`: the card does not take it, tried again every five seconds; `A1`: safe.
 - **When:** the pattern shown is summed a little at a time from the main loop. When the sum has changed and stayed the same for a moment, or for five seconds at most, the pattern is copied and the copy written in pieces of a few milliseconds, also while playing. Changing the pattern or the project, STOP looks at once instead of waiting; the power switch and `RELOAD` save everything before they go on.
 - **Checkpoints and undo:** RHYTHM + F4 keeps the pattern as it is now; RHYTHM + F3 goes back to that at once, also while playing, so that it can be used to break something for eight bars and return. Nothing asks first: RHYTHM + F2 takes it back, and again brings it back. The same key undoes clearing and pasting a pattern or a track, loading the demo, quantizing and a checkpoint made by mistake: one step, the last of them. Checkpoints work without a project, from memory; with one they are kept on the card too, in copies of their own.
 - **Safety:** before each save the card is mounted again, the file is found by name, mapped, and its first block is compared with the project number, in case another card has been put in. Nothing is written while a computer holds the card. At start the project opened last is loaded (a counter in the states).
-- The USB key shows the card to the computer, as in the other apps. Loading and saving are refused while the computer holds the card.
+- The USB key shows the card to the computer, writable, so that samples can be copied onto it (the other apps show it read-only). Nothing on the card is read or written while the computer holds it: loading, saving, the sample list and recordings wait or say so.
 
 ## 7. Panel
 
@@ -242,9 +252,12 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | FUNC + TEMPO | Metronome on and off |
 | PROJECT | The PROJECT page, and back (section 6) |
 | RHYTHM + F4, F3, F2 | Keep a checkpoint of the pattern, go back to it, undo (section 6) |
-| TOOL | The SETUP page, and back: swing, quantize strength, master length, pad response, clock in and out, the track's notes to MIDI, metronome level, headphone jack |
-| ON/OFF 1, 2 | Sample recording page; input monitoring |
-| TEMPO | Tap tempo. Held, with the wheel: BPM |
+| TOOL | The SETUP page, and back: swing, quantize strength, the pattern's own tempo, master length, pad response, clock in and out, the track's notes to MIDI, metronome level, headphone jack |
+| ON/OFF 1 | The SAMPLE page, and back: samples from the card, recording (section 6) |
+| ON/OFF 2 | Input monitoring on and off |
+| EXIT | On the SAMPLE page: put back the sample the track had before the one being tried |
+| FUNC + RHYTHM | The SONG page, and back (section 3.6). PLAY on it plays the song |
+| TEMPO | Tap tempo. Held, with the wheel: BPM. Both also change the pattern's own tempo, if it has one (section 3.2) |
 | Footswitch | Play/stop |
 | USB | Show the card to the computer |
 
@@ -261,7 +274,8 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | FX | Route, choke group | Drive, bit depth, rate reduction, chorus, delay, reverb sends, –, – |
 | LFO | Destination, wave, trigger mode, tempo sync | Speed, depth, start phase, fade in, –, –, –, – |
 | STEP (ENTER) | Condition; after the repeat fader: the steps it is spread over | Probability, length, repeat, repeat ramp, velocity, note pitch, –, – |
-| SETUP (TOOL) | Master length, pad response, clock in, clock out, notes to MIDI, metronome, headphone jack | Swing, quantize strength, –, –, –, –, –, – |
+| SAMPLE: REC | From, start, normalise | Length, threshold, –, –, –, –, –, – |
+| SETUP (TOOL) | Master length, pad response, clock in, clock out, notes to MIDI, metronome, headphone jack | Swing, quantize strength, pattern tempo (bottom: OFF), –, –, –, –, – |
 | EFFECT: chorus | – | Speed, depth, feedback, width, low cut, –, to reverb, level |
 | delay | Time, stereo or ping-pong | Feedback, width, –, –, low cut, high cut, to reverb, level |
 | reverb | – | Decay, size, pre-delay, modulation, low cut, high cut, –, level |
@@ -310,11 +324,11 @@ The display is a map of the controls: what stands over a fader belongs to it, an
 
 | Level | Trigger | Work |
 | --- | --- | --- |
-| High | Timer 1, 8 kHz | Refill the McASP write FIFO from the output ring, drain the read FIFO, poll the panel UART, request a render when the ring has room |
-| Low | Raised by software | Render one 32-frame block: sequencer, voices, effects, buses. The high level can interrupt it |
+| High | Timer 1, 8 kHz | Refill the McASP write FIFO from the output ring, move the read FIFO's frames into an input ring, poll the panel UART, request a render when the ring has room |
+| Low | Raised by software | Render one 32-frame block: sequencer, voices, effects, buses; then take a block of input when 32 frames are there, for the meters, monitoring and recording (`rec.c`), which writes after the limiter. The high level can interrupt it |
 | Main loop | – | Display, LEDs, keys, files, USB, Forth |
 
-The McASP start-up, channel alignment and underrun recovery are the sampler app's (`cbuild/sampler/looper.c`), unchanged. The LED messages go out from the main loop without blocking.
+The McASP start-up, channel alignment and underrun recovery are the sampler app's (`cbuild/sampler/looper.c`), unchanged; so is the receiver's set-up, as the stock firmware leaves it. The input waits until a whole block has arrived before it is taken, which gives it a cushion of up to one block once, at the start. An overrun of the read FIFO restarts the receiver (`REC-STAT` counts it). The LED messages go out from the main loop without blocking.
 
 The path from a pad message to the sound is about 2 ms by design (one to two blocks plus the FIFO), without the panel processor's own scan time.
 
@@ -328,10 +342,10 @@ The app sets the audio clock to 44.1 kHz when it starts: the stock firmware leav
 | `0xC0000000`, 1 MB (`.ddrtext`, `.ddrdata`, `.ddrbss`) | User interface, files, parameter names, Forth |
 | `0xC0400000`, 4 MB | Patterns |
 | `0xC0800000`, 4 MB | Their checkpoints |
-| `0xC0C00000`, 4 MB | Save snapshot, effect delay lines |
+| `0xC0C00000`, 4 MB | Save snapshot, effect delay lines (to `0xC0EC8000`); at `0xC0FF0000` the sample names kept over `RELOAD` |
 | `0xC1000000`, 48 MB | Samples |
 
-`RELOAD` keeps the memory. Without a project, or when saving it failed, stopping the app leaves a checksum, the tempo and the pattern's number at `0xC0FFFFE0`, and the next start keeps the 64 patterns if they match. With everything saved it reads the project from the card.
+`RELOAD` keeps the memory. Without a project, or when saving it failed, stopping the app leaves a checksum, the tempo and the pattern's number at `0xC0FFFFE0`, and the next start keeps the 64 patterns if they match, and loads the samples they had from the card again. With everything saved it reads the project from the card.
 
 ### 8.3 CPU budget
 
@@ -362,7 +376,9 @@ The engine is portable C with no R8 code, so the same files build for the R8 and
 | `control.[ch]` | What joins the panel, MIDI and the engine: clock, pads, transport |
 | `audio.c`, `vectors.asm` | McASP and the two interrupt levels |
 | `ui.[ch]`, `gfx.[ch]` | The panel and the pages; drawing |
-| `project.[ch]`, `card.c` | Projects and how they are saved |
+| `project.[ch]`, `card.c` | Projects and how they are saved; the card's sample folders |
+| `pool.[ch]` | Sample memory and slots, WAV files |
+| `rec.[ch]` | Recording and monitoring the inputs, in the audio interrupt |
 | `kit.[ch]`, `main.c` | The built-in sounds and the demo; core hooks, Forth words for diagnosis |
 | `host.c`, `test_*.c` | Rendering and unit tests on a computer |
 

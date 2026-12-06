@@ -9,6 +9,7 @@ void audio_stop(void);                              /* fades out, interrupts off
 extern volatile u32 au_ints, au_blocks, au_underruns, au_late, au_fixes;   /* late: the ring ran empty */
 extern volatile u32 au_hi_max, au_hi_sum, au_lo_max, au_lo_sum;            /* cycles: longest and total; lo without hi */
 extern volatile u32 au_notes;                       /* notes started */
+extern volatile u32 au_in_overruns, au_rx_fixes;    /* input: the receiver fell behind and was restarted; a frame was realigned */
 extern volatile int au_running;
 extern u8 au_fader_master;                          /* MASTER as last applied */
 #endif

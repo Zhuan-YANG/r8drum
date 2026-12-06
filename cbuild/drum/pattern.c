@@ -1,6 +1,7 @@
 #include "pattern.h"
 #include "params.h"
 
+DM_SLOW(step_clear)
 void step_clear(step_t *s)
 {
     for (int i = 0; i < DM_NOTES; i++) { s->n[i].pitch = 0; s->n[i].vel = 0; s->n[i].micro = 0; s->n[i].len = 0; }
@@ -17,12 +18,14 @@ int step_add(step_t *s, int pitch, int vel, int micro, int len)
     s->n[k].pitch = (s8)pitch; s->n[k].micro = (s8)micro; s->n[k].len = (u8)len; s->n[k].vel = (u8)vel;      /* vel last: the audio interrupt may read at any time */
     return k;
 }
+DM_SLOW(step_locks)
 int step_locks(const step_t *s)
 {
     int n = 0;
     for (int i = 0; i < DM_PARAMS; i++) n += s->lock[i] != LOCK_NONE;
     return n;
 }
+DM_SLOW(pattern_clear)
 void pattern_clear(pattern_t *p)
 {
     p->master = 0; p->swing = 50;

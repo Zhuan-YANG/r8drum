@@ -66,6 +66,8 @@ class R8:
         subprocess.run([os.path.join(HERE, 'out', 'midiio'), 'send', 'R8DRUM', '10', 'CF%02X' % n], check=True); time.sleep(0.3)
         if self.stat().get('pattern') != n: sys.exit('the R8 did not change to that pattern: ' + self.header())
     def __enter__(self):
+        top = self.header()                          # the tests press the keys under the display: on the SONG page the first one adds a row
+        if not re.match(r'^[A-H][1-8][*!]?\|T[1-8] .*\|\d+\.\d$', top): sys.exit('put the R8 on a track page first (its top line ends with the tempo), not: ' + top)
         h = self.stat(); self.was = (h['pattern'], h['tempo'])
         if h['playing']: sys.exit('the R8 is playing: stop it first')
         m = re.search(r'FADERS\D*((?:\d+\s+){8}(\d+))', self('FADERS')); self.master = int(m.group(2)) if m else 100

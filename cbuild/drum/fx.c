@@ -19,6 +19,7 @@ void fx_quiet(fx_t *x)
     for (int i = 0; i < SENDS; i++) x->idle[i] = 1 << 20;    /* empty: asleep */
     x->dlp[0] = x->dlp[1] = x->dhp[0] = x->dhp[1] = 0.0f; x->chp = 0.0f; x->seen_bpm = 0; x->seen[0] = 0xFFFF;
 }
+DM_SLOW(fx_init)
 void fx_init(fx_t *x, float *mem, float fs)
 {
     x->fs = fs; x->rv.mem = mem; x->dl[0] = mem + RV_MEM; x->dl[1] = x->dl[0] + DLY_LEN; x->ch[0] = x->dl[1] + DLY_LEN; x->ch[1] = x->ch[0] + CHO_LEN;

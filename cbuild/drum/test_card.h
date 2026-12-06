@@ -1,6 +1,8 @@
 /* A card for the tests of projects and of the panel: it can lose power, be pulled out, be exchanged and be used by a computer. */
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <stdio.h>
 /* ---- the card: files of blocks. A write is taken at once and programmed some calls later; power can go at any block */
 typedef struct { char name[PJ_NAME]; u8 *b; u32 n; } file_t;
 static file_t F[8]; static int nf, cur_f = -1, present = 1, host; static long writes, cut = -1; static int dead;
@@ -36,3 +38,42 @@ int pio_write(u32 b, u32 n, const void *s)
 }
 int pio_busy(void) { if (!present) return -1; if (pending) { if (rnd() % 3) return 1; program(); } return 0; }
 
+
+/* ---- sample files in R8DRUM/SAMPLES (pool.h): paths with folders, as the card has them */
+#include "pool.h"
+static struct { char p[96]; u8 *b; u32 n; } SF[64]; static int nsf;
+static void put_file(const char *p, const void *d, u32 n) { strcpy(SF[nsf].p, p); SF[nsf].b = malloc(n); memcpy(SF[nsf].b, d, n); SF[nsf].n = n; nsf++; }
+static int wav_name(const char *n) { size_t k = strlen(n); return k > 4 && !strcasecmp(n + k - 4, ".WAV"); }
+static int ent_before(const sio_ent *a, const sio_ent *b) { return a->dir != b->dir ? a->dir : strcasecmp(a->name, b->name) < 0; }
+int sio_list(const char *folder, sio_ent *e, int max)
+{
+    if (!present || host) return -PJ_NOCARD;
+    size_t fl = strlen(folder); int k = 0;
+    for (int i = 0; i < nsf; i++) {
+        const char *p = SF[i].p;
+        if (fl && (strncasecmp(p, folder, fl) || p[fl] != '/')) continue;
+        p += fl ? fl + 1 : 0;
+        const char *sl = strchr(p, '/'); sio_ent x; memset(&x, 0, sizeof x);
+        if (sl) { memcpy(x.name, p, (size_t)(sl - p)); x.dir = 1; } else { if (!wav_name(p)) continue; strcpy(x.name, p); x.size = SF[i].n; }
+        snprintf(x.n83, sizeof x.n83, "%.8s", x.name);
+        int dup = 0; for (int j = 0; j < k; j++) dup |= !strcmp(e[j].name, x.name); if (dup || k == max) continue;
+        int j = k++; while (j && ent_before(&x, &e[j - 1])) { e[j] = e[j - 1]; j--; } e[j] = x;
+    }
+    return k;
+}
+int sio_read(const char *p, void *d, u32 max, u32 *got, void (*poll)(int))
+{
+    if (!present || host) return PJ_NOCARD;
+    for (int i = 0; i < nsf; i++) if (!strcasecmp(SF[i].p, p)) { if (SF[i].n > max) return PJ_FULL; memcpy(d, SF[i].b, SF[i].n); *got = SF[i].n; if (poll) poll(100); return PJ_OK; }
+    return PJ_NOFILE;
+}
+int sio_new(const char *folder, char *path, const void *buf, u32 size)
+{
+    if (!present || host) return PJ_NOCARD;
+    for (int n = 1; n < 1000; n++) {
+        char p[96]; snprintf(p, sizeof p, "%s/REC%03d.WAV", folder, n); int used = 0;
+        for (int i = 0; i < nsf; i++) used |= !strcasecmp(SF[i].p, p);
+        if (!used) { put_file(p, buf, size); strcpy(path, p); return PJ_OK; }
+    }
+    return PJ_FULL;
+}

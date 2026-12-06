@@ -1,0 +1,137 @@
+piece 4 Trap
+about Trap at 140, felt at half the speed: the snare on beat three, an 808 bass that slides between its notes and is cut off by the kick, and hi-hats that stutter in rolls of two, three, six and eight, faster and slower, higher and lower.
+about Over it a bell melody in C minor and a low choir. You play the 808 yourself for four bars, and FILL turns the hats and the claps into a roll.
+
+pattern B5
+tempo 140
+swing 50
+master 32
+
+track 1 Kick
+sample BD PUNCH
+set LEVEL=114 CHOKE=2 DEC=300m SUS=0
+len 32
+grid x.........x.....x......x..x.....
+
+track 2 808
+fm KICK
+set A.DEC=40m PENV=+12 PDEC=35m DEC=1.4s SUS=0 REL=80m DRIVE=40 TYPE=LP24 CUTOF=1.8k CHOKE=2 LEVEL=112
+len 32
+step 1 n=0:120
+step 8 n=0:84
+step 11 n=0:110
+step 15 n=3:100 PENV=-7 PDEC=160m                  # slides up into E flat
+step 17 n=-4:120
+step 24 n=-4:84
+step 27 n=-2:110
+step 31 n=-5:100 PENV=+5 PDEC=220m                 # slides down from C to G
+
+track 3 Clap
+sample CLAP
+set LEVEL=114 REVRB=40 TUNE=-1
+grid ........x.......
+step 16 n=0:60 cond=FILL rep=4 span=1 ramp=+80
+step 13 n=0:50 cond=FILL rep=3 span=2 ramp=+60
+
+track 4 Hats
+sample HH CLOSED
+set LEVEL=104 DEC=60m SUS=0 CHOKE=1 PAN=6R VEL=70
+len 32
+grid x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
+step 7 rep=2 span=1                                # a double
+step 12 rep=3 span=2 TUNE=+2                       # triplets, higher
+step 15 rep=4 span=1 ramp=-60 TUNE=-3              # a fast four, dying away, lower
+step 23 rep=2 span=1
+step 25 rep=6 span=4 ramp=+70                      # a beat of triplet sixteenths, rising
+step 31 rep=8 span=1/2 ramp=+50 TUNE=+5            # a zip
+step 29 cond=1:2 rep=3 span=1
+
+track 5 Open hat
+sample HH OPEN
+set LEVEL=98 DEC=300m SUS=0 CHOKE=1 PAN=6R
+len 32
+grid ..............x...........x.....
+
+track 6 Bell
+fm BELL
+set LEVEL=84 PAN=15L DELAY=40 REVRB=30 DEC=900m SUS=0
+len 32
+step 1 n=7:96
+step 4 n=3:80
+step 7 n=0:84
+step 9 n=2:90
+step 11 n=3:86
+step 14 n=-2:80
+step 17 n=7:96
+step 20 n=8:84
+step 23 n=7:80
+step 25 n=3:90
+step 27 n=2:84 cond=1:2
+step 27 n=5:84 cond=2:2
+step 30 n=0:80
+
+track 7 Choir
+sample VOX OO
+set MODE=GATE SRC.FADE=5 ATK=350m REL=600m TYPE=LP12 CUTOF=2.4k VCE=POLY LEVEL=84 PAN=10R REVRB=60 CHORS=30
+len 32
+step 1 n=0:80:0:62 n=3:76:0:62 n=7:74:0:62           # C minor
+step 17 n=-4:80:0:62 n=0:76:0:62 n=3:74:0:62         # A flat major
+
+track 8 Roll (only with FILL)
+sample RIM
+set LEVEL=100 PAN=20L REVRB=20
+step 9-16 n=0:70 cond=FILL rep=2 span=1 ramp=+40
+step 13-16 cond=FILL TUNE=+4
+
+fx DLY.TIME=1/4T DLY.FB=40 DLY.HI=4k REV.DEC=2.6s REV.SIZE=75 REV.LEV=100
+fx CHO.SPD=0.25 CHO.DEP=50
+fx CMP.THR=-16 CMP.RAT=3 CMP.ATK=5m CMP.REL=150m CMP.KEY=MAIN
+
+song
+row B5 4 1,2,3,4,5,8
+row B5 2 1,2,3,5,8
+row B5 2 1,2,5,8
+row B5 8 8
+row B5 2 1,2,3,4,5,8
+row B5 8 8
+row B5 2 1,2,5,6,7,8
+row B5 2 1,2,3,4,5,6,7,8
+
+score
+1 mute 1,2,3,4,5,8 | Before PLAY: only the bell and the choir.
+1 play | The bell melody and a low choir: C minor, A flat.
+9 mute 4 | The hats, stuttering: every roll is one step with a repeat.
+13 mute 3 | The clap, on beat three: the beat feels half as fast as the tempo.
+17 mute 1,2,5 | Kick and 808. The 808 slides into some of its notes, and the kick cuts its tail.
+23:4 fill 25 | FILL: the claps double, a rim roll comes in.
+27:4 fill 29 | Again.
+32:3 keys 2 MINOR | Get ready: the pads become the 808, C minor. Pad 1 is C.
+32:4 mute 2 | Mute the 808 pattern: from the next bar the 808 is yours for four bars.
+33 hit 1 120 6
+33:2:3 hit 1 90 2
+33:3:3 hit 1 110 5
+33:4:3 hit 3 100 2
+34 hit 6 120 6
+34:2:3 hit 6 90 2
+34:3:3 hit 7 110 6
+35 hit 1 120 6
+35:2:3 hit 1 90 2
+35:3:3 hit 1 110 3
+35:4 hit 3 100 2
+35:4:3 hit 4 100 2
+36 hit 6 120 4
+36:2 hit 5 110 4
+36:3 hit 4 100 4
+36:4 hit 3 90 4
+37 keys off
+37:2 mute 2 | The 808 pattern back.
+41 mute 1,2,3,4,5 | Break: only the bell and the choir.
+44:4 stop | Stop on the last beat: a beat of silence ...
+44:4:3 mute 1,2,3,4,5 | ... unmute while it is stopped ...
+45 play | ... and PLAY on the one: everything at once, from the top of the pattern.
+55:4 fill 57 | FILL.
+63:4 fill 65 | FILL.
+65 mute 6,7 | Bell and choir leave.
+69 mute 3,4,5 | Only kick and 808.
+72:4 stop
+73 end

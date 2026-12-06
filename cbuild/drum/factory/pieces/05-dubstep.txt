@@ -1,0 +1,112 @@
+piece 5 Dubstep
+about Dubstep at 140, half time: the snare on beat three with a long, late reverb, a sub bass alone at the bottom, and a wobble bass whose filter is opened and closed by an LFO that starts again with every note, at a speed locked step by step.
+about In the break, a click only you hear in the headphones keeps the time; a stop and a PLAY make the silence before the drop.
+
+pattern C1
+tempo 140
+swing 50
+master 32
+
+track 1 Kick
+sample BD DEEP
+set LEVEL=106 DEC=500m SUS=0 DRIVE=10
+grid x.........x.....
+step 15 n=0:90 cond=2:2
+
+track 2 Sub (line out only)
+engine fm
+set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO ROUTE=MAIN LEVEL=78
+len 32
+step 1 n=-19:110:0:32
+step 11 n=-19:100:0:20
+step 17 n=-23:110:0:32
+step 27 n=-16:100:0:20
+
+track 3 Snare
+sample SD FAT
+set LEVEL=104 REVRB=45 DEC=600m SUS=0
+len 32
+step 1-7/2 n=0:45 cond=FILL rep=2 span=1 ramp=+40          # the roll, only while FILL is held
+step 10-16 n=0:60 cond=FILL rep=2 span=1 ramp=+50
+step 17-24 n=0:75 cond=FILL rep=4 span=1 ramp=+60 TUNE=+2
+step 26-32 n=0:90 cond=FILL rep=8 span=1 ramp=+80 TUNE=+5
+step 9 25 n=0:110                                # the backbone, also inside the roll
+step 25 REVRB=100                                # the last snare of the two bars into the full reverb
+
+track 4 Hats
+sample HH CLOSED
+set LEVEL=100 DEC=70m SUS=0 PAN=10R VEL=60
+grid ..x...x.x.x...x.
+step 13 n=0:80 rep=3 span=2
+step 16 n=0:60 cond=1:4 rep=4 span=1/2 ramp=-80
+
+track 5 Wobble
+engine fm
+set ALGO=3 RATC=0.5 RATA=0.5 RATB=1 DETUN=12 FDBK=40 LEVA=75 LEVB=55 A.END=100 B.END=80
+set TYPE=LP24 CUTOF=350 RESO=55 DRIVE=50 ATK=2m SUS=100 REL=30m VCE=MONO LEVEL=96
+set DEST=CUTOF DEPTH=+55 WAVE=TRI TRIG=TRIG SYNC=ON SPEED=4st
+len 32
+step 1 n=-7:110:0:16 SPEED=4st
+step 5 n=-7:100:0:14 SPEED=2st
+step 11 n=-7:110:0:8 SPEED=1st
+step 13 n=-4:110:0:12 SPEED=3st
+step 17 n=-11:110:0:16 SPEED=8st
+step 21 n=-11:100:0:8 SPEED=1.5st
+step 27 n=-9:110:0:8 SPEED=1st WAVE=SQR
+step 29 n=-7:110:0:12 SPEED=6st
+
+track 6 Pad
+fm PAD
+set CUTOF=1.4k LEVEL=68 REVRB=50 CHORS=40
+len 32
+step 1 n=-7:80:0:62 n=-4:76:0:62 n=0:74:0:62        # F minor
+step 17 n=-11:80:0:62 n=-7:76:0:62 n=-4:74:0:62     # D flat major
+
+track 7 Crash
+sample CRASH
+set LEVEL=92 REVRB=30 PAN=15L
+step 1 n=0:110 cond=1ST                          # only on the first time round after PLAY
+
+track 8 Click (headphones only)
+sample WOOD
+set ROUTE=PHONE LEVEL=110
+grid x...x...x...x...
+step 1 TUNE=+7
+
+fx REV.DEC=3.8s REV.SIZE=85 REV.PRE=70m REV.HI=45 REV.LO=150 REV.LEV=100
+fx DLY.TIME=1/8. DLY.FB=40
+fx CHO.SPD=0.2 CHO.DEP=50
+fx CMP.THR=-14 CMP.RAT=4 CMP.ATK=3m CMP.REL=120m CMP.KEY=T1
+
+song
+row C1 2 1,2,3,4,5,7,8
+row C1 2 1,2,3,5,7,8
+row C1 2 1,2,5,7,8
+row C1 2 2,5,7,8
+row C1 8 8
+row C1 4 1,2,3,4,5,7,8
+row C1 10 8
+row C1 2 1,2,3,4,8
+row C1 4 1,2,3,4,5,7,8
+
+score
+1 mute 1,2,3,4,5,7,8 | Before PLAY: only the pad. The click on track 8 is muted too.
+1 play | F minor, D flat: a dark pad.
+5 mute 4 | Hats, sparse.
+9 mute 3 | The snare on beat three: half time. Its reverb starts 70 ms late, so the hit stays dry and the room comes after.
+13 mute 1 | The kick.
+15:4 fill 17 | FILL: the snare rolls, faster and higher, to the drop.
+17 mute 2,5 | The drop. The sub alone below 60 Hz; the wobble above it. Each note starts the LFO again, and each step has its own LFO speed.
+25 ride 5 RESO 55 85 33 | More resonance: the wobble growls.
+33 mute 1,2,3,4,5,8 | Break: only the pad, and in your headphones a click on every beat (track 8 goes to PHONES only, the audience does not hear it).
+39 mute 3 | The snare back ...
+39:2 fill 40:4 | ... and FILL rolls it up, faster and higher.
+40:4 stop | STOP on the last beat: silence.
+40:4:3 mute 1,2,4,5,8 | While it is stopped, unmute the drums and the wobble, mute the click ...
+41 play | ... and PLAY on the one: the drop, from the top, and the crash comes with it, because the first time round it plays.
+49 ride 5 CUTOF 350 900 57 | Open the wobble's filter: brighter, nastier.
+57 ride 5 CUTOF 900 350 61 | And close it.
+61 mute 2,5 | Sub and wobble out.
+65 mute 1,3,4 | Only the pad.
+71:4 stop
+72 end

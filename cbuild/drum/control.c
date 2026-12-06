@@ -1,7 +1,8 @@
 #include "control.h"
 #include "dmath.h"
 
-enum { C_ON, C_OFF, C_PLAY, C_STOP, C_CONT, C_TEMPO, C_SILENCE, C_TICK, C_START, C_SPP };
+enum { C_ON, C_OFF, C_PLAY, C_STOP, C_CONT, C_TEMPO, C_SILENCE, C_TICK, C_START, C_SPP, C_SONG };
+static struct { const pattern_t *pats; const song_row_t *rows; int n, loop; } song;
 #define QN 256
 static volatile struct { u32 w, t; } q[QN];         /* w: op, a, b, c as bytes; t: an argument */
 static volatile u32 qw, qr;
@@ -23,6 +24,7 @@ static void put(int op, int a, int b, int c, u32 t)
 void ctl_on(int trk, int note, int pitch, int vel) { put(C_ON, trk, note, pitch, (u32)vel); }
 void ctl_off(int trk, int note) { put(C_OFF, trk, note, 0, 0); }
 void ctl_play(void) { put(C_PLAY, 0, 0, 0, 0); }
+void ctl_song(const pattern_t *pats, const song_row_t *rows, int n, int loop, int from) { song.pats = pats; song.rows = rows; song.n = n; song.loop = loop; put(C_SONG, from, 0, 0, 0); }
 void ctl_stop(void) { put(C_STOP, 0, 0, 0, 0); }
 void ctl_continue(void) { put(C_CONT, 0, 0, 0, 0); }
 void ctl_tempo(u32 bpm10) { put(C_TEMPO, 0, 0, 0, bpm10 < 300 ? 300 : bpm10 > 3000 ? 3000 : bpm10); }
@@ -41,6 +43,7 @@ int ctl_pad(int v)
 }
 
 /* ---- MIDI in (main loop) */
+DM_SLOW(ctl_midi_in)
 void ctl_midi_in(u32 p)
 {
     int st = (int)(p >> 8 & 0xFF), d1 = (int)(p >> 16 & 0x7F), d2 = (int)(p >> 24 & 0x7F), ch = st & 15, cin = (int)(p & 15);
@@ -127,7 +130,7 @@ static void offs_run(int all)
 static struct { int armed; u32 n; s32 base; u32 est, last; float per; u32 m; int off; } s;       /* base: ticks at which step 0 lies; m: ticks since the filter started; off: how many in a row were late (+), early (-) */
 static void tempo_from(float per256)                /* frames * 256 per tick */
 {
-    ctl_bpm10 = (u32)(s32)(60.0f * 10.0f / 24.0f * 256.0f * (float)E->fs * dm_rcp(per256) + 0.5f);
+    ctl_bpm10 = E->seq.bpm10 = (u32)(s32)(60.0f * 10.0f / 24.0f * 256.0f * (float)E->fs * dm_rcp(per256) + 0.5f);       /* kept when the clock goes */
 }
 static void tick(u32 t)
 {
@@ -180,6 +183,7 @@ static void clock_out(void)
     else { u64 x = (u64)idle_frac + (E->seq.inc * DM_BLK * 6 >> 16); idle_frac = (u32)x & 0xFFFFFF; t = last_tick + (u32)(x >> 24); }
     while (last_tick != t) { out(15, 0xF8, 0, 0); last_tick++; }
 }
+DM_SLOW(ctl_init)
 void ctl_init(engine_t *e, u32 bpm10)
 {
     E = e; e->note_out = note_out; ctl_keys.mode = PADS_TRACKS; ctl_pc = -1;
@@ -204,6 +208,7 @@ void ctl_block(void)
         case C_ON: eng_on(E, a, b, c, (int)t, 0); break;
         case C_OFF: eng_off(E, a, b); break;
         case C_PLAY: play(); break;
+        case C_SONG: if (E->pat) { seq_song(&E->seq, song.pats, song.rows, song.n, song.loop, a); last_tick = (u32)((E->seq.now * 6) >> 40) - 1; if (ctl_cfg.clk_out && !ctl_cfg.clk_in) out(15, 0xFA, 0, 0); } break;
         case C_STOP:
             if (E->seq.running) { seq_stop(&E->seq); offs_run(1); if (ctl_cfg.clk_out && !ctl_cfg.clk_in) out(15, 0xFC, 0, 0); } else if (!a) eng_silence(E, -1);
             if (s.armed) s.armed = 0;
@@ -213,14 +218,16 @@ void ctl_block(void)
             if (E->seq.pat) { E->seq.running = 1; if (ctl_cfg.clk_in) { s.armed = 2; s.base = (s32)s.n - (s32)((E->seq.now - SEQ_ONE) * 6 >> 40); } else if (ctl_cfg.clk_out) out(15, 0xFB, 0, 0); }
             else play();
             break;
-        case C_TEMPO: if (!ctl_cfg.clk_in) { ctl_bpm10 = t; seq_tempo(&E->seq, t); } break;
+        case C_TEMPO: if (!ctl_cfg.clk_in) seq_tempo(&E->seq, t); break;
         case C_SILENCE: eng_silence(E, a); break;
         case C_TICK: tick(t); break;
         case C_START: if (E->pat) { seq_stop(&E->seq); s.armed = 1; } break;
         case C_SPP: break;                          /* Song Position: with songs (milestone 6); Continue resumes where we stopped */
         }
     }
-    if (ctl_cfg.clk_in) follow();
+    if (E->seq.ended == 1) { E->seq.ended = 2; offs_run(1); if (ctl_cfg.clk_out && !ctl_cfg.clk_in) out(15, 0xFC, 0, 0); }      /* a song came to its end (2: for the main loop) */
+    E->seq.follow = ctl_cfg.clk_in;
+    if (ctl_cfg.clk_in) follow(); else ctl_bpm10 = E->seq.bpm10;          /* set, or a pattern's own */
     E->bpm10 = ctl_bpm10;                           /* the delay goes by it */
     clock_out();
     offs_run(0);

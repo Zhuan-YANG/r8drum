@@ -1,13 +1,14 @@
 // The whole instrument runs here, in the audio thread: the engine, the panel's logic, the LCD and the card. The page only sends what the hands
 // do and shows what comes back (js/machine.js has the other end).
-import { Disk } from './disk.js';
+import { Disk, SAMPLES } from './disk.js';
 const INFO_N = 13;                                          // the INFO_ of c/web.h, as js/machine.js names them
 
 class Drum extends AudioWorkletProcessor {
   constructor({ processorOptions: o }) {
     super();
     this.disk = new Disk({ changed: (name, blocks, i, data) => this.port.postMessage({ t: 'piece', name, blocks, i, data }, [data.buffer]) });
-    for (const [name, blocks, pieces] of o.files || []) this.disk.add(name, blocks, pieces);
+    for (const [name, blocks, pieces] of o.files || [])
+      if (name.startsWith(SAMPLES)) this.disk.wavs.set(name.slice(SAMPLES.length), pieces[0][1]); else this.disk.add(name, blocks, pieces);
     // the bytes are sent, not the module: not every browser can send those into a worklet
     this.x = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), { env: this.disk.imports() }).exports;
     this.disk.attach(this.x.memory);

@@ -1,26 +1,55 @@
 #include "seq.h"
 #define HALF (SEQ_ONE / 2)
 
+DM_SLOW(seq_init)
 void seq_init(seq_t *s, u32 fs, u32 seed)
 {
     s->pat = s->next = 0; s->now = s->start = SEQ_ONE; s->k = 0;
     s->running = s->fill = 0; s->fs = fs; s->rng = seed ? seed : 1;
-    s->nq = 0; s->ord = s->dropped = 0;
+    s->nq = 0; s->ord = s->dropped = 0; s->song = 0; s->end_at = 0; s->ended = s->mute_due = s->mute_now = 0;
+    s->follow = s->tempo_due = 0; s->jumps = 0;
     for (int t = 0; t < DM_TRACKS; t++) { s->pass[t] = ~0u; s->res[t] = 0; }
     seq_tempo(s, 1200);
 }
 /* 4 steps per beat: steps per frame = 4 * bpm / (60 * fs) = bpm10 / (150 * fs) */
-void seq_tempo(seq_t *s, u32 bpm10) { s->inc = ((u64)bpm10 << 40) / (150ull * s->fs); }
+void seq_tempo(seq_t *s, u32 bpm10) { s->bpm10 = bpm10; s->inc = ((u64)bpm10 << 40) / (150ull * s->fs); }
+static u32 own_tempo(const seq_t *s, const pattern_t *p)        /* 0: none, or an outside clock rules */
+{
+    u32 b = pattern_tempo(p);
+    return !b || s->follow ? 0 : b < 300 ? 300 : b > 3000 ? 3000 : b;
+}
 
 static void fresh(seq_t *s) { for (int t = 0; t < DM_TRACKS; t++) { s->pass[t] = ~0u; s->res[t] = 0; } }
 void seq_play(seq_t *s, const pattern_t *p)
 {
     s->pat = p; s->next = 0; s->now = s->start = SEQ_ONE; s->k = 0; s->nq = 0;     /* 1, so that "half a step earlier" exists */
+    s->song = 0; s->end_at = 0; s->mute_due = 0; s->tempo_due = 0;
+    u32 b = own_tempo(s, p);
+    if (b && b != s->bpm10) { seq_tempo(s, b); s->jumps++; }
     fresh(s);
     s->running = 1;
 }
-void seq_stop(seq_t *s) { s->running = 0; s->nq = 0; s->next = 0; }
-void seq_queue(seq_t *s, const pattern_t *p) { s->next = p; }
+void seq_stop(seq_t *s) { s->running = 0; s->nq = 0; s->next = 0; s->tempo_due = 0; }
+void seq_queue(seq_t *s, const pattern_t *p) { s->song = 0; s->next = p; }
+static u32 times(const song_row_t *r) { return r->times ? r->times : 1; }
+void seq_song(seq_t *s, const pattern_t *pats, const song_row_t *rows, int n, int loop, int from)
+{
+    if (n <= 0) return;
+    if (from < 0 || from >= n) from = 0;
+    seq_play(s, pats + rows[from].pat);
+    s->pats = pats; s->song_n = n; s->song_loop = loop; s->row = from; s->left = times(&rows[from]) - 1;
+    s->mute_new = rows[from].mute; s->mute_at = SEQ_ONE; s->mute_due = 1;
+    s->song = rows;
+}
+static void song_round(seq_t *s)                        /* a round of the row is over: it again, or the next row */
+{
+    if (s->left) { s->left--; return; }
+    int r = s->row + 1;
+    if (r >= s->song_n) { if (!s->song_loop) { s->end_at = s->start + ((u64)s->k << 40); return; } r = 0; }
+    s->row = r; s->left = times(&s->song[r]) - 1;
+    s->next = s->pats + s->song[r].pat;
+    s->mute_new = s->song[r].mute; s->mute_at = s->start + ((u64)s->k << 40); s->mute_due = 1;
+}
 
 static u32 rnd(seq_t *s) { u32 x = s->rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return s->rng = x; }
 
@@ -56,9 +85,14 @@ static u8 ramp(int vel, int r, int i, int n)            /* the velocity of strik
 static void eval_step(seq_t *s)                         /* step k of every track; moves on to the next round or pattern */
 {
     u32 m = s->pat->master;
+    if (s->song && s->k && (m ? s->k >= m : !(s->k & 15))) { song_round(s); if (s->end_at) return; }
     if (s->k && (m ? s->k >= m : s->next && !(s->k & 15))) {
         s->start += (u64)s->k << 40; s->k = 0;
-        if (s->next) { s->pat = s->next; s->next = 0; fresh(s); }
+        if (s->next) {
+            s->pat = s->next; s->next = 0; fresh(s);
+            u32 b = own_tempo(s, s->pat);               /* this is half a step early: the tempo changes when its first step begins */
+            if (b) { s->tempo_new = b; s->tempo_at = s->start; s->tempo_due = 1; }
+        }
     }
     const pattern_t *p = s->pat;
     u64 t0 = s->start + ((u64)s->k << 40) + swing_of(p, s->k);
@@ -94,8 +128,13 @@ static void eval_step(seq_t *s)                         /* step k of every track
 int seq_advance(seq_t *s, int n, seq_ev *out, int max)
 {
     if (!s->running) return 0;
+    if (s->tempo_due && s->tempo_at <= s->now) {        /* the block in which it begins, at most a block late */
+        s->tempo_due = 0;
+        if (!s->follow && s->tempo_new != s->bpm10) { seq_tempo(s, s->tempo_new); s->jumps++; }
+    }
     u64 end = s->now + s->inc * (u64)n;
-    while (s->start + ((u64)s->k << 40) < end + HALF) eval_step(s);
+    while (!s->end_at && s->start + ((u64)s->k << 40) < end + HALF) eval_step(s);
+    if (s->mute_due && s->mute_at < end) { s->mute_due = 0; s->mute_now = 1; }
     int got = 0, keep = 0;
     u64 t[SEQ_QMAX]; u32 ord[SEQ_QMAX];                 /* of the events written to out */
     float per = 1.0f / (float)(u32)(s->inc >> 8);
@@ -120,6 +159,7 @@ int seq_advance(seq_t *s, int n, seq_ev *out, int max)
     }
     s->nq = keep;
     s->now = end;
+    if (s->end_at && end >= s->end_at) { s->running = 0; s->song = 0; s->end_at = 0; s->ended = 1; }
     return got;
 }
 int seq_step(const seq_t *s, int trk)

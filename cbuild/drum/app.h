@@ -6,7 +6,7 @@
 
    Threads: on the R8 app_render runs in the audio interrupt and the rest in the main loop, on one processor. A host whose processor has
    several cores calls everything here, and everything in ui.h, project.h and control.h, from ONE thread: the queues between the two
-   sides are only safe on a single core. The card (pio_ in project.h) may work in the background. */
+   sides are only safe on a single core. The card (pio_ in project.h) may work in the background; its samples (sio_ in pool.h) do not. */
 #include "ui.h"
 #include "kit.h"
 
@@ -16,7 +16,8 @@ typedef struct {                        /* the host's memory; nothing in it need
     pattern_t *blank;                   /* one: what an unused pattern is */
     u32 *pjwork;                        /* PJ_WORK bytes */
     float *fx;                          /* FX_MEM floats */
-    s16 *samples;                       /* KIT_WORDS and more */
+    s16 *samples;                       /* sample_words of them: the kit's KIT_WORDS, then the samples of the projects (pool.h) */
+    u32 sample_words;
 } app_mem_t;
 
 /* Patterns, kit, engine, panel. keep: how many patterns are in memory already and stay (0: the demo goes into the first one); cur: the one to
@@ -26,7 +27,8 @@ int  app_open_last(u32 ms);                         /* the project used last, if
 #define APP_NAMES SMP_SLOTS
 extern const char *app_name[APP_NAMES];             /* the samples' names, 0 = empty slot */
 
-/* The sound: one block. master 0..127 as the fader, balance 0..127 as the knob. Both outputs are limited below full scale. */
+/* The sound: one block. master 0..127 as the fader, balance 0..127 as the knob. Both outputs are limited below full scale. A host without
+   inputs records only the main output (rec.h). */
 void app_render(engine_t *e, int master, int balance, float out[BUSES][DM_BLK]);
 /* What a pad does while these keys are held (bit id & 31 of word id >> 5): PAD_PLAY, PAD_QUIET or PAD_THROW, the third argument of ctl_pads */
 int  app_pad_how(const volatile u32 *held);

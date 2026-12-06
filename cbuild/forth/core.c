@@ -445,10 +445,10 @@ static int storage_off(void)
     return 1;
 }
 static void w_msc_off(void) { if (storage_off()) puts_(" storage off "); }
-static void usb_key(void)                                   /* the panel's USB key toggles storage (read-only) */
+static void usb_key(void)                                   /* the panel's USB key toggles storage (read-only, unless the app asks otherwise) */
 {
     if (msc_present) { if (storage_off()) puts_("\r\n storage off (USB key)\r\n"); }
-    else { msc_writable = 0; msc_set_present(1); puts_("\r\n storage on, read-only (USB key)\r\n"); }
+    else { msc_writable = app && app->usb_writable; msc_set_present(1); puts_(msc_writable ? "\r\n storage on, writable (USB key)\r\n" : "\r\n storage on, read-only (USB key)\r\n"); }
 }
 static void hex8(u32 v) { char b[9]; for (int i = 0; i < 8; i++) b[i] = "0123456789ABCDEF"[v >> (28 - 4 * i) & 15]; b[8] = 0; puts_(b); }
 static void w_msc_log(void)                                 /* ( -- ) the last 32 storage commands, oldest first */
