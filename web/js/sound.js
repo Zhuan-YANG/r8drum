@@ -154,7 +154,7 @@ export class SoundLesson {
     // at the end every step is looked at again (the last of each value): the first that no longer shows its value is done again
     if (this.i >= P.steps.length) {
       const bad = P.steps.findIndex((st, j) => !reached(P, st, sn) && (vid(P, st) === null || !P.steps.slice(j + 1).some(t => vid(P, t) === vid(P, st))));
-      if (bad < 0) return { say: [`${what[0]}：做好了。`, `${what[1]}: done.`], why: this.locks(), end: true, point: [] };
+      if (bad < 0) return { say: [`${what[0]}：做好了。`, `${what[1]}: done.`], why: this.locks(), end: true, point: [], mood: 'ok' };
       this.i = bad; this.back = true;
     }
     const st = P.steps[this.i], mv = this.move = next(P, st, sn);                // the move is kept for test/page.py
@@ -162,12 +162,12 @@ export class SoundLesson {
       if (!this.since) this.since = s.ms;
       if (s.ms - this.since >= (st.do === 'engine' ? HOLD_KEY : HOLD)) { this.i++; this.since = 0; this.back = false; return this.live(m); }
       const it = `${b(st.param || st.to)} ${st.show || ''}`;
-      return st.do === 'engine' ? { say: [it + ' ✓', it + ' ✓'], why: why(st.why), point: [] }
-        : { say: [`${it}：停在这里。`, `${it}: leave it there.`], why: ['停一秒，这一步就做好了。', 'A second there, and this step is done.'], point: [] };
+      return st.do === 'engine' ? { say: [it + ' ✓', it + ' ✓'], why: why(st.why), point: [], mood: 'ok' }
+        : { say: [`✓ ${it}：停在这里。`, `✓ ${it}: leave it there.`], why: ['停一秒，这一步就做好了。', 'A second there, and this step is done.'], point: [], mood: 'ok' };
     }
     this.since = 0;
     const again = this.back ? ['这个值后来变了：', 'This one changed again: '] : ['', ''];
-    return { say: [again[0] + mv.say[0], again[1] + mv.say[1]], why: st.why ? why(st.why) : about, point: mv.point };
+    return { say: [again[0] + mv.say[0], again[1] + mv.say[1]], why: st.why ? why(st.why) : about, point: mv.point, mood: this.back ? 'miss' : '' };
   }
   locks() {                                                 // what the part's steps keep: the first few, with what they are for
     const L = this.part.locks; if (!L.length) return ['', ''];

@@ -73,6 +73,9 @@ export class Coach {
     this.el = el; this.m = machine; this.s = scene; this.n = 0; this.i = 0; this.seen();
     machine.addEventListener('key', e => { if (e.detail.down && !e.detail.by) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel && !e.detail.by) { this.e.pads.add(e.detail.pad); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });          // what the cat does is not the player's
     machine.addEventListener('fader', e => this.e.faders.add(e.detail.f));
+    // the text's place only grows within a lesson, so that the 3D view above it keeps its size while the words change (it is fitted to its
+    // height); another lesson, part or way of it starts from what it says first, and so does a window of another size
+    this.tall = 0; addEventListener('resize', () => { this.tall = 0; this.was = null; if (this.say) this.say.style.minHeight = ''; this.tick(); });
     machine.addEventListener('state', () => this.tick()); machine.addEventListener('power', () => this.tick()); onLang(() => this.build());
     // the factory pieces, after the lessons: each with how its sounds are made (D40) and how it is played
     pieces().then(d => { for (const p of d.pieces) lessons.push({ name: pieceTitle(p), piece: new PieceLesson(p), sound: new SoundLesson(p), mode: p.sound?.length ? 'sound' : 'play' }); this.build(); });
@@ -82,8 +85,8 @@ export class Coach {
   seen() { this.e = { keys: new Set(), pads: new Set(), faders: new Set(), thrown: new Set() }; }
   look(L) { const k = JSON.stringify(L); if (k !== this.looked && this.m.on) { this.looked = k; this.m.send({ t: 'look', look: L }); } }      // what a sound lesson needs to see (js/worklet.js)
   build() {
-    this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => (l.piece && !lessons[i - 1].piece ? `<span class="sep">${t('曲目', 'Pieces')}</span>` : '') + `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
-    this.say = this.el.querySelector('.say'); this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null;
+    this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => (l.piece && !lessons[i - 1].piece ? `<span class="sep">${t('曲目', 'Pieces')}</span>` : '') + `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"><span class="box"></span></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
+    this.say = this.el.querySelector('.say'); this.box = this.say.firstChild; this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null; this.tall = 0;
     this.go.onclick = () => this.m.on ? this.m.skip() : this.m.power(true).catch(() => {});
     // a lesson: what was listened to stops; lessons 1-5 are in the player's own project, the pieces in FACTORY
     for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { if (this.m.perf) this.m.send({ t: 'listen' }); this.look(null); this.n = +b.value; if (!lessons[this.n].piece && this.m.state.project === 'FACTORY') this.m.send({ t: 'mine' }); this.i = 0; this.seen(); lessons[this.n].piece?.restart(); if (lessons[this.n].hands) this.wear?.(); this.build(); };
@@ -135,6 +138,7 @@ export class Coach {
     }
     if (!m.on) this.looked = undefined;                      // a new instrument looks at nothing yet
     this.s.point(this.quiet ? [] : now.point);
-    const h = pick(now.say) + (now.why ? `<span class="why">${pick(now.why)}</span>` : ''); if (h !== this.was) { this.was = h; this.say.innerHTML = h; }
+    const h = pick(now.say) + (now.why ? `<span class="why">${pick(now.why)}</span>` : ''); if (h !== this.was) { this.was = h; this.box.innerHTML = h; const y = this.say.offsetHeight; if (y > this.tall) { this.tall = y; this.say.style.minHeight = y + 'px'; } }
+    const mood = 'box' + (now.mood ? ' ' + now.mood : ''); if (this.box.className !== mood) this.box.className = mood;      // done: green; missed or wrong: red
   }
 }

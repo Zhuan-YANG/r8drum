@@ -1,12 +1,12 @@
 /* The R8 lies on a cutting mat; everything else is the leaflet beside it. Amber belongs to the display and to what it points at. */
 :root {
   --mat: #c9d4cb; --mat-line: rgba(30, 70, 55, .10); --mat-line2: rgba(30, 70, 55, .17); --ink: #1c211e; --soft: #55605a; --paper: #f3f3ec; --edge: rgba(28, 33, 30, .18);
-  --amber: #ffb30a; --amber-ink: #3b2200; --go: #1d7a3a; --rubber: #e5737d;
+  --amber: #ffb30a; --amber-ink: #3b2200; --go: #1d7a3a; --miss: #c8402f; --rubber: #e5737d;
   --cond: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "PingFang SC", "Noto Sans SC", sans-serif;
   --text: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { :root { --mat: #24352e; --mat-line: rgba(200, 235, 215, .05); --mat-line2: rgba(200, 235, 215, .10); --ink: #e9ece6; --soft: #a3afa8; --paper: #1b2421; --edge: rgba(230, 240, 232, .16); --go: #58d07c; color-scheme: dark; } }
+@media (prefers-color-scheme: dark) { :root { --mat: #24352e; --mat-line: rgba(200, 235, 215, .05); --mat-line2: rgba(200, 235, 215, .10); --ink: #e9ece6; --soft: #a3afa8; --paper: #1b2421; --edge: rgba(230, 240, 232, .16); --go: #58d07c; --miss: #ff7a66; color-scheme: dark; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { font: 15px/1.5 var(--text); color: var(--ink); display: flex; flex-direction: column; min-height: 100vh;
@@ -56,7 +56,9 @@ nav a[aria-current] { color: var(--amber-ink); background: var(--amber); }
 .coach { display: flex; flex-direction: column; gap: 10px; min-width: 0; justify-content: center; }
 .lessons { display: flex; gap: 6px; flex-wrap: wrap; }
 .lessons button { border: 1px solid var(--edge); background: none; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: 600 15px/1.4 var(--cond); } .lessons button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.say { font-size: 18px; line-height: 1.45; margin: 0; min-height: 2.9em; max-width: 46em; text-wrap: pretty; }
+.say { font-size: 18px; line-height: 1.45; margin: 0; min-height: 4.4em; max-width: 46em; text-wrap: pretty; }
+.say .box { display: block; margin: -4px 0 -4px -14px; padding: 4px 10px; border-left: 4px solid transparent; border-radius: 3px; transition: border-color .2s, background-color .2s; }
+.say .box.ok { border-left-color: var(--go); background: color-mix(in srgb, var(--go) 11%, transparent); } .say .box.miss { border-left-color: var(--miss); background: color-mix(in srgb, var(--miss) 9%, transparent); }      /* done; missed or wrong */
 .say b { font-family: var(--cond); font-weight: 700; background: var(--amber); color: var(--amber-ink); border-radius: 3px; padding: 0 6px; white-space: nowrap; }
 .say b.btn { background: var(--ink); color: var(--paper); }          /* a button of the page, beside the R8's keys */
 .say .why { color: var(--soft); font-size: 15px; display: block; margin-top: 2px; }

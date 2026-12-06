@@ -29,6 +29,7 @@ The eight pieces of `cbuild/drum/factory` are lessons too, in the project FACTOR
 
 - **Its sounds:** each track's sound, made again on the panel page by page, from an empty track or from the pattern it grows out of, then the pattern's effects. Start, a button of the page, puts the track back where its part starts (notes and locks stay); the lesson says so, since the R8 has no key that resets only a track's sound (effects: EFFECT + PLAY, one at a time). Page buttons are drawn dark in the lesson's text, the R8's keys amber. the lesson says the next key, fader or turn of the wheel and goes on when the display has shown the value for a second, so that turning through it is not enough. At the end the sound is the factory's; RHYTHM + F3 brings that back at once too.
 - **Playing it:** the score, cue by cue, as the music goes. Listen lets R8DRUM play it by itself, through the panel alone.
+- The text under the R8 only grows within a lesson, so the 3D view, which is fitted to the space above it, keeps its size while the words change. The colour of the text says whether a step is right.
 
 `test.sh` plays every piece through the panel and compares each bar's loudness with the factory tool's renders; then it does every sound lesson through the panel as a player is told to, and compares every value of every pattern with FACTORY's.
 
