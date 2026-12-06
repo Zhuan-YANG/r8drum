@@ -1,6 +1,6 @@
 # Rules for this repository
 
-R8DRUM, a drum machine for the Zoom R8, built on Andrew Turley's [zoom-r8-hardware-and-firmware](https://github.com/aturley/zoom-r8-hardware-and-firmware). How to build, deploy and stay safe on the hardware is in the `r8-firmware` skill. This file is about what goes into git.
+R8DRUM, a drum machine for the Zoom R8, built on Andrew Turley's [zoom-r8-hardware-and-firmware](https://github.com/aturley/zoom-r8-hardware-and-firmware). How to build, deploy and stay safe on the hardware is in the `r8-firmware` skill, the general principles behind the instrument's controls and features in the `groovebox-design` skill, and the decisions taken for R8DRUM in `cbuild/drum/DESIGN.md`. This file is about what goes into git.
 
 ## Language
 

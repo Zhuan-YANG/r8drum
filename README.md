@@ -23,7 +23,7 @@ R8DRUM is one of those apps. Its firmware is linked with his core and drivers, i
 | `tools/` | From Andrew Turley: firmware image handling, packaging, the C674x simulator, card deploy and the test runner. Added for R8DRUM: the files named `drum*`, `test_drum*` and `test_project.py`, `midiio.swift` and `multirec.swift`: tests in the simulator, and tools that play and measure a real R8 over MIDI and through an audio interface |
 | `writeup/` | Andrew Turley's notes on the R8's hardware, stock firmware, safety, techniques and panel protocol |
 | `images/` | Photos for this README |
-| `.claude/` | For Claude Code: Andrew Turley's `r8-firmware` skill (how to work on the R8 safely) and his hook (`tools/r8guard.py`) that blocks commands breaking the safety rules |
+| `.claude/` | For Claude Code: the `groovebox-design` skill (general principles for deciding a groovebox's controls and features), Andrew Turley's `r8-firmware` skill (how to work on the R8 safely) and his hook (`tools/r8guard.py`) that blocks commands breaking the safety rules |
 
 ## Disclaimer
 
