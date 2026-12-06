@@ -70,15 +70,29 @@ function go(m, w, h, name) {
   const m = new Box(); m.x = new Proxy({}, { get: () => () => 0 }); const w = new Hands(m), c = new Controls(w); let seed = 7; const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const pad = { connected: true, index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }; let far = 0, fast = 0, most = 0, bad = 0, t = 0; const t0 = Date.now();
   for (let i = 0; i < 600 * 60; i++) {
-    t += 1000 / 60; if (rnd() < 0.08) { const k = rnd() * 2 | 0, h = w.hands[k], c = P.controls[rnd() * P.controls.length | 0], a = rnd() < 0.3 ? rnd() * 7 : Math.atan2(wz(c.y) - h.cur[1], wx(c.x) - h.cur[0]), r = rnd() * 1.2; pad.axes[2 * k] = r * Math.cos(a); pad.axes[2 * k + 1] = r * Math.sin(a); } if (rnd() < 0.02) pad.axes.fill(0); for (const k of [4, 5, 6, 7]) if (rnd() < 0.09) { const v = rnd() < (k < 6 ? 0.7 : 0.5) ? 0 : rnd(); pad.buttons[k] = { value: v, pressed: v > 0.5 }; }
+    t += 1000 / 60; if (rnd() < 0.08) { const k = rnd() * 2 | 0, h = w.hands[k], c = P.controls[rnd() * P.controls.length | 0], a = rnd() < 0.3 ? rnd() * 7 : Math.atan2(wz(c.y) - h.cur[1], wx(c.x) - h.cur[0]), r = rnd() * 1.2; pad.axes[2 * k] = r * Math.cos(a); pad.axes[2 * k + 1] = r * Math.sin(a); } if (rnd() < 0.02) pad.axes.fill(0); for (const k of [4, 5, 6, 7, 10, 11]) if (rnd() < 0.09) { const v = rnd() < (k < 6 ? 0.7 : 0.5) ? 0 : rnd(); pad.buttons[k] = { value: v, pressed: v > 0.5 }; }
     c.poll([pad], t); w.advance(1 / 60);
     for (const h of w.hands) { most = Math.max(most, h.stack.length); for (const f of h.fingers) { for (let j = 0; j < 3 * N; j++) { const q = f.x[j]; if (!(Math.abs(q) < 40)) bad++; far = Math.max(far, Math.abs(q)); fast = Math.max(fast, Math.abs(f.v[j])); } } }
   }
   const cost = (Date.now() - t0) / 36000; check(`ten minutes of random input: at most ${most} fingers a hand, nothing further than ${far.toFixed(1)}, ${m.said.length} presses and releases, ${cost.toFixed(2)} ms a frame`, most === 5 && bad === 0 && far < 25 && m.said.length > 300 && cost < 1.5);
-  pad.axes.fill(0); for (const k of [4, 5, 6, 7]) pad.buttons[k] = { value: 0, pressed: false }; c.poll([pad], t += 16); pad.buttons[4] = pad.buttons[5] = { value: 1, pressed: true }; c.poll([pad], t += 16); c.poll([pad], t += 401);
+  pad.axes.fill(0); for (const k of [4, 5, 6, 7, 10, 11]) pad.buttons[k] = { value: 0, pressed: false }; c.poll([pad], t += 16); pad.buttons[4] = pad.buttons[5] = { value: 1, pressed: true }; c.poll([pad], t += 16); c.poll([pad], t += 401);
   const held = w.hands.map(h => h.stack.length); check('the upper buttons held for 0.4 s let go of everything', !held[0] && !held[1] && m.down.size === 0 && m.pads.size === 0);
   for (let i = 0; i < 600; i++) w.step(STEP); let e = 0; for (const h of w.hands) for (const f of h.fingers) for (const q of f.v) e = Math.max(e, Math.abs(q)); check(`and after five seconds the hands are quiet (${e.toFixed(2)})`, e < 0.6);
   pad.buttons[4] = pad.buttons[5] = { value: 0, pressed: false }; pad.buttons[6] = { value: 1, pressed: true }; c.poll([pad], t += 16); const one = w.hands[0].stack.length; c.poll([], t += 16); check('a gamepad that is unplugged lets go', one === 1 && w.hands[0].stack.length === 0);
+}
+{
+  // a shake: a tap once; held, on every beat while the music plays, else on and on; and it gets a finger out of a cat's mouth
+  const [m, w] = fresh(), [L, R] = w.hands, flicks = () => tell.filter(t => t === 'flick').length; run(m, w, 0.5); let big = 0;
+  R.wave(true); R.wave(false); for (let i = 0; i < 60; i++) { w.step(STEP); big = Math.max(big, Math.abs(R.wag)); } check(`a tap shakes once (${flicks()}): the hand turns ${big.toFixed(2)} and back`, flicks() === 1 && big > 0.5);
+  run(m, w, 1.5); check(`and it rings out (${Math.abs(R.wag).toFixed(4)})`, Math.abs(R.wag) < 0.005);
+  tell.length = 0; R.wave(true); run(m, w, 1); R.wave(false); const free = flicks(); run(m, w, 0.5); check(`held for a second without music: ${free} shakes, and none after`, free >= 7 && free <= 12 && flicks() === free);
+  let beat = 0.5; w.beat = () => beat; tell.length = 0; R.wave(true); for (let i = 0; i < 250; i++) { beat += 2 / 120; w.step(STEP); } R.wave(false); w.beat = null; check(`held for two seconds at 120 BPM: ${flicks()} shakes, one at once and one on each beat`, flicks() === 5);
+  const f = L.fingers[4], tip = () => [f.x[3 * N - 3], f.x[3 * N - 2], f.x[3 * N - 1]], to = b => Math.hypot(...tip().map((v, i) => v - b[i])), b = [L.pos[0] - 3, 3.5, L.pos[2] - 4]; run(m, w, 0.5);
+  f.bite = b; run(m, w, 0.6); const d0 = to(b); b[1] = 6; b[2] -= 1; run(m, w, 0.4); const d1 = to(b);
+  check(`a thumb in a cat's mouth goes where the mouth goes (${d0.toFixed(2)}, ${d1.toFixed(2)}) and stretches to ${f.L.toFixed(1)}`, d0 < 0.2 && d1 < 0.2 && f.L > 2 * FINGERS[4].len);
+  tell.length = 0; L.wave(true); L.wave(false); run(m, w, 1.5); check(`one shake and it is out (${tell.join()}), back at the hand: ${f.L.toFixed(2)} long`, f.bite === null && tell.includes('free') && f.L < 1.2 * FINGERS[4].len && to(b) > 4);
+  const c = new Controls(w); c.key('KeyY', true, 0); const on = R.vibe; c.key('KeyY', true, 20); c.key('KeyY', false, 40); check('Y shakes the right hand while it is down, R the left', on && !R.vibe && c.key('KeyR', true, 60) && L.vibe && !R.vibe);
+  check('none of it pressed anything', m.said.length === 0);
 }
 {
   const pull = ms => { const t = new Trigger(); t.poll(0, 0); let v = 0; for (let n = 8; n <= ms + 16; n += 8) v = t.poll(Math.min(1, n / ms), n) || v; return v; }, v = [15, 60, 200, 500].map(pull); check(`a trigger pulled in 15, 60, 200, 500 ms: velocity ${v}`, v[0] >= 110 && v[0] > v[1] && v[1] > v[2] && v[2] > v[3] - 1 && v[3] >= 20);

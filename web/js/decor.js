@@ -219,8 +219,9 @@ export class Decor {
     for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { if (!t) return; this.store.at[t.name] = [t.o.position.x, t.o.position.z].map(v => Math.round(v * 100) / 100); t = null; el.style.cursor = 'default'; this.save(); });
   }
   frame(dt) {
-    if (this.still) return; const i = this.m.state.info, play = this.m.on && i[INFO.PLAYING] > 0, l = Math.max(...this.m.state.level); this.time += dt; this.low = Math.max(l * (play || l > 0.02 ? 1 : 0), this.low * Math.exp(-dt * 9));
+    const i = this.m.state.info, play = this.play = this.m.on && i[INFO.PLAYING] > 0;
     if (play) { this.beat += dt * i[INFO.BPM10] / 600; const p = i[INFO.POS] / 4, d = p - Math.floor(p) - (this.beat - Math.floor(this.beat)), e = d - Math.round(d); if (i[INFO.POS] >= 0 && Math.abs(e) > 0.26) this.beat += e; }          // the panel says which step it is, the clock what lies between
+    if (this.still) return; const l = Math.max(...this.m.state.level); this.time += dt; this.low = Math.max(l * (play || l > 0.02 ? 1 : 0), this.low * Math.exp(-dt * 9));
     this.wait += dt; if (!this.s.dirty && this.wait < 1 / 31) return; const e = { time: this.time, low: this.low, beat: this.beat, play }; let any = false; for (const t of Object.values(this.things)) if (t.o.visible) { t.go(this.wait, e); any = true; } this.wait = 0; if (any) this.s.dirty = true;
   }
 }

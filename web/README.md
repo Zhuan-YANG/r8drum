@@ -26,11 +26,13 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | Move | left stick, or W A S D | right stick, or I J K L or the arrows |
 | Next finger down | LT, or E | RT, or U |
 | Last finger up (held: all) | LB, or Q | RB, or O |
+| Shake (held: on every beat) | left stick pressed in, or R | right stick pressed in, or Y |
 
 - Fingers go down in the order index, middle, ring, little, thumb, and stay on what they pressed while the hand goes on. They come up in the reverse order, so a combination works like brackets: hold a step, take a fader, let go of the fader, let go of the step.
 - While a hand holds a fader, its stick pushes that fader up and down (all faders that the hand holds). On the wheel, circles of the stick turn it.
 - How fast the trigger is pulled is how hard a pad is hit.
 - Put two fingers down and move the stick round and round them.
+- A shake flicks the whole hand, and the rubber fingers whip after it. Held, it shakes on every beat while the music plays, and on and on while it doesn't.
 - The nails of the pink hands take a colour from the row under **Hands**, or one of your own.
 
 ## How it works

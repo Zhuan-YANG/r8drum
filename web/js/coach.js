@@ -50,7 +50,8 @@ export const lessons = [
     { say: ['右手移到 <b>推子 1</b>，用 <b>RT</b> 或 <b>U</b> 按住，再上下推摇杆。', 'Move the right hand to <b>FADER 1</b>, hold it with <b>RT</b> or <b>U</b>, then push the stick up and down.'], why: ['左手还按着 STEP 1，所以只改这一步。', 'The left hand still holds STEP 1, so only this step changes.'], point: () => ['FADER1'], done: (m, e, [L, R]) => [L, R].some(h => h.stack.some(f => f.pin.c?.name === 'FADER1' && Math.abs(f.pin.v - f.pin.v0) > 12)) },
     { say: ['<b>LB</b> / <b>RB</b>，或者 <b>Q</b> / <b>O</b>，抬起最后按下的手指。', '<b>LB</b> / <b>RB</b>, or <b>Q</b> / <b>O</b>, lift the finger that went down last.'], point: () => [], done: (m, e, [L, R]) => !L.stack.length && !R.stack.length },
     { say: ['现在拧麻花：按下两根手指，然后用摇杆<b>绕着它们画圈</b>。', 'Now make a pretzel: put two fingers down, then move the stick <b>round and round them</b>.'], why: ['每只手有五根手指。', 'There are five fingers on each hand.'], point: () => [], done: (m, e, h) => h.some(h => Math.abs(h.twist) > 3.6) },
-    { say: ['<b>按住</b> LB 或 RB（<b>Q</b> / <b>O</b>），全部放开。', '<b>Hold</b> LB or RB (<b>Q</b> / <b>O</b>) and let go of everything.'], end: true, point: () => [] },
+    { say: ['<b>按住</b> LB 或 RB（<b>Q</b> / <b>O</b>），全部放开。', '<b>Hold</b> LB or RB (<b>Q</b> / <b>O</b>) and let go of everything.'], point: () => [], done: (m, e, [L, R]) => !L.stack.length && !R.stack.length },
+    { say: ['甩甩手：按下<b>摇杆</b>（L3 / R3），或者按 <b>R</b> / <b>Y</b>。', 'Shake a hand: press a <b>stick</b> in (L3 / R3), or press <b>R</b> / <b>Y</b>.'], why: ['放音乐时按住不放，手会跟着拍子甩。猫咬住手指时，甩手它就松口。', 'Hold it while the music plays and the hand shakes on every beat. A cat that has a finger lets go when the hand shakes.'], end: true, point: () => [] },
   ] },
 ];
 

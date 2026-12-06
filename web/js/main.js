@@ -57,7 +57,7 @@ input.addEventListener('dead', () => setTimeout(() => coach.tick(), 120));
 const marks = ['#atl', '#atr'].map($), look = $('#look'); let poll = 0, here = true;
 hands.tell = (what, h) => {
   const i = hands.hands.indexOf(h); if (what === 'full') pads.rumble(i);
-  if (what === 'power') m.power().catch(() => {}); if (what === 'press' && h.stack.at(-1).pin.c) input.used(h.stack.at(-1).pin.c);
+  if (what === 'power') m.power().catch(() => {}); if (what === 'press' && h.stack.at(-1).pin.c) input.used(h.stack.at(-1).pin.c); if (what === 'flick') pads.rumble(i, 0.35, 50);
 };
 function wear(name) {
   const on = !!name, was = view.o.visible; look.value = name; view.show(name); nailed(name); input.first = on ? (code, down) => here && pads.key(code, down, performance.now()) : null; $('#legend').hidden = !on; tip.hidden = true;
@@ -84,6 +84,7 @@ addEventListener('gamepadconnected', () => { if (!view.o.visible && here) wear(f
 addEventListener('blur', () => pads.clear()); addEventListener('page', e => { here = e.detail === 'play'; input.enabled = here; if (!here) { pads.clear(); input.release(); } });
 $('#projects').onclick = () => files.show();
 coach.hands = hands; coach.wear = () => { if (!view.o.visible) wear(favourite()); };
+hands.beat = () => decor.play ? decor.beat : null;           // the hands shake with the music
 function label(h, e) {                                      // beside the ring: what the finger would press, or what it moves
   const c = h.on, f = h.stack.at(-1), moving = f && f.pin.c && /fader|knob|wheel/.test(f.pin.c.kind), s = !h.next ? t('手指用完了', 'No finger left') : c && P.fn(c, lang) ? P.fn(c, lang) + (moving && c === f.pin.c && c.kind === 'fader' ? ' ' + m.faders[c.fader] : '') : '';
   e.hidden = !s; if (!s) return; if (e.textContent !== s) e.textContent = s;

@@ -3,6 +3,7 @@
 //
 // A hand has a cursor, the place where its next finger will land. Fingers go down in a fixed order and come up in the reverse order, so a
 // combination works like brackets. A finger that is down stays pinned to its control while the hand goes on; the finger gets longer.
+// A hand can also be shaken, the way one shakes off water: once a tap, or held, on every beat. That is also what gets a finger out of a cat.
 import * as P from './panel.js';
 const { wx, wz, px, py } = P;
 
@@ -29,7 +30,7 @@ class Strand {                                              // a finger or an ar
   constructor(spec, side) {
     this.spec = spec; this.k = [spec.k[0] * side, spec.k[1], spec.k[2]]; const d = spec.d, l = Math.hypot(...d); this.d = [d[0] * side / l, d[1] / l, d[2] / l];
     this.x = new Float64Array(3 * N); this.o = new Float64Array(3 * N); this.v = new Float64Array(3 * N); this.g = new Float64Array(3 * N);
-    this.pin = null; this.L = spec.len; this.seq = 0; this.r = spec.r; this.grip = 0;
+    this.pin = null; this.bite = null; this.L = spec.len; this.seq = 0; this.r = spec.r; this.grip = 0;          // bite: a point [x, y, z] that a cat holds the tip at, moved by the cat
   }
   length() { let l = 0; const x = this.x; for (let i = 3; i < 3 * N; i += 3) l += Math.hypot(x[i] - x[i - 3], x[i + 1] - x[i - 2], x[i + 2] - x[i - 1]); return l; }
 }
@@ -54,13 +55,14 @@ export class Hand {
     this.fingers = FINGERS.map(f => new Strand(f, side)); this.arm = new Strand(ARM, side); this.stack = [];
     this.yaw0 = side * 0.2; this.yaw = this.yaw0; this.yawV = 0; this.wind = 0; this.windV = 0; this.twist = 0; this.angle = null;      // radians, counted on over full turns
     this.pos = [this.cur[0] + side * 0.4, 1.7, this.cur[1] + 2.8]; this.posV = [0, 0, 0]; this.pitch = -0.25; this.roll = 0; this.M = new Float64Array(9); this.shake = 0; this.stretch = 1; this.ang0 = null; this.rest = 0;
+    this.wag = 0; this.wagV = 0; this.wagDir = 1; this.wagX = [0, 0]; this.vibe = false; this.vibeT = 0; this.flicked = -9; this.beatSeen = null;          // the shake: a turn about the forearm that rings out
     this.frame(); this.guides(); for (const f of [...this.fingers, this.arm]) f.x.set(f.g);
   }
   // ---- what the player does
   get next() { return this.fingers[this.stack.length] || null; }
   press(vel = 65) {                                         // the next finger goes down where the cursor is
     const f = this.next, m = this.m; if (!f) { this.shake = 1; this.w.tell('full', this); return null; }
-    const c = this.on, spot = this.spot(c); f.pin = { c, x: spot[0], y: topOf(c), z: spot[1], a: 0 }; f.seq = ++this.w.seq; f.grip = 0; this.stack.push(f);
+    const c = this.on, spot = this.spot(c); f.pin = { c, x: spot[0], y: topOf(c), z: spot[1], a: 0 }; f.seq = ++this.w.seq; f.grip = 0; f.bite = null; this.stack.push(f);
     if (!c) { /* on the body: it sticks there all the same */ }
     else if (c.kind === 'key' || c.kind === 'pad') m.press(c, true, vel);
     else if (c.kind === 'fader') f.pin.v = f.pin.v0 = m.faders[c.fader];
@@ -76,6 +78,18 @@ export class Hand {
     f.pin = null; this.angle = null; this.w.tell('lift', this); return f;
   }
   liftAll() { while (this.stack.length) this.lift(); }
+  // one shake: the hand turns hard about the forearm and dips; the rubber fingers whip after it, and a finger in a cat's mouth comes out
+  flick(k = 1) {
+    this.wagDir = -this.wagDir; this.wagV += 36 * k * this.wagDir; this.posV[1] -= 5 * k; this.flicked = this.w.time;
+    for (const f of this.fingers) if (f.bite) { f.bite = null; this.w.tell('free', this); }
+    this.w.tell('flick', this);
+  }
+  wave(on) { if (on && !this.vibe) { this.flick(); this.vibeT = this.w.time; this.beatSeen = null; } this.vibe = !!on; }          // the shake key, down or up
+  vibing() {                                                // held: on every beat while music plays, else on and on, as fast as a hand shakes
+    if (!this.vibe) return; const t = this.w.time, b = this.w.beat?.();
+    if (b != null) { const k = Math.floor(b); if (this.beatSeen === null) this.beatSeen = k; else if (k !== this.beatSeen) { this.beatSeen = k; if (t - this.flicked > 0.2) this.flick(0.8); } }
+    else if (t - this.vibeT > 0.25 && t - this.flicked >= 1 / 11) this.flick(0.3);
+  }
   // where on a control the finger lands: where the cursor is, but on the control, and beside a finger that is there already
   spot(c) {
     let [x, z] = this.cur; if (!c) return [x, z];
@@ -126,13 +140,16 @@ export class Hand {
     let X = this.cur[0] - (c * ox + s * oz), Z = this.cur[1] - (-s * ox + c * oz);
     if (n) { let gx = 0, gz = 0; for (const p of this.stack) { const ax = p.k[0] + p.d[0] * p.spec.len * 0.7, az = p.k[2] + p.d[2] * p.spec.len * 0.7; gx += p.pin.x - (c * ax + s * az); gz += p.pin.z - (-s * ax + c * az); } gx = gx / n - X; gz = gz / n - Z; const d = Math.hypot(gx, gz), k = 0.12 + 0.2 * smooth(1, 7, d); X += gx * k; Z += gz * k; }
     const t = this.w.time, wound = smooth(0.5, 5, Math.abs(this.twist)); X += s * 1.5 * wound; Z += c * 1.5 * wound;           // wound fingers need room to show it
-    const Y = 1.75 - 0.1 * Math.min(3, n) + 0.035 * Math.sin(t * 1.9 + this.side) + 0.5 * wound, p = this.pos, v = this.posV;
+    let up = 0; for (const f of this.fingers) if (f.bite) { const b = f.bite, dx = b[0] - X, dz = b[2] - Z, k = 0.3 * smooth(2, 9, Math.hypot(dx, dz)); X += dx * k; Z += dz * k; up = clamp((b[1] - 1.75) * 0.25, 0, 1.5); }          // a cat that tugs pulls the hand a little
+    const Y = up + 1.75 - 0.1 * Math.min(3, n) + 0.035 * Math.sin(t * 1.9 + this.side) + 0.5 * wound, p = this.pos, v = this.posV;
     if (this.shake > 0.01) { X += 0.35 * this.shake * Math.sin(t * 70); this.shake *= Math.exp(-dt * 7); } else this.shake = 0;
-    const to = [X, Y, Z]; for (let i = 0; i < 3; i++) { v[i] += ((to[i] - p[i]) * 420 - v[i] * 33) * dt; p[i] += v[i] * dt; }
+    const W = 2 * Math.PI * 5.5; this.wagV += (-W * W * this.wag - 2 * 0.13 * W * this.wagV) * dt; this.wag = clamp(this.wag + this.wagV * dt, -1.2, 1.2); if (Math.abs(this.wag) + Math.abs(this.wagV) < 1e-4) this.wag = this.wagV = 0;
+    const jx = 0.8 * this.wag * c, jz = -0.8 * this.wag * s; p[0] += jx - this.wagX[0]; p[2] += jz - this.wagX[1]; this.wagX = [jx, jz];          // a shake swings the hand from side to side, too
+    const to = [X + jx, Y, Z + jz]; for (let i = 0; i < 3; i++) { v[i] += ((to[i] - p[i]) * 420 - v[i] * 33) * dt; p[i] += v[i] * dt; }
     const e = 1 - Math.exp(-dt * 12), fwd = -s * v[0] - c * v[2], sideways = c * v[0] - s * v[2]; this.pitch += (-0.3 - clamp(fwd * 0.03, -0.35, 0.35) - this.pitch) * e; this.roll += (clamp(-sideways * 0.035, -0.45, 0.45) - this.roll) * e;
   }
   frame() {                                                 // the palm's axes in the world, as columns: right, up, towards the wrist
-    const a = this.yaw, b = this.pitch, r = this.roll, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cr = Math.cos(r), sr = Math.sin(r), M = this.M;
+    const a = this.yaw + 0.6 * this.wag, b = this.pitch - 0.25 * Math.abs(this.wag), r = this.roll + this.wag, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cr = Math.cos(r), sr = Math.sin(r), M = this.M;
     M[0] = ca * cr + sa * sb * sr; M[3] = -ca * sr + sa * sb * cr; M[6] = sa * cb; M[1] = cb * sr; M[4] = cb * cr; M[7] = -sb; M[2] = -sa * cr + ca * sb * sr; M[5] = sa * sr + ca * sb * cr; M[8] = ca * cb;
   }
   out(l, dir = false) { const M = this.M, p = this.pos, k = dir ? 0 : 1; return [k * p[0] + M[0] * l[0] + M[3] * l[1] + M[6] * l[2], k * p[1] + M[1] * l[0] + M[4] * l[1] + M[7] * l[2], k * p[2] + M[2] * l[0] + M[5] * l[1] + M[8] * l[2]]; }
@@ -145,8 +162,9 @@ export class Hand {
     for (let i = 0; i < 5; i++) {
       const f = this.fingers[i];
       if (f.pin) { this.reach(f, [f.pin.x, f.pin.y + f.r * 0.8, f.pin.z], 0.16 * i); live.push(f); }
-      else if (f === next) { this.reach(f, [this.cur[0], HOVER + 0.05 * Math.sin(t * 3 + this.side), this.cur[1]], 0.12, 0.9); if (this.stack.length) live.push(f); }
-      else {                                                // at ease: three joints, a little more bent for each finger
+      else if (f.bite) this.reach(f, f.bite, 0.3, 0.4);
+      else if (f === next && this.w.time - this.flicked > 0.4) { this.reach(f, [this.cur[0], HOVER + 0.05 * Math.sin(t * 3 + this.side), this.cur[1]], 0.12, 0.9); if (this.stack.length) live.push(f); }
+      else {                                                // at ease, or shaken: three joints, a little more bent for each finger
         const thumb = i === 4, c0 = thumb ? 0.1 : 0.02 + 0.07 * i, c1 = thumb ? 0.25 : 0.5 + 0.08 * i, c2 = thumb ? 0.3 : 0.45, w = 0.04 * Math.sin(t * 1.3 + i), D = this.out(f.d, true), U = this.out([0, 1, 0], true), K = this.out(f.k), seg = f.spec.len / (N - 1), g = f.g;
         g[0] = K[0]; g[1] = K[1]; g[2] = K[2];
         for (let j = 1; j < N; j++) { const s = (j - 0.5) / (N - 1), b = c0 + w + c1 * smooth(0.3, 0.5, s) + c2 * smooth(0.6, 0.78, s), cb = Math.cos(b), sb = Math.sin(b); for (let k = 0; k < 3; k++) g[3 * j + k] = g[3 * j - 3 + k] + seg * (D[k] * cb - U[k] * sb); }
@@ -169,7 +187,7 @@ export class Hand {
   }
   move(dt) {                                                // every point swings towards its guide
     for (const f of this.fingers) {
-      const { x, v, g, o } = f, held = f.pin ? 1 : 0; o.set(x); f.grip = held ? Math.min(1, f.grip + dt * 22) : 0;
+      const { x, v, g, o } = f, held = f.pin || f.bite ? 1 : 0; o.set(x); f.grip = held ? Math.min(1, f.grip + dt * 22) : 0;
       for (let j = 0; j < N; j++) {
         const s = j / (N - 1), w = held ? 34 + 30 * Math.abs(2 * s - 1) : f === this.next ? 34 : 30 - 8 * s, z = held ? 0.3 : 0.24, a = 3 * j;
         for (let k = 0; k < 3; k++) { v[a + k] += (w * w * (g[a + k] - x[a + k]) - 2 * z * w * v[a + k]) * dt; x[a + k] += v[a + k] * dt; }
@@ -189,10 +207,11 @@ export class Hand {
 }
 
 export class Hands {
-  constructor(machine, tell = () => {}) { this.m = machine; this.tell = tell; this.time = 0; this.seq = 0; this.left = 0; this.hands = []; this.hands.push(new Hand(-1, this), new Hand(1, this)); }
+  constructor(machine, tell = () => {}) { this.m = machine; this.tell = tell; this.beat = null; this.time = 0;          // beat: () => where the music is, in beats, or null when it does not play
+    this.seq = 0; this.left = 0; this.hands = []; this.hands.push(new Hand(-1, this), new Hand(1, this)); }
   advance(dt) { this.left = Math.min(0.1, this.left + dt); while (this.left >= STEP) { this.left -= STEP; this.step(STEP); } }
   step(dt) {
-    this.time += dt; for (const h of this.hands) { h.control(dt); h.pins(dt); h.palm(dt); h.frame(); h.guides(); h.move(dt); }
+    this.time += dt; for (const h of this.hands) { h.control(dt); h.pins(dt); h.vibing(); h.palm(dt); h.frame(); h.guides(); h.move(dt); }
     this.collide(); for (const h of this.hands) { let s = 1; for (const f of h.fingers) { const { x, o, v } = f; for (let i = 0; i < 3 * N; i++) { const q = (x[i] - o[i]) / dt; v[i] = clamp(q, -120, 120); } f.L = f.length(); f.thin = clamp(Math.sqrt(f.spec.len / f.L), 0.42, 1.18); s = Math.max(s, f.L / f.spec.len); } h.stretch = s; }
   }
   collide() {                                               // no finger goes through another; the one that went down later lies on top
@@ -215,10 +234,10 @@ export class Hands {
       let s = D > 1e-9 ? clamp((uv * vw - vv * uw) / D, 0, 1) : 0.5, t = vv > 1e-12 ? clamp((uv * s + vw) / vv, 0, 1) : 0; s = uu > 1e-12 ? clamp((uv * t - uw) / uu, 0, 1) : 0;
       let dx = wx0 + s * ux - t * vx, dy = wy0 + s * uy - t * vy, dz = wz0 + s * uz - t * vz, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue;
       let d = Math.sqrt(d2); const top = A.seq > B.seq ? 1 : -1; if (d < 0.3 * R) { dy += top * 0.3 * R; d = Math.hypot(dx, dy, dz) || 1e-6; d2 = 0; }
-      const push = (R - Math.min(R, d2 ? d : 0.5 * R)) * 0.28 / d, wa = A.pin && i > N - 3 ? 0.15 : 1, wb = B.pin && j > N - 3 ? 0.15 : 1, pa = push * wa, pb = push * wb;
+      const push = (R - Math.min(R, d2 ? d : 0.5 * R)) * 0.28 / d, wa = (A.pin || A.bite) && i > N - 3 ? 0.15 : 1, wb = (B.pin || B.bite) && j > N - 3 ? 0.15 : 1, pa = push * wa, pb = push * wb;
       a[I - 3] += dx * pa * (1 - s); a[I - 2] += dy * pa * (1 - s); a[I - 1] += dz * pa * (1 - s); a[I] += dx * pa * s; a[I + 1] += dy * pa * s; a[I + 2] += dz * pa * s;
       b[J - 3] -= dx * pb * (1 - t); b[J - 2] -= dy * pb * (1 - t); b[J - 1] -= dz * pb * (1 - t); b[J] -= dx * pb * t; b[J + 1] -= dy * pb * t; b[J + 2] -= dz * pb * t;
     }
   }
-  release() { for (const h of this.hands) { h.stick = [0, 0]; h.liftAll(); } }
+  release() { for (const h of this.hands) { h.stick = [0, 0]; h.vibe = false; h.liftAll(); } }
 }
