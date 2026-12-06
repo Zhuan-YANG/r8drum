@@ -1,6 +1,6 @@
 // Lessons that watch what the player does: each step says one thing, points at the controls for it, and goes on by itself when it is done.
 import { t, pick, onLang } from './strings.js';
-import { led } from './panel.js';
+import { led, byId } from './panel.js';
 import { INFO, pieces } from './machine.js';
 import { PieceLesson, title as pieceTitle } from './pieces.js';
 import { SoundLesson, name as partName } from './sound.js';
@@ -71,8 +71,10 @@ export const lessons = [
 export class Coach {
   constructor(el, machine, scene) {
     this.el = el; this.m = machine; this.s = scene; this.n = 0; this.i = 0; this.seen();
-    machine.addEventListener('key', e => { if (e.detail.down && !e.detail.by) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel && !e.detail.by) { this.e.pads.add(e.detail.pad); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });          // what the cat does is not the player's
-    machine.addEventListener('fader', e => this.e.faders.add(e.detail.f));
+    // what the player touches (not the cat): for the steps of a lesson, and for a piece's cues, by the names of js/panel.js
+    const touch = n => { const l = lessons[this.n]; if (l?.piece && l.mode === 'play') l.piece.touch(n); };
+    machine.addEventListener('key', e => { if (e.detail.down && !e.detail.by) { this.e.keys.add(e.detail.id); touch(byId[e.detail.id]?.name); } }); machine.addEventListener('pad', e => { if (e.detail.vel && !e.detail.by) { this.e.pads.add(e.detail.pad); touch('PAD' + (e.detail.pad + 1)); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });          // what the cat does is not the player's
+    machine.addEventListener('fader', e => { this.e.faders.add(e.detail.f); touch('FADER' + (e.detail.f + 1)); }); machine.addEventListener('wheel', () => touch('WHEEL'));
     // the text's place only grows within a lesson, so that the 3D view above it keeps its size while the words change (it is fitted to its
     // height); another lesson, part or way of it starts from what it says first, and so does a window of another size
     this.tall = 0; addEventListener('resize', () => { this.tall = 0; this.was = null; if (this.say) this.say.style.minHeight = ''; this.tick(); });
@@ -86,7 +88,7 @@ export class Coach {
   look(L) { const k = JSON.stringify(L); if (k !== this.looked && this.m.on) { this.looked = k; this.m.send({ t: 'look', look: L }); } }      // what a sound lesson needs to see (js/worklet.js)
   build() {
     this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => (l.piece && !lessons[i - 1].piece ? `<span class="sep">${t('曲目', 'Pieces')}</span>` : '') + `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"><span class="box"></span></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
-    this.say = this.el.querySelector('.say'); this.box = this.say.firstChild; this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null; this.tall = 0;
+    this.say = this.el.querySelector('.say'); this.box = this.say.firstChild; this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null; this.marked = -1; this.tall = 0;
     this.go.onclick = () => this.m.on ? this.m.skip() : this.m.power(true).catch(() => {});
     // a lesson: what was listened to stops; lessons 1-5 are in the player's own project, the pieces in FACTORY
     for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { if (this.m.perf) this.m.send({ t: 'listen' }); this.look(null); this.n = +b.value; if (!lessons[this.n].piece && this.m.state.project === 'FACTORY') this.m.send({ t: 'mine' }); this.i = 0; this.seen(); lessons[this.n].piece?.restart(); if (lessons[this.n].hands) this.wear?.(); this.build(); };
@@ -98,7 +100,7 @@ export class Coach {
       const what = snd ? `<div class="parts">${S.parts.map((q, k) => (!k || S.parts[k - 1].pattern !== q.pattern ? `<span class="pat">${q.pattern}</span>` : '') +
           `<button type="button" value="${k}" aria-pressed="${k === S.k}" class="${S.finished.has(k) ? 'done' : ''}" title="${pick(partName(q.name))}">${q.kind === 'fx' ? t('效果', 'Effects') : `${q.trk + 1} ${pick(partName(q.name))}`}</button>`).join('')}</div>
           <div class="steps">${S.part ? S.part.steps.map(() => '<i></i>').join('') : ''}</div>`
-        : `<div class="score">${P.marks().map(k => `<i class="cue ${k.act}" style="left:${(100 * k.x).toFixed(2)}%"></i>`).join('')}<i class="now"></i></div>`;
+        : `<div class="score">${P.marks().map(k => `<i class="cue ${k.act}" data-j="${k.j}" style="left:${(100 * k.x).toFixed(2)}%"></i>`).join('')}<i class="now"></i></div>`;
       this.track.innerHTML = `${modes}${what}<div class="row">${snd ? `<button type="button" class="go start">${t('开始', 'Start')}</button><button type="button" class="go next">${t('下一条', 'Next')}</button>` : ''}<button type="button" class="go listen"></button><button type="button" class="open factory">${t('打开 FACTORY', 'Open FACTORY')}</button><span class="len">${P.p.pattern} · ${P.p.bpm} BPM · ${P.p.bars} ${t('小节', 'bars')}</span></div>`;
       this.listen = this.track.querySelector('.listen'); this.open = this.track.querySelector('.factory'); this.start = this.track.querySelector('.start'); this.next = this.track.querySelector('.next');
       this.listen.onclick = () => { if (this.m.perf?.n === P.p.n) this.m.send({ t: 'listen' }); else { P.restart(); this.m.send({ t: 'listen', piece: P.p }); } };
@@ -127,7 +129,8 @@ export class Coach {
       this.open.hidden = m.state.project === 'FACTORY';
     }
     else if (l.piece) {
-      now = l.piece.live(m); this.track.querySelector('.now').style.left = (100 * l.piece.done).toFixed(2) + '%';
+      const P = l.piece; now = P.live(m); this.track.querySelector('.now').style.left = (100 * P.done).toFixed(2) + '%';
+      if (this.marked !== P.ver) { this.marked = P.ver; for (const e of this.track.querySelectorAll('.score .cue')) { const g = P.got.get(+e.dataset.j); e.classList.toggle('ok', g === 'ok'); e.classList.toggle('miss', g === 'miss'); } }
       const on = m.perf?.n === l.piece.p.n, txt = on ? t('停', 'Stop') : t('听一遍', 'Listen'); if (this.listen.textContent !== txt) this.listen.textContent = txt;
       this.open.hidden = m.state.project === 'FACTORY';
     }

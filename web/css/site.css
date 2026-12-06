@@ -67,8 +67,9 @@ nav a[aria-current] { color: var(--amber-ink); background: var(--amber); }
 .bars span { padding-left: 7px; border-left: 1px solid var(--edge); color: var(--soft); white-space: nowrap; overflow: hidden; } .bars span:first-child { border-left: 0; } .bars .act { background: color-mix(in srgb, var(--amber) 30%, transparent); color: var(--ink); } .bars i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--rubber); }
 .lessons .sep { font: 600 13px/28px var(--cond); color: var(--soft); margin-left: 8px; }
 .score { position: relative; height: 22px; border: 1px solid var(--edge); border-radius: 4px; } .score i { position: absolute; top: 4px; bottom: 4px; width: 2px; background: var(--edge); }
-.score i.mute { background: var(--soft); } .score i.ride, .score i.tempo { background: var(--amber); } .score i.fill, .score i.throw, .score i.hit, .score i.keys { background: var(--go); }
-.score i.now { top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--rubber); }
+.score i.mute { background: var(--soft); } .score i.ride, .score i.tempo { background: var(--amber); } .score i.fill, .score i.throw, .score i.hit, .score i.keys { background: var(--soft); }
+.score i.cue.ok, .score i.cue.miss { top: 1px; bottom: 1px; width: 3px; } .score i.cue.ok { background: var(--go); } .score i.cue.miss { background: var(--miss); }      /* each cue: done, missed */
+.score i.now { top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--ink); }
 .coach .row { display: flex; gap: 10px; align-items: center; margin-top: 8px; } .coach .row .go { align-self: center; }
 .coach .open { border: 1px solid var(--edge); background: none; border-radius: 4px; padding: 8px 14px; font: 600 15px/1.2 var(--cond); cursor: pointer; } .coach .len { color: var(--soft); font: 600 14px var(--cond); }
 /* a piece: its sounds or how it is played; the sound lesson's parts, a pattern's tracks and its effects */

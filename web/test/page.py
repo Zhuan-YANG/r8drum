@@ -95,11 +95,38 @@ def t_pieces(c, p):
     check('Stop ends it, and the music with it', p.info(PLAYING) == 0 and c.js('r8.m.down.size') == 0)
     p.click('PLAY'); c.until('r8.m.state.info[13] > 256 * 20', 5); say = c.js('document.querySelector(".coach .say").textContent')
     check(f'played by hand, the lesson follows the music and says what comes next ({say[:70]})', 'Next' in c.js('document.querySelector(".coach .say .why")?.textContent || ""'))
-    p.click('STOP'); p.open(); c.until('r8.m.state.project', 5)
+    p.click('STOP'); c.sleep(0.3); say = c.js('document.querySelector(".coach .say").textContent')
+    check(f'a STOP that the score does not have: the guide waits for PLAY where the round of the pattern began ({say[:60]})', 'Stopped' in say and c.js('r8.coach.lesson.piece.wait') == 0)
+    p.open(); c.until('r8.m.state.project', 5)
     check('the next time, the page starts in the player\'s own project, not in FACTORY', c.js('r8.m.state.project') == 'P01', c.js('r8.m.state.project'))
     c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Demo 1").click()'); c.sleep(0.2); c.js('document.querySelector(".coach .factory").click()'); c.until('r8.m.state.project === "FACTORY"', 5)
     c.js('document.querySelectorAll(".lessons button")[0].click()'); c.until('r8.m.state.project === "P01"', 5)
     check('Open FACTORY opens it; the 15 second set goes back to P01 and its demo', c.js('r8.m.state.project') == 'P01' and p.info(MUTE) == 0 and p.info(PATTERN) == 0)
+
+# Playing a piece by hand: each cue is marked done or missed, and the guide's time goes with PLAY and STOP. Fast, at 300 BPM
+BARS = '(r8.coach.lesson.piece.T / 4096)'
+def t_score(c, p):
+    p.open(); c.until('document.querySelectorAll(".lessons button").length > 5')
+    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Demo 1").click()'); c.sleep(0.2); c.js('document.querySelector(".modes [value=play]").click()'); c.sleep(0.2)
+    c.js('document.querySelector(".coach .factory").click()'); c.until('r8.m.state.project === "FACTORY"', 5); c.sleep(0.4)
+    got = lambda j: c.js(f'r8.coach.lesson.piece.got.get({j}) || ""'); say = lambda: c.js('[document.querySelector(".coach .say .box").className, document.querySelector(".coach .say").textContent]')
+    mute = lambda *pads: (c.js('r8.m.key(0x27, true)'), [c.js(f'(r8.m.pad({x - 1}, 80), r8.m.pad({x - 1}, 0))') for x in pads], c.js('r8.m.key(0x27, false)'), c.sleep(0.2))
+    c.js('r8.m.key(0x27, true)'); c.js('(r8.m.pad(0, 80), r8.m.pad(0, 0))'); c.js('r8.m.key(0x27, false)'); c.sleep(0.3)        # pad 1 muted, as if left so the last time
+    was = p.info(MUTE); s = say(); pads = [t + 1 for t in range(8) if (was ^ 0x7A) >> t & 1]
+    check(f'the first mutes name the pads that differ from the score\'s beginning ({s[1][:40]})', f'PAD {" ".join(map(str, pads))},' in s[1], (hex(was), s[1]))
+    mute(*pads)
+    p.click('PLAY'); c.sleep(0.3); c.js('r8.m.key(0x28, true)'); c.js('r8.m.wheel(170)'); c.js('r8.m.key(0x28, false)'); c.until('r8.m.state.info[1] === 3000', 3)
+    check(f'the first mutes and PLAY are marked done (mutes were {was:#x})', got(0) == 'ok' and got(1) == 'ok' and p.info(MUTE) == 0x7A, (got(0), got(1), hex(p.info(MUTE))))
+    c.until(f'{BARS} > 7.6', 15); mute(2); c.sleep(0.2); s = say(); p.shot('piece-done')
+    check(f'the mute of bar 9 done in time: green, with a tick ({s[1][:40]})', got(2) == 'ok' and 'ok' in s[0] and s[1].startswith('✓'), s)
+    c.until(f'{BARS} > 13.1', 15); s = say(); p.shot('piece-missed')
+    check(f'the one of bar 13 not done: red, and it says so ({s[1][:60]})', got(3) == 'miss' and 'miss' in s[0] and 'Missed in bar 13' in s[1], s)
+    check('the score shows both', c.js('!!document.querySelector(".score .cue.ok[data-j=\'2\']") && !!document.querySelector(".score .cue.miss[data-j=\'3\']")'))
+    stop = c.js(BARS); p.click('STOP'); c.sleep(0.3); w = c.js('r8.coach.lesson.piece.wait') / 4096; s = say()
+    check(f'STOP at bar {stop + 1:.1f}: the guide waits at the start of the round, bar {w + 1:.0f}, and the miss there may still be made good', 'Stopped' in s[1] and w % 4 == 0 and stop - 4 < w <= stop and got(3) == '', s)
+    p.click('PLAY'); c.sleep(0.6); t = c.js(BARS)
+    check(f'PLAY: the pattern from its first step, the guide from bar {w + 1:.0f} with it ({t + 1:.2f})', p.info(PLAYING) == 1 and w < t < w + 1)
+    p.click('STOP')
 
 # The sound lesson: the moves it asks for are made with the page's own controls (r8.m, as the mouse and the hands make them)
 DO = '''(() => { const S = r8.coach.lesson.sound, v = S.move, m = r8.m; if (!S.started || !v || v.do === 'done') return '';
