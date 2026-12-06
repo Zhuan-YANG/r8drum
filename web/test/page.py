@@ -12,8 +12,8 @@ PLAYING, BPM, PATTERN, TRACK, VOICES, PROJECT, GHOSTS, MUTE, STEP, POS, REC, FM,
 
 class Page:
     def __init__(self, c, url): self.c = c; self.url = url
-    def open(self, more='', power=True):
-        self.c.open(self.url + '/?test&lang=en' + more); self.c.until('!!window.r8 && r8.scene.dist > 0'); self.c.sleep(0.2)
+    def open(self, more='', power=True, keep=True):              # keep: as the published page, which keeps the visitor's work (js/store.js)
+        self.c.open(self.url + '/?test&lang=en' + ('&keep' if keep else '') + more); self.c.until('!!window.r8 && r8.scene.dist > 0'); self.c.sleep(0.2)
         if power: self.click('POWER'); self.c.until('r8.m.on && r8.m.state.ms > 300'); self.c.js('r8.m.skip()'); self.c.until('!r8.m.state.boot')       # t_play goes the R8's way
     def info(self, i): return self.c.js(f'r8.m.state.info[{i}]')
     def at(self, name, dy=0):                        # where a control is in the window
@@ -50,6 +50,22 @@ def t_lock(c, p):
     x, y = p.at('WHEEL'); n = c.js('r8.m.turned || 0'); import math
     c.mouse('move', x + 60, y); c.mouse('down', x + 60, y); [c.mouse('move', x + 60 * math.cos(a / 10), y + 60 * math.sin(a / 10)) for a in range(0, 32)]; c.mouse('up', x - 60, y); check('half a turn of the wheel: about 12 clicks', 9 <= c.js('r8.m.turned') - n <= 14, c.js('r8.m.turned') - n)
     c.sleep(3.5); c.js('r8.m.power(false)'); c.until('!r8.m.on && !r8.m.starting'); p.open(); p.click('SOFT1'); p.click('PAD2'); c.sleep(0.15); check('it is still there when the page is opened again', c.js('r8.P.led.status(r8.m.state.lights, 6)') == 3)
+IDB = '''new Promise(ok => { const r = indexedDB.open("r8drum", 1); r.onupgradeneeded = () => r.result.createObjectStore("pieces");
+  r.onsuccess = () => { const t = r.result.transaction("pieces", "readwrite"), s = t.objectStore("pieces"), n = s.count(); %s; t.oncomplete = () => { r.result.close(); ok(n.result); }; }; })'''
+def t_fresh(c, p):
+    # from this computer the page keeps nothing (js/store.js): every visit is a first one, as for a new visitor
+    p.open(power=False); c.js(IDB % 's.put({ name: "OLD", blocks: 1, i: 0, data: new Uint8Array(8) }, "OLD/0")'); c.js('localStorage.setItem("nails", "#123456")')
+    had = (c.js(IDB % ''), c.js('localStorage.getItem("desk")'))
+    try:
+        p.open(power=False, keep=False); c.js('r8.files.show()'); c.sleep(0.4); names = c.js('r8.files.list.map(l => l[0]).join()')
+        check('a visit from this computer reads nothing kept before', 'OLD' not in names and c.js('document.querySelector("#nails [aria-pressed=true]")?.value') == '#e0245e', names)
+        p.open(keep=False); p.click('PAD2'); c.sleep(0.15); led = lambda: c.js('r8.P.led.status(r8.m.state.lights, 6)'); was = led(); p.click('ST7'); c.sleep(0.15); now = led()
+        c.js('document.querySelector("#sets [value=xmas]").click()'); c.sleep(1); c.js('r8.m.power(false)'); c.until('!r8.m.on && !r8.m.starting')
+        p.click('POWER'); c.until('r8.m.on && r8.m.state.ms > 300'); c.js('r8.m.skip()'); c.until('!r8.m.state.boot'); p.click('PAD2'); c.sleep(0.15)
+        check('switched off and on, the visit is still there', now != was and led() == now, (was, now, led()))
+        p.open(keep=False); p.click('PAD2'); c.sleep(0.15)
+        check('opened again, it is as new, and the browser holds nothing more than before', led() == was and not c.js('r8.decor.dressed("xmas")') and (c.js(IDB % ''), c.js('localStorage.getItem("desk")')) == had, had)
+    finally: c.js(IDB % 's.delete("OLD/0")'); c.js('localStorage.removeItem("nails")')
 def t_lesson(c, p):
     p.open(); c.js('document.querySelectorAll(".lessons button")[1].click()'); n = lambda: c.js('r8.coach.i')
     p.click('RHYTHM', 'right'); p.click('PAD2'); p.click('RHYTHM', 'right'); c.sleep(0.1); a = n() == 1; p.click('PAD1'); c.sleep(0.1); p.click('ST1'); p.click('ST4'); c.sleep(0.1); p.click('PLAY'); c.sleep(0.1); a &= n() == 4; p.shot('lesson')

@@ -9,6 +9,8 @@ web/test.sh              # the engine, without a browser
 python3 web/test/page.py # the page, in Chrome without a window; pictures in web/out/pictures
 ```
 
+**What it keeps.** Published, the page keeps the visitor's projects in the browser's database and a few settings (language, desk, hands, nails) in its local storage. Opened from this computer (`localhost`), it keeps nothing and reads nothing kept before: every visit is a first one, as a new visitor sees it, and only switching off and on again within it keeps the work. `?keep` keeps, as the published page does (`js/store.js`).
+
 **What the build needs.** No SDK. `clang` (Apple's will do) writes LLVM bitcode for wasm32, and a wasm linker turns it into code: `wasm-ld`, or the `rust-lld` that comes with a Rust toolchain. Set `WASM_CC` and `WASM_LD` for others. The tests use `jsc`, which is part of macOS.
 
 **To publish**, `web/dist.sh` puts what a web server needs into `web/out/site`, with `LICENSES.txt` (R8DRUM, three.js, and TI's runtime helpers inside the R8 programs, `cbuild/LICENSE-TI-RTS.txt`); `--no-card` leaves the files for the card out. `SITE=web/out/site python3 web/test/page.py` tries that folder instead of `web/`.

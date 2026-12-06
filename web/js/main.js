@@ -10,6 +10,7 @@ import { Sounds } from './sounds.js';
 import { Files } from './files.js';
 import { Midi } from './midi.js';
 import { Install } from './install.js';
+import { setting } from './store.js';
 import * as P from './panel.js';
 import { lang, setLang, onLang, t, pick } from './strings.js';
 
@@ -65,21 +66,21 @@ function wear(name) {
   const on = !!name, was = view.o.visible; look.value = name; view.show(name); nailed(name); input.first = on ? (code, down) => here && pads.key(code, down, performance.now()) : null; $('#legend').hidden = !on; tip.hidden = true;
   if (!on) { pads.clear(); for (const e of marks) e.hidden = true; } if (on !== was) input.release();
   clearInterval(poll); poll = on ? setInterval(() => { if (here) pads.poll(navigator.getGamepads?.() || [], performance.now()); }, 4) : 0;              // more often than the picture, for the sake of the rhythm
-  try { if (on) localStorage.setItem('hands', name); } catch { }
+  if (on) setting.set('hands', name);
 }
 // the colour of the nails, kept like the hands
 const NAILS = [['', ['不涂', 'None']], ['#e0245e', ['樱桃红', 'Cherry']], ['#ff8a5c', ['珊瑚', 'Coral']], ['#b48cff', ['薰衣草', 'Lavender']], ['#5fd3b0', ['薄荷', 'Mint']], ['#4aa3ff', ['天蓝', 'Sky blue']], ['#26222b', ['黑', 'Black']]];
 const nails = $('#nails'), own = Object.assign(document.createElement('input'), { type: 'color' });
 function polish(c) {
-  view.nails(c); try { localStorage.setItem('nails', c); } catch { }
+  view.nails(c); setting.set('nails', c);
   for (const b of nails.querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === c); own.classList.toggle('on', !!c && !NAILS.some(([v]) => v === c)); if (c) own.value = c;
 }
 function nailed(name) { const has = !!LOOKS[name]?.nails; $('#nailrow').hidden = !name; $('#gloved').hidden = !name || has; for (const b of nails.children) b.disabled = !has; }
 for (const [c] of NAILS) { const b = document.createElement('button'); b.type = 'button'; b.value = c; if (c) b.style.setProperty('--c', c); b.onclick = () => polish(c); nails.append(b); }
 own.oninput = () => polish(own.value); nails.append(own);
 onLang(() => { [...nails.querySelectorAll('button')].forEach((b, i) => { b.title = pick(NAILS[i][1]); b.setAttribute('aria-label', b.title); }); own.title = t('自己调一个颜色', 'A colour of your own'); own.setAttribute('aria-label', own.title); });
-{ let c = null; try { c = localStorage.getItem('nails'); } catch { } polish(c ?? NAILS[1][0]); }
-const favourite = () => { let n; try { n = localStorage.getItem('hands'); } catch { } return n in LOOKS ? n : 'rubber'; };
+polish(setting.get('nails') ?? NAILS[1][0]);
+const favourite = () => { const n = setting.get('hands'); return n in LOOKS ? n : 'rubber'; };
 for (const [k, l] of Object.entries(LOOKS)) look.add(new Option('', k)); onLang(() => { [...look.options].forEach(o => { o.text = o.value ? pick(LOOKS[o.value].name) : t('不用', 'Off'); }); });
 look.onchange = () => { wear(look.value); look.blur(); };
 addEventListener('gamepadconnected', () => { if (!view.o.visible && here) wear(favourite()); });

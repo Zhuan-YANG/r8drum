@@ -15,6 +15,6 @@ def server(port): return http.server.ThreadingHTTPServer(('127.0.0.1', port), H)
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8008
     if not os.path.exists(os.path.join(ROOT, 'out', 'drum.wasm')): sys.exit('build first: web/build.sh')
-    print(f'http://localhost:{port}   (Ctrl-C ends it)', flush=True)
+    print(f'http://localhost:{port}   (Ctrl-C ends it)\nFrom this computer the page keeps nothing, so every visit is a first one; ?keep keeps, as the published page does', flush=True)
     try: server(port).serve_forever()
     except KeyboardInterrupt: pass

@@ -5,6 +5,7 @@ import * as T from '../vendor/three/three.module.js';
 import { INFO } from './machine.js';
 import * as P from './panel.js';
 import { tuxedo } from './tuxedo.js';
+import { setting } from './store.js';
 
 export const FLOOR = -1.55, SIZE = [44, 33];                // the desk's height and the part of it that is painted
 const NOISE = `
@@ -175,12 +176,12 @@ export class Decor {
     this.s = scene; this.m = machine; this.time = 0; this.low = 0; this.beat = 0; this.wait = 0; this.things = {}; this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.store = { surface: 'mat', on: { coffee: 1, plant: 1, cat: 1, tree: 1, tuxedo: 1 }, at: {} };
     this.touched = performance.now(); this.calm = null; this.hands = null; this.play = false;          // when the player last did something; whether the cat should wait; the rubber hands, if they are out
     for (const n of ['key', 'pad', 'fader', 'wheel']) machine.addEventListener(n, e => { if (!e.detail?.by) this.touched = performance.now(); });
-    try { const s = JSON.parse(localStorage.getItem('desk')); if (s) this.store = { ...this.store, ...s, on: { ...this.store.on, ...s.on } }; } catch { /* as new */ }
+    try { const s = JSON.parse(setting.get('desk')); if (s) this.store = { ...this.store, ...s, on: { ...this.store.on, ...s.on } }; } catch { /* as new */ }
     this.mat = new T.MeshStandardMaterial({ color: 0xffffff }); this.plane = new T.Mesh(new T.PlaneGeometry(...SIZE).rotateX(-Math.PI / 2), this.mat); this.plane.position.y = FLOOR; this.plane.receiveShadow = true; scene.s.add(this.plane); this.painted = {};
     this.dark = matchMedia('(prefers-color-scheme: dark)'); this.dark.addEventListener('change', () => { delete this.painted.mat; if (this.store.surface === 'mat') this.surface('mat'); });
     this.surface(SURFACES[this.store.surface] ? this.store.surface : 'mat'); for (const k in THINGS) if (this.store.on[k]) this.put(k, true); this.cables(); this.drag();
   }
-  save() { try { localStorage.setItem('desk', JSON.stringify(this.store)); } catch { /* private window */ } }
+  save() { setting.set('desk', JSON.stringify(this.store)); }
   surface(name) {
     const r = this.s.r, s = SURFACES[name], big = Math.min(4096, r.capabilities.maxTextureSize, innerWidth < 800 ? 2048 : 4096); this.store.surface = name;
     const p = this.painted[name] ??= [0, 1].map(height => {
