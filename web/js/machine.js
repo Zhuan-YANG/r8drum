@@ -20,9 +20,11 @@ export class Machine extends EventTarget {
     this.down = new Map();                                  // key id -> how many fingers are on it
     this.pads = new Map(); this.blank();
   }
-  blank() { this.perf = null; this.state = { ms: 0, screen: new Uint8Array(1024), lights: new Uint8Array(10), info: new Int32Array(14).fill(-1), level: [0, 0], cpu: 0, project: '' }; this.seq = (this.seq || 0) + 1; }
+  // boot: [stage, selection] while the R8's own firmware shows, before R8DRUM runs (c/stock.c), else null
+  blank() { this.perf = null; this.state = { ms: 0, screen: new Uint8Array(1024), lights: new Uint8Array(10), info: new Int32Array(14).fill(-1), level: [0, 0], cpu: 0, project: '', boot: null }; this.seq = (this.seq || 0) + 1; }
   tell(type, detail) { this.dispatchEvent(new CustomEvent(type, { detail })); }
   send(m) { if (this.on) this.node.port.postMessage(m); }
+  skip() { this.send({ t: 'boot' }); }                      // R8DRUM at once, without the way through the R8's menus
 
   async power(want = !this.on) {                            // has to be called from a click or a key press: browsers ask for that before there is sound
     if (this.starting || want === this.on) return;
@@ -39,7 +41,7 @@ export class Machine extends EventTarget {
       node.port.onmessage = e => this.take(e.data);
       this.gains = { main: ctx.createGain(), phones: ctx.createGain() }; this.gains.main.connect(ctx.destination); this.gains.phones.connect(ctx.destination);
       node.connect(this.gains.main, 0); node.connect(this.gains.phones, 1);
-      this.on = true; this.listen(this.monitor, 0); this.send({ t: 'metro', v: this.metro });
+      this.on = true; this.state.boot = [0, 0]; this.listen(this.monitor, 0); this.send({ t: 'metro', v: this.metro });
       for (const id of this.down.keys()) this.send({ t: 'key', id, down: 1 });
     } catch (e) { this.ctx?.close(); this.tell('error', e.message); throw e; } finally { this.starting = false; this.tell('power'); }
   }

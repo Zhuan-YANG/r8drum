@@ -12,7 +12,7 @@ elif command -v rustc >/dev/null; then LD=$(ls "$(rustc --print sysroot)"/lib/ru
 else echo "error: no wasm linker (install LLVM's lld or Rust, or set WASM_LD)" >&2; exit 1; fi
 case $LD in *rust-lld) FLAVOR="-flavor wasm" ;; *) FLAVOR= ;; esac
 mkdir -p out/obj; rm -f out/obj/*.bc
-SRC="c/web.c $D/factory/sounds.c"
+SRC="c/web.c c/stock.c $D/factory/sounds.c"
 for f in $(cat "$D/core.files"); do SRC="$SRC $D/$f"; done
 for f in $SRC; do                               # contract=off: a*b+c is rounded twice everywhere, so that every build sounds the same to the last bit
     $CC --target=wasm32-unknown-unknown -std=c99 -O2 -Wall -Wextra -Wno-misleading-indentation -ffreestanding -nostdinc -ffp-contract=off -mbulk-memory -flto -I"$D" -Ic \

@@ -45,4 +45,18 @@ check(`the file (${file.length} bytes) starts as on the R8's card and can be bro
 const fresh = new Disk(), f = machine(fresh); check('at the first start a project is made and the demo still plays', f.web_open_last(0) === 0 && f.web_new_project(0) === 1);
 f.web_key(0x21, 1, 1); let top = 0; for (let b = 0; b < 3000; b++) { f.web_poll(b >> 1); for (const v of new Float32Array(f.memory.buffer, f.web_render(), 128)) top = Math.max(top, Math.abs(v)); } check(`with sound (${top.toFixed(2)})`, top > 0.2);
 f.web_off(5000); const back = machine(fresh); check('after the power switch it is there again', back.web_open_last(0) === 1 && [0, 4, 8, 12].some(k => back.web_trig(0, k)));
+
+// ---- before R8DRUM runs (c/stock.c): the R8's firmware starts, TOOL > SD CARD > RUN APP, ENTER on DRUM.BIN. Stage and selection
+{
+  const s = machine(new Disk()); let ms = 0; const at = () => new Uint8Array(s.memory.buffer, s.web_stock_where(), 2).join(), wait = n => s.web_stock_poll(ms += n);
+  const keys = (...k) => { for (const id of k) { s.web_stock_key(id, 1, ms); s.web_stock_key(id, 0, ms); } return at(); }, [TOOL, EXIT, UP, DOWN, ENTER] = [0x03, 0x13, 0x14, 0x15, 0x18];
+  s.web_stock_on(0); const seen = [keys(TOOL), (wait(1499), at()), (wait(1), at()), keys(ENTER), keys(TOOL, UP), (s.web_stock_wheel(9), at()), keys(UP, ENTER), keys(DOWN, ENTER), keys(EXIT), keys(ENTER, DOWN, DOWN, DOWN, DOWN, DOWN, UP, ENTER)];
+  check('the firmware starts, then only the way to RUN APP works, and the lists stop at their ends: ' + seen.join(' '), seen.join(' ') === '0,0 0,0 1,0 1,0 2,0 2,3 2,2 3,0 2,3 4,0');
+  const top = (s.web_stock_on(ms), wait(1500), s.web_stock_draw()) && new Uint8Array(s.memory.buffer, s.web_stock_screen(), 1024).some(v => v);
+  check('the top screen is drawn once, and not again while nothing changes', top && s.web_stock_draw() === 0);
+  keys(TOOL); s.web_stock_wheel(3); keys(ENTER); s.web_stock_wheel(3); const r = keys(ENTER), early = keys(ENTER); wait(300); const out = (keys(EXIT), wait(299), at()), again = (wait(1), at()), up = (wait(1500), at());
+  check('the chooser reads the card first; its EXIT restarts the firmware', r === '4,0' && early === '4,0' && out === '4,0' && again === '0,0' && up === '1,0');
+  keys(TOOL); s.web_stock_wheel(3); keys(ENTER); s.web_stock_wheel(3); keys(ENTER); wait(300); keys(ENTER); const load = wait(499), run = wait(1);
+  check('ENTER on DRUM.BIN: it loads, then R8DRUM runs', load === 5 && run === 6);
+}
 if (fails) throw new Error(fails + ' failed');

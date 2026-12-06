@@ -14,7 +14,7 @@ class Page:
     def __init__(self, c, url): self.c = c; self.url = url
     def open(self, more='', power=True):
         self.c.open(self.url + '/?test&lang=en' + more); self.c.until('!!window.r8 && r8.scene.dist > 0'); self.c.sleep(0.2)
-        if power: self.click('POWER'); self.c.until('r8.m.on && r8.m.state.ms > 300')
+        if power: self.click('POWER'); self.c.until('r8.m.on && r8.m.state.ms > 300'); self.c.js('r8.m.skip()'); self.c.until('!r8.m.state.boot')       # t_play goes the R8's way
     def info(self, i): return self.c.js(f'r8.m.state.info[{i}]')
     def at(self, name, dy=0):                        # where a control is in the window
         return self.c.js(f'''(() => {{ const c = r8.P.byName.{name}, b = r8.scene.el.getBoundingClientRect(), y = c.kind === 'fader' ? r8.P.faderY(r8.m.faders[c.fader]) : c.y,
@@ -28,7 +28,15 @@ class Page:
 
 def t_play(c, p):
     p.open(power=False); p.shot('off'); check('nothing runs before the power switch', not c.js('r8.m.on'))
-    p.click('POWER'); c.until('r8.m.on && r8.m.state.ms > 300'); check('the first start makes a project', p.info(PROJECT) in (1, 2), c.js('r8.m.state.project'))
+    p.click('POWER'); stage = lambda: c.js('JSON.stringify(r8.m.state.boot)'); say = lambda: c.js('document.querySelector(".coach .say").textContent')
+    c.until('r8.m.state.boot && r8.m.state.boot[0] === 1'); p.click('PAD1'); c.sleep(0.3); p.shot('boot-top')
+    check('the R8 starts its own firmware first, silent; the coach says TOOL', c.js('r8.m.state.screen.some(v => v)') and c.js('Math.max(...r8.m.state.level)') == 0 and 'TOOL' in say(), say())
+    p.click('TOOL'); p.click('DOWN'); p.click('DOWN'); c.key('ArrowDown', True); c.key('ArrowDown', False); c.sleep(0.1); p.shot('boot-tool')
+    check('TOOL, then down to SD CARD with the panel and the keyboard', stage() == '[2,3]', stage())
+    p.click('ENTER'); [p.click('DOWN') for _ in range(4)]; p.click('UP'); c.sleep(0.1); check('SD CARD, then RUN APP: the list stops at its end', stage() == '[3,3]', stage())
+    p.click('ENTER'); c.sleep(0.5); p.shot('boot-apps'); check('the chooser lists DRUM.BIN; the coach says ENTER', stage() == '[4,0]' and 'ENTER' in say(), say())
+    p.click('ENTER'); c.until('!r8.m.state.boot'); c.until('r8.m.state.project !== ""')
+    check('ENTER starts R8DRUM, and the first start makes a project', p.info(PROJECT) in (1, 2), c.js('r8.m.state.project'))
     p.click('PLAY'); c.sleep(0.6); check('PLAY plays, with sound', p.info(PLAYING) == 1 and c.js('Math.max(...r8.m.state.level)') > 0.02)
     p.click('REPEAT', 'right'); [p.click(n) for n in ('PAD1', 'PAD3', 'PAD6')]; p.shot('muted'); p.click('REPEAT', 'right'); c.sleep(0.1)
     check('the right button locks MUTE down, three pads mute, the right button lets go', p.info(MUTE) == 0x25 and c.js('r8.m.down.size') == 0, hex(p.info(MUTE)))

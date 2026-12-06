@@ -17,6 +17,10 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 
 **The Install page** offers files for the card when they have been built before `web/build.sh` runs: `cbuild/drum/out/DRUM.BIN` and `cbuild/chooser/out/APP.BIN` (TI's compiler), and the launcher's patch, which `tools/mkwebpatch.py` makes from `cbuild/launcher/out/launch.out` and your own stock `R8SYS.BIN` (in `fw/`, or named by `R8SYS=`). The patch carries only our own bytes; what the launcher takes over from Zoom's firmware is copied from the visitor's file. Without these files the page still explains everything. `page.py` tries the patch when it finds the same files.
 
+## Switching it on
+
+As on an R8: the POWER switch starts Zoom's firmware, whose top screen shows the project PRJ000, the name the firmware gives a new one. TOOL → SD CARD → RUN APP opens the launcher's app list, and ENTER on DRUM.BIN starts R8DRUM. The firmware's screens are a sketch after the R8's manual, in our own font; only the way to RUN APP works. Until R8DRUM runs, the panel shows its own printing without R8DRUM's tape, the drum machine is silent and reads the faders when it starts. The lesson beside the panel says each key; a button skips the way, and whatever on the page needs the drum machine (a sound put on a track, a piece, a lesson) starts it at once.
+
 ## The factory pieces
 
 The eight pieces of `cbuild/drum/factory` are lessons too, in the project FACTORY, each in two parts (D40), both made by the factory tool into `out/factory/factory.json`:
@@ -51,6 +55,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | --- | --- |
 | `../cbuild/drum/app.[ch]`, `core.files` | The instrument without a machine around it, shared with the R8; the list of portable sources |
 | `c/web.[ch]` | What JavaScript calls |
+| `c/stock.c` | The R8 before R8DRUM runs: the firmware's top screen and menus as a sketch, and the launcher's app list |
 | `js/worklet.js` | Runs all of it in the audio thread: sound, keys, LCD, saving. About 57 times a second it sends the lights, and half as often the picture |
 | `js/machine.js` | The page's end: power, keys, faders, the state last shown |
 | `js/disk.js`, `js/store.js` | The card. Project files are the R8's own `.R8D` files, kept in pieces in the browser's database |

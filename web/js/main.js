@@ -43,11 +43,13 @@ let seen = -1; const show = () => { scene.update(); if (seen !== m.seq) { seen =
 m.addEventListener('state', show); m.addEventListener('power', () => { seen = -1; show(); });
 m.addEventListener('error', e => { $('#fault').hidden = false; $('#fault').textContent = t('启动不了：', 'It did not start: ') + e.detail; });
 
-// ---- the name of what the mouse is on
+// ---- the name of what the mouse is on: R8DRUM's, or before it runs (c/stock.c) what is printed on the R8, also without the tape
+const named = c => m.state.boot && c.kind === 'key' && (c.text || c.face) || P.fn(c, lang);
+m.addEventListener('state', () => { const tape = !m.state.boot && $('#tape').checked; if (tape !== scene.opts.tape) scene.reprint({ tape }); });
 const tip = $('#tip');
 input.addEventListener('hover', ({ detail: c }) => {
-  tip.hidden = !c || (view.o.visible && pads.used === 'pad') || !P.fn(c, lang); if (tip.hidden) return;
-  const own = P.fn(c, lang), printed = c.text && c.text.toUpperCase() !== own.toUpperCase() ? `<small>${c.text}</small>` : ''; tip.innerHTML = own + printed + (c.code ? `<kbd>${keyLabel(c.code)}</kbd>` : '');
+  tip.hidden = !c || (view.o.visible && pads.used === 'pad') || !named(c); if (tip.hidden) return;
+  const own = named(c), printed = c.text && c.text.toUpperCase() !== own.toUpperCase() ? `<small>${c.text}</small>` : ''; tip.innerHTML = own + printed + (c.code ? `<kbd>${keyLabel(c.code)}</kbd>` : '');
   const [x, y] = scene.screen((c.x - 800) / 100, 0.3, ((c.kind === 'fader' ? P.faderY(m.faders[c.fader]) - 62 : c.y - c.h / 2) - 560) / 100); tip.style.left = Math.max(60, Math.min(scene.el.clientWidth - 60, x)) + 'px'; tip.style.top = Math.max(30, y - 6) + 'px';
 });
 input.addEventListener('dead', () => scene.point([])); // the ring comes back with the next tick of the coach
@@ -86,7 +88,7 @@ $('#projects').onclick = () => files.show();
 coach.hands = hands; coach.wear = () => { if (!view.o.visible) wear(favourite()); }; decor.calm = () => test || coach.busy;          // the cat does not walk over a lesson
 hands.beat = () => decor.play ? decor.beat : null; decor.hands = () => view.o.visible ? hands : null;           // the hands shake with the music; the cat bites them
 function label(h, e) {                                      // beside the ring: what the finger would press, or what it moves
-  const c = h.on, f = h.stack.at(-1), moving = f && f.pin.c && /fader|knob|wheel/.test(f.pin.c.kind), s = !h.next ? t('手指用完了', 'No finger left') : c && P.fn(c, lang) ? P.fn(c, lang) + (moving && c === f.pin.c && c.kind === 'fader' ? ' ' + m.faders[c.fader] : '') : '';
+  const c = h.on, f = h.stack.at(-1), moving = f && f.pin.c && /fader|knob|wheel/.test(f.pin.c.kind), s = !h.next ? t('手指用完了', 'No finger left') : c && named(c) ? named(c) + (moving && c === f.pin.c && c.kind === 'fader' ? ' ' + m.faders[c.fader] : '') : '';
   e.hidden = !s; if (!s) return; if (e.textContent !== s) e.textContent = s;
   const [x, y] = scene.screen(c ? P.wx(c.x) : h.cur[0], 0.3, c ? c.kind === 'fader' ? P.wz(P.faderY(m.faders[c.fader])) - 0.75 : P.wz(c.y - c.h / 2) - 0.1 : h.cur[1] - 0.3); e.style.transform = `translate(${x}px, ${Math.max(26, y)}px) translate(-50%, -100%)`;
 }

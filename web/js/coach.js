@@ -20,6 +20,17 @@ function demo(m) {
   if ((bar >= 7.85 || bar < 3.4) && (mute || m.down.has(K.F1))) return { say: ['松开 <b>FILL</b>，按住 <b>MUTE</b> 再敲 <b>PAD 1</b> <b>3</b> <b>6</b>。', 'Let go of <b>FILL</b>, hold <b>MUTE</b> and hit <b>PAD 1</b> <b>3</b> <b>6</b> again.'], point: mutes(false), why: ['Drop：全部回来。', 'The drop: everything comes back.'] };
   return bar < 3.4 ? { say: ['听第 1 到 4 小节。第 4 小节末要动手。', 'Listen to bars 1 to 4. Your turn comes at the end of bar 4.'], point: [], why: ['动作比小节线早一点点，像打鼓一样。', 'Be a little earlier than the bar line, as on a drum.'] } : { say: ['漂亮。等第 7 小节。', 'Nice. Wait for bar 7.'], point: [] };
 }
+// From the R8's own firmware to R8DRUM, the way the player starts it on a real one (c/stock.c): stage, what is selected
+function boot([st, sel]) {
+  const sketch = ['固件的画面是照 R8 说明书画的示意，只做了去 RUN APP 的这条路。', 'The firmware’s screens are a sketch after the R8’s manual; only the way to RUN APP works.'], way = sel > 3 ? 'UP' : 'DOWN';
+  if (st === 0) return { say: ['R8 先启动 Zoom 自己的固件，和真机一样。', 'The R8 starts Zoom’s own firmware first, as a real one does.'], why: ['R8DRUM 是卡上的一个 app，要从固件的菜单里打开。', 'R8DRUM is an app on the card, opened from the firmware’s menu.'], point: [] };
+  if (st === 1) return { say: ['这是固件的首页，项目叫 PRJ000。按 <b>TOOL</b>。', 'The firmware’s top screen, with the project PRJ000. Press <b>TOOL</b>.'], why: sketch, point: ['TOOL'] };
+  if (st === 2) return sel === 3 ? { say: ['按 <b>ENTER</b>。', 'Press <b>ENTER</b>.'], point: ['ENTER'] } : { say: ['用 <b>▼</b> 或转轮选 <b>SD CARD</b>。', 'Choose <b>SD CARD</b> with <b>▼</b> or the wheel.'], point: [way] };
+  if (st === 3) return sel === 3 ? { say: ['按 <b>ENTER</b>：启动器列出卡上的 app。', 'Press <b>ENTER</b>: the launcher lists the apps on the card.'], point: ['ENTER'] }
+    : { say: ['选 <b>RUN APP</b>。', 'Choose <b>RUN APP</b>.'], why: ['RUN APP 和 RUN UTIL 是启动器固件加的，原版没有。', 'RUN APP and RUN UTIL come with the launcher firmware; Zoom’s has neither.'], point: [way] };
+  if (st === 4) return { say: ['<b>DRUM.BIN</b> 已经选中，按 <b>ENTER</b>。', '<b>DRUM.BIN</b> is selected: press <b>ENTER</b>.'], why: ['在这里按 EXIT 会重启回固件。', 'EXIT here restarts into the firmware.'], point: ['ENTER'] };
+  return { say: ['……', '…'], point: [] };
+}
 export const lessons = [
   { name: ['15 秒演奏', '15 second set'], live: demo, bars: true },
   { name: ['做一个 beat', 'Make a beat'], steps: [
@@ -73,7 +84,7 @@ export class Coach {
   build() {
     this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => (l.piece && !lessons[i - 1].piece ? `<span class="sep">${t('曲目', 'Pieces')}</span>` : '') + `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;
     this.say = this.el.querySelector('.say'); this.track = this.el.querySelector('.track'); this.go = this.el.querySelector('.go'); this.was = null;
-    this.go.onclick = () => this.m.power(true).catch(() => {});
+    this.go.onclick = () => this.m.on ? this.m.skip() : this.m.power(true).catch(() => {});
     // a lesson: what was listened to stops; lessons 1-5 are in the player's own project, the pieces in FACTORY
     for (const b of this.el.querySelectorAll('.lessons button')) b.onclick = () => { if (this.m.perf) this.m.send({ t: 'listen' }); this.look(null); this.n = +b.value; if (!lessons[this.n].piece && this.m.state.project === 'FACTORY') this.m.send({ t: 'mine' }); this.i = 0; this.seen(); lessons[this.n].piece?.restart(); if (lessons[this.n].hands) this.wear?.(); this.build(); };
     this.el.querySelectorAll('.lessons button').forEach(b => b.setAttribute('aria-pressed', +b.value === this.n));
@@ -100,8 +111,10 @@ export class Coach {
   }
   tick() {
     const m = this.m, l = lessons[this.n]; let now;
-    this.go.hidden = m.on; this.track.hidden = !m.on;
-    if (!m.on) now = { say: [m.starting ? '……' : '这是真的 R8DRUM 程序，跑在浏览器里。翻开 <b>POWER</b>，或者按下面的按钮。', m.starting ? '…' : 'This is the real R8DRUM program, running in your browser. Flip <b>POWER</b>, or use the button.'], point: ['POWER'] };
+    const b = m.on && m.state.boot; this.go.hidden = m.on && !b; this.track.hidden = !m.on || !!b;
+    const go = b ? t('跳过，直接打开 R8DRUM', 'Skip: open R8DRUM now') : t('开机', 'Switch it on'); if (this.go.textContent !== go) this.go.textContent = go;
+    if (b) now = boot(b);
+    else if (!m.on) now = { say: [m.starting ? '……' : '这是真的 R8DRUM 程序，跑在浏览器里。翻开 <b>POWER</b>，或者按下面的按钮。', m.starting ? '…' : 'This is the real R8DRUM program, running in your browser. Flip <b>POWER</b>, or use the button.'], point: ['POWER'] };
     else if (l.piece && l.mode === 'sound') {
       const S = l.sound; now = S.live(m); this.look(S.look());
       if (now.end && !S.finished.has(S.k)) { S.finished.add(S.k); this.track.querySelector('.parts [aria-pressed=true]')?.classList.add('done'); }

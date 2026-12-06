@@ -2,6 +2,11 @@
 #define WEB_H
 /* See web.c. The order of INFO_ is also in js/machine.js, and their number in js/worklet.js */
 #include "dm.h"
+#ifdef __wasm__
+#define EXPORT(name) __attribute__((export_name(#name))) name
+#else
+#define EXPORT(name) name
+#endif
 enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_POS, INFO_REC, INFO_FM, INFO_THROWN, INFO_SINCE, INFO_N };
 void web_init(u32 fs);
 int  web_open_last(u32 ms);
@@ -46,4 +51,12 @@ u8  *web_where(void);
 char *web_path(void);
 u8  *web_wav_at(void);
 u32  web_wav(void);
+/* stock.c: the R8 before R8DRUM runs */
+void web_stock_on(u32 ms);
+u8  *web_stock_where(void);
+void web_stock_key(int id, int down, u32 ms);
+void web_stock_wheel(int d);
+int  web_stock_poll(u32 ms);
+int  web_stock_draw(void);
+u8  *web_stock_screen(void);
 #endif

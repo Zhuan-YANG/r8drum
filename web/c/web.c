@@ -4,11 +4,6 @@
 #include "pool.h"
 #include "factory/sounds.h"
 #include "../forth/font.h"
-#ifdef __wasm__
-#define EXPORT(name) __attribute__((export_name(#name))) name
-#else
-#define EXPORT(name) name
-#endif
 #include "web.h"
 
 static engine_t E;
