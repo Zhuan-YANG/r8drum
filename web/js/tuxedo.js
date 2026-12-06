@@ -3,8 +3,8 @@
 // R8 and out at the other, the way a cat crosses a desk in front of somebody. On the way it may stop and knead the pads with a fore paw, or,
 // when the rubber hands are out, lower its head, bite a finger and tug at it until that hand is shaken. The camera is about as high as its
 // back, so what the player sees is legs, paws and belly going by, a head that comes down into the picture, never the whole cat.
-// A paw that comes down on pads plays them, softly: each paw is as wide as two or three of them. Nothing else on the panel gives way under
-// it, no key, fader or wheel, so that a cat can change the music for a moment but not what has been made.
+// A paw that comes down on pads plays them, softly: each paw is as wide as two or three of them. Of the rest only STOP gives way under it, so
+// that a cat can change the music for a moment, or stop it, but not what has been made.
 // The cat is drawn in its own units, 1 = 16 cm (its frame: +z ahead, +x on its left, y up from the desk); the desk's units are 16 mm.
 import * as T from '../vendor/three/three.module.js';
 import * as P from './panel.js';
@@ -21,6 +21,11 @@ const KNEAD = 3.2, UP = 0.6, BITE = 6;                      // kneading: how lon
 const LEGS = [[1, 0, 0], [1, 1, 0.25], [-1, 0, 0.5], [-1, 1, 0.75]].map(([s, f, off]) => ({ s, f: !!f, off, j: f ? [0.16 * s, -0.14, 0.66] : [0.17 * s, -0.08, -0.7], at: f ? 0.66 : -0.7 }));
 const TOP = { pad: 0.17, key: 0.15, wheel: 0.21, fader: 0.32, knob: 0.5, idle: 0.5, switch: 0.26, power: 0.19 };    // what a paw stands on, on the R8
 const MOUTH = new T.Vector3(0, -0.13, 0.24);                // in the head
+const STOP = P.byName.STOP;
+
+// What a paw at x, z presses: the pads under its soft part, and STOP. STOP only while no key is held, so that it is always a plain stop: held
+// together with a step, FUNC, RHYTHM or EFFECT it would paste.
+export const under = (m, x, z) => P.controls.filter(c => (c.kind === 'pad' || c === STOP && !m.down.size) && Math.hypot(Math.max(0, Math.abs(P.wx(c.x) - x) - c.w / 200) / 0.85, Math.max(0, Math.abs(P.wz(c.y) - z) - c.h / 200) / 0.7) < 1);
 
 const mat = (c, r, o = {}) => new T.MeshPhysicalMaterial({ color: c, roughness: r, ...o });
 const part = (g, m, to, x = 0, y = 0, z = 0) => { const q = new T.Mesh(g, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
@@ -64,9 +69,7 @@ export function tuxedo(d, floor) {
   const local = p => { const x = p[0] - C.position.x, z = p[2] - C.position.z, c = Math.cos(yaw), q = Math.sin(yaw); return [(x * c - z * q) / S, (p[1] - floor) / S, (x * q + z * c) / S]; };
   const on = (x, z) => Math.abs(x) < EDGE - 0.08 && z > BACK + 0.08 && z < FRONT - 0.08;
   const ground = (x, z) => { if (!on(x, z)) return floor; const c = P.at(P.px(x), P.py(z)); return (c ? TOP[c.kind] ?? ON : ON) - (c && m.held(c) ? 0.05 : 0); };
-  // a paw that comes down on pads plays them; nothing else
-  const pads = (x, z) => P.controls.filter(c => c.kind === 'pad' && Math.hypot(Math.max(0, Math.abs(P.wx(c.x) - x) - c.w / 200) / 0.85, Math.max(0, Math.abs(P.wz(c.y) - z) - c.h / 200) / 0.7) < 1);       // what is under the soft part of a paw
-  const land = l => { if (l.p[1] < floor + 1 || l.on.length) return; l.on = pads(l.p[0], l.p[2]); for (const c of l.on) m.press(c, true, 25 + Math.floor(Math.random() * 45), 'cat'); };
+  const land = l => { if (l.p[1] < floor + 1 || l.on.length) return; l.on = under(m, l.p[0], l.p[2]); for (const c of l.on) m.press(c, true, 25 + Math.floor(Math.random() * 45), 'cat'); };
   const lift = l => { for (const c of l.on) m.press(c, false, 0, 'cat'); l.on = []; };
   const letGo = () => { const b = route?.stops.find(q => q.bite)?.bite; if (b && b.f.bite === b.mark) b.f.bite = null; };
   const release = () => { legs.forEach(lift); letGo(); };

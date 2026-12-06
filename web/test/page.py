@@ -134,6 +134,13 @@ def t_cat(c, p):
     h = c.js('hits'); by = {x[2] for x in h}; down = [x for x in h if x[1]]
     check(f'it walks over the R8 and kneads: {len(down)} pads hit, all by the cat, none left down', len(down) >= 4 and by == {'cat'} and c.js('r8.m.pads.size + r8.m.down.size') == 0 and len(h) == 2 * len(down), sorted({x[0] for x in down}))
     check('and the player has still done nothing', c.js('r8.decor.touched') == t0)
+    # STOP is the one key a paw presses, and only as a plain stop: never while a key is held, since with a step, FUNC, RHYTHM or EFFECT it pastes
+    u = c.js('''(async () => { const { under } = await import('/js/tuxedo.js'), P = r8.P, at = (n, y) => [P.wx(P.byName[n].x), P.wz(y ?? P.byName[n].y)], free = { down: new Map() }, held = { down: new Map([[0x0F, 1]]) };
+        return [under(free, ...at('STOP')), under(held, ...at('STOP')), under(free, ...at('PAD4')), under(free, ...at('FADER2', 747)), under(free, ...at('PLAY'))].map(l => l.map(c => c.name).join()); })()''')
+    check(f'a paw presses STOP, unless a key is held; two or three pads; no fader, no other key ({u})', u[0] == 'STOP' and u[1] == '' and len(u[2].split(',')) in (2, 3) and 'PAD4' in u[2] and u[3] == '' and u[4] in ('', 'STOP'))
+    p.click('PLAY'); c.until(f'r8.m.state.info[{PLAYING}] === 1'); c.js('window.stops = []; r8.m.addEventListener("key", e => { if (e.detail.by && e.detail.down) stops.push([e.detail.id, r8.m.down.size]); }); { let a = 11; Math.random = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }')
+    n = c.js(f'(() => {{ const t = {cat}, e = {{ time: 0, low: 0, beat: 0, play: true }}; let n = 0; while (!stops.length && n < 15) {{ t.poke(); for (let i = 0; t.busy && i < 3000; i++) t.go(1 / 60, e); n++; }} return n; }})()'); c.sleep(0.4)
+    s = c.js('stops'); check(f'and in pass {n} it stepped on STOP, with no other key down, and the music stopped', s and all(x == [0x20, 1] for x in s) and p.info(PLAYING) == 0 and c.js('r8.m.pads.size + r8.m.down.size') == 0, s)
     # with the hands out it bites a finger, and lets go when that hand is shaken
     c.js('document.querySelector("#look").value = "rubber"; document.querySelector("#look").onchange()'); c.sleep(0.3); c.js(f'{cat}.poke()')
     c.until('r8.hands.hands.some(h => h.fingers.some(f => f.bite))', 30); c.sleep(1); p.shot('cat-bite'); i = c.js('r8.hands.hands.findIndex(h => h.fingers.some(f => f.bite))'); k = ['KeyR', 'KeyY'][i]

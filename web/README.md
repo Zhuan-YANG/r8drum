@@ -34,7 +34,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 - Put two fingers down and move the stick round and round them.
 - A shake flicks the whole hand, and the rubber fingers whip after it. Held, it shakes on every beat while the music plays, and on and on while it doesn't.
 - The nails of the pink hands take a colour from the row under **Hands**, or one of your own.
-- Now and then a black cat as big as a real one comes over the desk, when nobody has touched the R8 for a while, or at once when it is let onto the desk. It walks over the R8, so mostly its legs and belly are in the picture. Its paws play the pads they come down on, and nothing else, so it can change the music for a moment but not what has been made. It may knead the pads, or bite a rubber finger and tug at it until that hand is shaken.
+- Now and then a black cat as big as a real one comes over the desk, when nobody has touched the R8 for a while, or at once when it is let onto the desk. It walks over the R8, so mostly its legs and belly are in the picture. Its paws play the pads they come down on, and STOP, as a plain stop (never while a key is held, when STOP would paste), and nothing else: it can change or stop the music for a moment, but not what has been made. It may knead the pads, or bite a rubber finger and tug at it until that hand is shaken.
 
 ## How it works
 
