@@ -58,6 +58,7 @@ nav a[aria-current] { color: var(--amber-ink); background: var(--amber); }
 .lessons button { border: 1px solid var(--edge); background: none; border-radius: 4px; padding: 3px 10px; cursor: pointer; font: 600 15px/1.4 var(--cond); } .lessons button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .say { font-size: 18px; line-height: 1.45; margin: 0; min-height: 2.9em; max-width: 46em; text-wrap: pretty; }
 .say b { font-family: var(--cond); font-weight: 700; background: var(--amber); color: var(--amber-ink); border-radius: 3px; padding: 0 6px; white-space: nowrap; }
+.say b.btn { background: var(--ink); color: var(--paper); }          /* a button of the page, beside the R8's keys */
 .say .why { color: var(--soft); font-size: 15px; display: block; margin-top: 2px; }
 .go { align-self: flex-start; background: var(--ink); color: var(--paper); border: 0; border-radius: 4px; padding: 9px 18px; font: 700 17px/1.2 var(--cond); cursor: pointer; } .go:hover { background: var(--go); color: var(--paper); }
 .bars { display: grid; grid-template-columns: repeat(8, 1fr); position: relative; height: 34px; border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; font: 600 13px/34px var(--cond); }

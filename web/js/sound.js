@@ -9,7 +9,8 @@ export const DM = 48;                                       // DM_PARAMS: an eff
 const V_FX = 128;                                           // ui.c: what ui_where's refine says for an effect's parameter
 const SOFT = { SRC1: 0, SRC2: 0, FLT: 1, AMP: 2, FX: 3, LFO: 3 }, SECOND = { SRC2: 1, LFO: 1 }, KEYS = ['SRC', 'FLT', 'AMP', 'FX'], EFF = ['CHO', 'DLY', 'REV', 'CMP'];
 const LEFT = 0x17, RIGHT = 0x16;
-const b = s => `<b>${s}</b>`;
+const b = s => `<b>${s}</b>`, btn = s => `<b class="btn">${s}</b>`;  // a key of the R8, a button of the page
+const KIT = ['KICK', 'SNARE', 'CL HAT', 'OP HAT', 'CLAP', 'TOM', 'RIM', 'COWBELL'];         // kit.c kit_name: what a new pattern has on each track
 export const index = name => (name.charCodeAt(0) - 65) * 8 + Number(name.slice(1)) - 1;          // 'A1' -> 0
 const both = (map, s) => s ? [map[s] || s, s] : ['', ''];
 export const name = s => both(zh.name, s), idea = s => both(zh.idea, s), why = s => both(zh.why, s);
@@ -121,8 +122,8 @@ export class SoundLesson {
   live(m) {
     const s = m.state, i = s.info, P = this.part, n = P ? P.trk + 1 : 0;
     if (!P) return { say: ['这首曲子还没有音色课。', 'This piece has no sound lesson yet.'], point: [] };
-    if (m.perf) return { say: [`它正在自己演奏。按 ${b('停')}，再一步一步做音色。`, `It is playing by itself. Press ${b('Stop')}, then make the sounds step by step.`], point: [] };
-    if (s.project !== 'FACTORY') return { say: [`音色课在项目 ${b('FACTORY')} 里做。按 ${b('打开 FACTORY')}。`, `The sound lessons happen in the project ${b('FACTORY')}. Press ${b('Open FACTORY')}.`], point: [] };
+    if (m.perf) return { say: [`它正在自己演奏。按 ${btn('停')}，再一步一步做音色。`, `It is playing by itself. Press ${btn('Stop')}, then make the sounds step by step.`], point: [] };
+    if (s.project !== 'FACTORY') return { say: [`音色课在项目 ${b('FACTORY')} 里做。按 ${btn('打开 FACTORY')}。`, `The sound lessons happen in the project ${b('FACTORY')}. Press ${btn('Open FACTORY')}.`], point: [] };
     if (i[2] !== P.at) {
       const bank = P.at >> 3, pad = P.at % 8 + 1, held = m.down.has(KEY.RHYTHM);
       return { say: [`这一课在 pattern ${b(P.pattern)}。按住 ${b('PATTERN')}${bank !== i[2] >> 3 ? `，按 ${b('STEP ' + (bank + 1))}` : ''}，再敲 ${b('PAD ' + pad)}。`, `This lesson is in pattern ${b(P.pattern)}. Hold ${b('PATTERN')}${bank !== i[2] >> 3 ? `, press ${b('STEP ' + (bank + 1))}` : ''} and hit ${b('PAD ' + pad)}.`],
@@ -136,13 +137,18 @@ export class SoundLesson {
     const what = P.kind === 'fx' ? [`${P.pattern} 的效果`, `The effects of ${P.pattern}`] : [`第 ${n} 轨，${name(P.name)[0]}`, `Track ${n}, ${name(P.name)[1]}`];
     const about = P.idea ? idea(P.idea) : ['', ''];
     if (!P.steps.length) return { say: [`${what[0]}：没有要做的音色，只有步骤上的 lock。`, `${what[1]}: no sound to make here, only locks on its steps.`], why: this.locks(), point: [] };
-    if (!this.started) {
-      const from = P.kind === 'fx' ? (P.start < 0 ? ['默认的效果', 'the default effects'] : [`${P.from} 的效果`, `the effects of ${P.from}`])
-        : P.start < 0 ? ['一条空轨的声音（这个位置的鼓）', 'an empty track (the drum of its place)'] : [`它在 ${P.from} 里的声音`, `its sound in ${P.from}`];
-      const play = i[0] > 0 ? ['', ''] : [`先按 ${b('PLAY')}，边听边做。`, `Press ${b('PLAY')} first, and listen while you make it. `];
+    if (!this.started) {                                    // what Start does, and that it is the page's: the R8 has no key that resets only a sound
+      const k = P.steps.length, wipe = P.kind === 'fx'
+        ? [`下面的 ${btn('开始')} 按钮先把四个效果都恢复成默认。在 R8 上要一个一个来：按住 ${b('EFFECTS')}，按屏幕下这个效果的键，再按 ${b('PLAY')}。`,
+          `The ${btn('Start')} button below first puts all four effects back to their defaults. On the R8 that goes one effect at a time: hold ${b('EFFECTS')}, press the effect's key under the display, then ${b('PLAY')}.`]
+        : P.start < 0 ? [`下面的 ${btn('开始')} 按钮先把第 ${n} 轨的声音清空，变回新 pattern 里第 ${n} 轨的样子：一个原样的 ${KIT[P.trk]} 采样。音符和 lock 不动。R8 上没有只清空声音的键，这个按钮是课程自己的。`,
+          `The ${btn('Start')} button below first wipes track ${n}'s sound: it becomes what a new pattern has on track ${n}, the plain ${KIT[P.trk]} sample. Its notes and locks stay. The R8 has no key that wipes only a sound; this button is the lesson's own.`]
+        : [`下面的 ${btn('开始')} 按钮先把第 ${n} 轨的声音换回它在 ${P.from} 里的样子。音符和 lock 不动。R8 上没有只换声音的键，这个按钮是课程自己的。`,
+          `The ${btn('Start')} button below first puts back the sound track ${n} has in ${P.from}. Its notes and locks stay. The R8 has no key that changes only a sound; this button is the lesson's own.`];
+      const play = i[0] > 0 ? ['', ''] : [`先按 ${b('PLAY')}，边听边做。`, `Press ${b('PLAY')} first, and listen while you build it. `];
       return { say: [`${what[0]}。${about[0]}`, `${what[1]}. ${about[1]}`], start: true,
-        why: [`按 ${b('开始')}：声音变回${from[0]}，再用 ${P.steps.length} 步做出来；音符和 lock 不变。${play[0]}做完以后和出厂的一样；想马上回到出厂的声音：按住 ${b('PATTERN')} 按 ${b('F3')}。`,
-          `Press ${b('Start')}: the sound goes back to ${from[1]}, and ${P.steps.length} steps make it again; notes and locks stay. ${play[1]}It ends as the factory made it; to get that back at once, hold ${b('PATTERN')} and press ${b('F3')}.`], point: [] };
+        why: [`${wipe[0]}<br>然后在 R8 上用 ${k} 步把声音做出来。${play[0]}<br>做完就和出厂的一样；想马上回到出厂的声音：按住 ${b('PATTERN')} 按 ${b('F3')}。`,
+          `${wipe[1]}<br>Then ${k} steps on the R8 build it. ${play[1]}<br>It ends as the factory made it; to get that back at once, hold ${b('PATTERN')} and press ${b('F3')}.`], point: [] };
     }
     const sn = this.snap(m); if (!sn.where || this.look().ids.some(id => !sn.value(id))) return { say: ['……', '…'], point: [] };
     // at the end every step is looked at again (the last of each value): the first that no longer shows its value is done again

@@ -7,7 +7,7 @@ import * as zh from './pieces.zh.js';
 
 const BAR = 4096, BEAT = 1024;                              // score time: 1/256 steps
 const EFF = ['CHO', 'DLY', 'REV', 'CMP'], PAGE = ['SRC', 'SRC', 'FLT', 'AMP', 'FX', 'FX'];
-const b = s => `<b>${s}</b>`, pads = m => [0, 1, 2, 3, 4, 5, 6, 7].filter(t => m >> t & 1).map(t => t + 1);
+const b = s => `<b>${s}</b>`, btn = s => `<b class="btn">${s}</b>`, pads = m => [0, 1, 2, 3, 4, 5, 6, 7].filter(t => m >> t & 1).map(t => t + 1);
 
 export const title = p => [p.title, p.title];             // Demo 1-8, in both languages (D42)
 export const about = p => [zh.about[p.n] || p.about, p.about];
@@ -68,7 +68,7 @@ export class PieceLesson {
   restart() { this.T = 0; this.base = 0; this.was = false; }
   live(m) {
     const s = m.state, i = s.info, p = this.p, listening = m.perf?.n === p.n;
-    if (!listening && s.project && s.project !== 'FACTORY') return { say: [`这首曲子在项目 ${b('FACTORY')} 里。按 ${b('听一遍')}，R8DRUM 自己打开它、演奏给你听；要自己来，按 ${b('打开 FACTORY')}。`, `This piece is in the project ${b('FACTORY')}. Press ${b('Listen')} and R8DRUM opens it and plays it for you; to play it yourself, press ${b('Open FACTORY')}.`], why: about(p), point: [] };
+    if (!listening && s.project && s.project !== 'FACTORY') return { say: [`这首曲子在项目 ${b('FACTORY')} 里。按 ${btn('听一遍')}，R8DRUM 自己打开它、演奏给你听；要自己来，按 ${btn('打开 FACTORY')}。`, `This piece is in the project ${b('FACTORY')}. Press ${btn('Listen')} and R8DRUM opens it and plays it for you; to play it yourself, press ${btn('Open FACTORY')}.`], why: about(p), point: [] };
     if (!listening && i[INFO.PATTERN] !== p.index) {
       const bank = p.index >> 3, pad = p.index % 8 + 1, held = m.down.has(0x07);
       return { say: [`这首曲子是 pattern ${b(p.pattern)}。按住 ${b('PATTERN')}${bank ? `，按 ${b('STEP ' + (bank + 1))}（第 ${String.fromCharCode(65 + bank)} 组）` : ''}，再敲 ${b('PAD ' + pad)}。`, `This piece is pattern ${b(p.pattern)}. Hold ${b('PATTERN')}${bank ? `, press ${b('STEP ' + (bank + 1))} (bank ${String.fromCharCode(65 + bank)})` : ''} and hit ${b('PAD ' + pad)}.`],
