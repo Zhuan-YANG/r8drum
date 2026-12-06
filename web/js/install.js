@@ -79,7 +79,7 @@ export class Install {
       <ol class="do"><li>${t(`${k('TOOL')} → SD CARD → RUN APP。出现 app 列表。`, `${k('TOOL')} → SD CARD → RUN APP. A list of apps appears.`)}</li>
         <li>${t(`用转轮或 ${k('▲')} ${k('▼')} 选 DRUM.BIN，按 ${k('ENTER')}。`, `Choose DRUM.BIN with the wheel or ${k('▲')} ${k('▼')}, and press ${k('ENTER')}.`)}</li>
         <li>${t('第一次在 PROJECT 页按一下 SAVE，之后都会自动保存。关机就回到普通的 R8。', 'The first time, press SAVE on the PROJECT page; from then on it saves by itself. Switching off returns to the normal R8.')}</li>
-        ${this.has ? `<li>${t(`示范曲目在项目 FACTORY 里：音乐停着时按 ${k('PROJECT')}，用转轮选 FACTORY，按屏幕下的 LOAD。`, `The demo pieces are in the project FACTORY: with the music stopped, press ${k('PROJECT')}, choose FACTORY with the wheel and press LOAD under the display.`)}</li>` : ''}</ol>
+        ${this.has ? `<li>${t(`示范曲目在项目 FACTORY 里：音乐停着时按 ${k('PROJECT')}，用转轮选 FACTORY，按 ${k('ENTER')}（或屏幕下的 LOAD）。`, `The demo pieces are in the project FACTORY: with the music stopped, press ${k('PROJECT')}, choose FACTORY with the wheel and press ${k('ENTER')} (or LOAD under the display).`)}</li>` : ''}</ol>
 
       <h2><span>6</span>${t('更新 R8DRUM', 'Update R8DRUM')}</h2>
       <p>${t('不用再刷固件。只要把卡上的 <code>R8APPS/DRUM.BIN</code> 换成新的。', 'No flashing. Replace <code>R8APPS/DRUM.BIN</code> on the card with the new one.')} ${this.drum ? `<button type="button" class="drum">${t('下载 DRUM.BIN', 'Download DRUM.BIN')}</button>` : ''}</p>
