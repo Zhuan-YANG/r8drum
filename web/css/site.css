@@ -45,6 +45,10 @@ nav a[aria-current] { color: var(--amber-ink); background: var(--amber); }
 #lcd { width: 396px; height: 204px; image-rendering: pixelated; border-radius: 2px; display: block; }
 .desk { display: flex; flex-direction: column; gap: 7px; justify-content: center; min-width: 208px; font-size: 14px; }
 .row { display: flex; align-items: center; gap: 8px; } .label { color: var(--soft); min-width: 62px; white-space: nowrap; }
+#nails { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; } #nails button, #nails input { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--edge); background: var(--c); padding: 0; cursor: pointer; }
+#nails button[value=""] { background: linear-gradient(135deg, #0000 45%, var(--soft) 45% 55%, #0000 55%); } #nails [aria-pressed=true], #nails input.on { outline: 2px solid var(--amber); outline-offset: 1px; }
+#nails input { appearance: none; background: conic-gradient(#f45 0 60deg, #fc3 0 120deg, #4d8 0 180deg, #4bf 0 240deg, #96f 0 300deg, #f6b 0); } #nails input::-webkit-color-swatch-wrapper { padding: 0; } #nails input::-webkit-color-swatch { border: 0; opacity: 0; }
+#nails :disabled { opacity: 0.3; cursor: default; } #gloved { color: var(--soft); }
 #look { border: 1px solid var(--edge); background: var(--paper); border-radius: 4px; padding: 3px 6px; flex: 1; min-width: 0; }
 .row input[type=range] { flex: 1; min-width: 0; accent-color: var(--amber); } .check { cursor: pointer; } .check input { accent-color: var(--amber); margin: 0; width: 16px; height: 16px; }
 .seg { display: inline-flex; border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; } .seg button { border: 0; background: none; padding: 4px 10px; cursor: pointer; white-space: nowrap; } .seg button + button { border-left: 1px solid var(--edge); } .seg button[aria-pressed=true] { background: var(--ink); color: var(--paper); }

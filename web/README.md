@@ -31,6 +31,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 - While a hand holds a fader, its stick pushes that fader up and down (all faders that the hand holds). On the wheel, circles of the stick turn it.
 - How fast the trigger is pulled is how hard a pad is hit.
 - Put two fingers down and move the stick round and round them.
+- The nails of the pink hands take a colour from the row under **Hands**, or one of your own.
 
 ## How it works
 

@@ -61,6 +61,7 @@ def t_hands(c, p):
     def button(b, down, fast=True): c.js(f'fake.buttons[{b}] = {{ value: {1 if down else 0}, pressed: {str(bool(down)).lower()} }}'); c.sleep(0.04)
     def pull(i): button(6 + i, 1); button(6 + i, 0)
     def lift(i, all=False): button(4 + i, 1); c.sleep(0.5 if all else 0); button(4 + i, 0)
+    c.js('document.querySelector("#nails [value=\'#5fd3b0\']").click()'); check('the nails take another colour, and keep it', c.js('localStorage.getItem("nails")') == '#5fd3b0' and c.js('document.querySelector("#nails [aria-pressed=true]").value') == '#5fd3b0')
     go(1, 'PLAY'); p.shot('hands'); pull(1); c.sleep(0.2); check('RT on PLAY plays', p.info(PLAYING) == 1 and c.js('r8.m.down.size') == 1); lift(1); check('RB lets go', c.js('r8.m.down.size') == 0)
     go(1, 'SOFT1'); pull(1); lift(1); go(1, 'PAD2'); pull(1); lift(1); go(0, 'ST7'); pull(0); go(1, 'FADER1'); pull(1); c.js('fake.axes[3] = .6'); c.sleep(0.5); c.js('fake.axes[3] = 0'); p.shot('hands-lock'); v = c.js('r8.m.faders[0]'); lift(1); lift(0); c.sleep(0.1)
     check(f'one hand holds STEP 7, the other pushes FADER 1 to {v}: orange', c.js('r8.P.led.status(r8.m.state.lights, 6)') == 3 and v < 90)
@@ -71,6 +72,7 @@ def t_hands(c, p):
     ms = c.js('(() => { const t = performance.now(); for (let i = 0; i < 100; i++) { r8.hands.advance(1 / 60); r8.view.update(); } return (performance.now() - t) / 100; })()'); check(f'the hands take {ms:.2f} ms a frame', ms < 3)
     lift(0, True); lift(1, True); check('LB and RB held: everything up', c.js('r8.m.down.size + r8.m.pads.size') == 0)
     c.js('fake.connected = false'); c.js('document.querySelector("#look").value = "biker"; document.querySelector("#look").onchange()'); c.key('KeyD', True); c.sleep(0.5); c.key('KeyD', False); x = c.js('r8.hands.hands[0].cur[0]'); c.key('KeyA', True); c.sleep(0.4); c.key('KeyA', False); check('the computer keys move a hand too', c.js('r8.hands.hands[0].cur[0]') < x - 0.5)
+    check('nails cannot be painted in a glove', c.js('[...document.querySelectorAll("#nails button")].every(b => b.disabled) && !document.querySelector("#gloved").hidden'))
     c.key('KeyE', True); c.key('KeyE', False); n = c.js('r8.hands.hands[0].stack.length'); p.shot('hands-biker'); c.key('KeyQ', True); c.key('KeyQ', False); check('E down, Q up, and EFFECT stays what it was', n == 1 and c.js('r8.hands.hands[0].stack.length') == 0)
     c.js('document.querySelectorAll(".lessons button")[4].click()'); c.sleep(0.2); p.shot('hands-lesson'); c.js('document.querySelector("#look").value = ""; document.querySelector("#look").onchange()'); check('and away with them', not c.js('r8.view.o.visible'))
 def t_sounds(c, p):

@@ -10,10 +10,11 @@ const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; retu
 const ARMLEN = 2.4;                                         // of the forearm in the sculpture; the simulation makes it as long as it has to be
 
 // paint: what the shader draws on the skin, so that it stays sharp. p is the place in the sculpture (y up, z towards the arm), t how far along
-// its finger (of balloons: how far from the line between finger and palm). Both stay with the skin when it stretches; c is the colour
+// its finger (of balloons: how far from the line between finger and palm). Both stay with the skin when it stretches; c is the colour.
+// nails: painted ones, in the colour of NAILS, which the player chooses
 export const LOOKS = {
-  // light pink, cut into facets, with a tinted shadow and a line round it like in an anime. Nothing of real skin: no nails, no creases
-  rubber: { name: ['樱花粉', 'Sakura pink'], fat: 1.16, melt: 0.14, skin: 0xffdfe7, deep: 0xff9dbb, blush: 0.75, cells: [0.21, 0.2, 0.19], toon: [[0.74, 0.4, 0.64], [1.74, 1.66, 1.7]], line: 0xc4698c },
+  // light pink, cut into facets, with a tinted shadow and a line round it like in an anime. Nothing of real skin but painted nails: no creases
+  rubber: { name: ['樱花粉', 'Sakura pink'], nails: true, fat: 1.16, melt: 0.14, skin: 0xffdfe7, deep: 0xff9dbb, blush: 0.75, cells: [0.21, 0.2, 0.19], toon: [[0.74, 0.4, 0.64], [1.74, 1.66, 1.7]], line: 0xc4698c },
   // red and black leather with dark armour. The red is there so that the hand can be told from the black panel
   biker: { name: ['机车手套', 'Biker glove'], fat: 1.3, melt: 0.12, skin: 0xc81a24, cells: [0.15, 0.13, 0.14], toon: [[0.4, 0.26, 0.44], [1.5, 1.4, 1.36]], line: 0x120a0e, cuff: true, arm: 0.36, plates: [0x5b5f6c, 0xe9e5da], paint: `
       vec3 black = vec3(.026, .026, .034), white = vec3(.8, .78, .72);
@@ -24,6 +25,12 @@ export const LOOKS = {
   // a hand of long balloons, each of its own colour and twisted off where a finger has its joints
   balloon: { name: ['气球', 'Balloons'], fat: 1.3, melt: 0.03, skin: 0xff86b8, cells: [0.075, 0.075, 0.075], paint: `c = mix(vec3(SKIN), c, smoothstep(-.008, .008, t)) * (1. - .45 * exp(-t * t * 500.));`, balloons: [0xff4d57, 0xffc21f, 0x35c98a, 0x3d9dff, 0x9a6cf2, 0xff86b8], arm: 0.44, material: { roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.03 } },
 };
+
+export const NAILS = { color: { value: new T.Color(0xe0245e) }, on: { value: 1 } };            // shared by every hand, so that a new colour needs no new shader
+// A nail on the back of each fingertip: x along the finger from the end of its straight part, y across it, z up, all in its radius. Inside the
+// outline it is the colour, at its edge darker, with a streak of light
+const NAIL = `if (nailOn > .5 && vNail.z > .1) { float a = abs(vNail.y), l = vNail.x, e = min(min(.6 - a, l + 1.15 - .9 * a * a), .62 - .8 * a * a - l);
+    if (e > 0.) { c = e < .07 ? nailColor * .5 : nailColor; if (vNail.y > .1 && vNail.y < .25 && l > -.85 && l < .05) c = mix(c, vec3(1.), .6); } }`;
 
 // ---- the sculpture. Fingers are spread wide here so that they don't melt together; the simulation closes the hand
 const SPREAD = [-0.36, -0.1, 0.16, 0.46, null];
@@ -93,7 +100,7 @@ export class HandMesh {
     for (let i = 0; i < V; i++) this.rest[3 * i] *= side; const index = new Uint32Array(tri); if (side < 0) for (let i = 0; i < index.length; i += 3) { const q = index[i + 1]; index[i + 1] = index[i + 2]; index[i + 2] = q; }
     // each point: weight on the palm and on up to two strands, its place along each and beside it
     const b = this.b = { s0: new Uint8Array(V), s1: new Uint8Array(V), w0: new Float32Array(V), w1: new Float32Array(V), t0: new Float32Array(V), t1: new Float32Array(V), a0: new Float32Array(V), a1: new Float32Array(V), u0: new Float32Array(V), u1: new Float32Array(V) };
-    const col = new Float32Array(3 * V), info = new Float32Array(V), skin = new T.Color(look.skin), deep = new T.Color(look.deep ?? look.skin), bag = look.balloons?.map(q => new T.Color(q)), c = new T.Color();
+    const col = new Float32Array(3 * V), info = new Float32Array(V), nail = new Float32Array(3 * V).fill(-9), skin = new T.Color(look.skin), deep = new T.Color(look.deep ?? look.skin), bag = look.balloons?.map(q => new T.Color(q)), c = new T.Color();
     for (let i = 0; i < V; i++) {
       const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2], got = [];
       B.forEach((q, s) => {
@@ -105,8 +112,9 @@ export class HandMesh {
       const s = p ? p[1] : -1, t = p ? p[2] / B[s].len : 0;
       if (bag) c.copy(bag[of[i]]); else c.copy(skin).lerp(deep, (s >= 0 && s < 5 ? smooth(0.55, 1.02, t) * 0.55 : 0.12 * smooth(0.1, -0.5, y)) * (look.blush ?? 0));
       col[3 * i] = c.r; col[3 * i + 1] = c.g; col[3 * i + 2] = c.b; info[i] = bag ? edge[i] : s >= 0 && s < 5 ? t * (p[0] > 0.5 ? 1 : 0) : -1;
+      if (look.nails && s >= 0 && s < 5 && p[0] > 0.5) { const r = B[s].r; nail[3 * i] = (p[2] - B[s].len) / r; nail[3 * i + 1] = p[3] * side / r; nail[3 * i + 2] = p[4] / r; }
     }
-    const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * V), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(3 * V), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('color', new T.BufferAttribute(col, 3)); if (look.paint) { g.setAttribute('info', new T.BufferAttribute(info, 1)); g.setAttribute('place', new T.BufferAttribute(pos, 3)); } g.setIndex(new T.BufferAttribute(index, 1));
+    const g = this.g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(3 * V), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(3 * V), 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('color', new T.BufferAttribute(col, 3)); if (look.paint) { g.setAttribute('info', new T.BufferAttribute(info, 1)); g.setAttribute('place', new T.BufferAttribute(pos, 3)); } if (look.nails) g.setAttribute('nail', new T.BufferAttribute(nail, 3)); g.setIndex(new T.BufferAttribute(index, 1));
     this.mesh = new T.Mesh(g, skinMaterial(look)); this.mesh.castShadow = true; this.mesh.receiveShadow = !look.toon; this.mesh.frustumCulled = false; this.o = new T.Group(); this.o.add(this.mesh);
     if (look.line) { const o = new T.Mesh(g, lineMaterial(look.line)); o.frustumCulled = false; this.o.add(o); }
     this.F = B.map(() => ({ p: new Float64Array(3 * (FINE + 1)), t: new Float64Array(3 * (FINE + 1)), n: new Float64Array(3 * (FINE + 1)), b: new Float64Array(3 * (FINE + 1)), L: 1 }));
@@ -174,14 +182,15 @@ function plate() {                                          // bent round a fing
 }
 // what a look draws on its skin
 function painted(look, s) {
-  if (!look.paint) return; s.vertexShader = 'attribute float info; attribute vec3 place; varying float vInfo; varying vec3 vPlace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vInfo = info; vPlace = place;');
-  s.fragmentShader = 'varying float vInfo; varying vec3 vPlace;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n { vec3 p = vPlace, c = diffuseColor.rgb; float t = vInfo; ${look.paint.replace('SKIN', new T.Color(look.skin).toArray().map(v => v.toFixed(4)).join())}\n diffuseColor.rgb = c; }`);
+  const { paint, nails } = look; if (!paint && !nails) return; if (nails) Object.assign(s.uniforms, { nailColor: NAILS.color, nailOn: NAILS.on });
+  s.vertexShader = (paint ? 'attribute float info; attribute vec3 place; varying float vInfo; varying vec3 vPlace;\n' : '') + (nails ? 'attribute vec3 nail; varying vec3 vNail;\n' : '') + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (paint ? ' vInfo = info; vPlace = place;' : '') + (nails ? ' vNail = nail;' : ''));
+  s.fragmentShader = (paint ? 'varying float vInfo; varying vec3 vPlace;\n' : '') + (nails ? 'varying vec3 vNail; uniform vec3 nailColor; uniform float nailOn;\n' : '') + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n { vec3 c = diffuseColor.rgb; ${paint ? `vec3 p = vPlace; float t = vInfo; ${paint.replace('SKIN', new T.Color(look.skin).toArray().map(v => v.toFixed(4)).join())}` : ''}\n ${nails ? NAIL : ''}\n diffuseColor.rgb = c; }`);
 }
 // One tone for every facet, from a tinted shadow to the light, without the grey that real light leaves in between
 function toonMaterial(look, more, skin = false) {
   const m = new T.MeshToonMaterial({ ...more }); m.flatShading = true; const v = look.toon.map(c => `vec3(${c.map(x => x.toFixed(3)).join()})`);
   m.onBeforeCompile = s => { if (skin) painted(look, s); s.fragmentShader = s.fragmentShader.replace('#include <gradientmap_pars_fragment>', `vec3 getGradientIrradiance(vec3 normal, vec3 lightDirection) { return mix(${v[0]}, ${v[1]}, smoothstep(.1, 1.06, dot(normal, lightDirection))); }`); };
-  m.customProgramCacheKey = () => 'toon' + skin + v.join(); return m;
+  m.customProgramCacheKey = () => 'toon' + skin + v.join() + (skin && look.nails ? 'nails' : ''); return m;
 }
 // the line round it: the same shape a little fatter, seen from inside
 function lineMaterial(color, w = 0.022) {
@@ -193,7 +202,7 @@ function skinMaterial(look) {
   const m = new T.MeshPhysicalMaterial({ vertexColors: true, ...look.material });             // thin rubber with light inside: it glows a little, and has the deepest colour where one looks along it
   m.onBeforeCompile = s => { painted(look, s); s.fragmentShader = s.fragmentShader.replace('#include <transmission_fragment>', `#include <transmission_fragment>
         { float rim = 1. - abs(dot(normal, normalize(vViewPosition))); totalDiffuse = totalDiffuse * mix(vec3(1.), diffuseColor.rgb * 1.1, rim * rim) + diffuseColor.rgb * (.2 + .25 * rim * rim); }`); };
-  m.customProgramCacheKey = () => 'balloon'; return m;
+  m.customProgramCacheKey = () => 'balloon' + (look.nails ? 'nails' : ''); return m;
 }
 
 export class HandsView {                                    // both hands in a scene, in one of the looks
@@ -208,6 +217,7 @@ export class HandsView {                                    // both hands in a s
     const s = this.cache[name] ??= sculpt(look); this.both = this.hands.hands.map(h => new HandMesh(h, look, s)); for (const h of this.both) this.o.add(h.o);
   }
   show(look) { if (look) this.wear(look); this.o.visible = !!look; this.scene.dirty = true; }
+  nails(color) { NAILS.on.value = color ? 1 : 0; if (color) NAILS.color.value.set(color); this.scene.dirty = true; }          // '#rrggbb', or '' for none
   update() {
     if (!this.o.visible) return; for (const h of this.both) h.update(); this.scene.dirty = true;
     this.hands.hands.forEach((h, i) => {
