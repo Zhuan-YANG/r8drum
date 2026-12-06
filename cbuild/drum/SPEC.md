@@ -90,7 +90,7 @@ Each step of each track stores:
 - a **repeat**: the step's notes sound 1–8 times, evenly spread over ½, 1, 2 or 4 steps, with the velocity rising to the step's, level or falling from it. It follows the tempo, and every strike starts the sound and its envelopes again. The next step that plays on the track ends it;
 - one optional lock for each of the 48 parameters. There is no limit on the number of locks.
 
-A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings, swing, the lengths and, if it has one, its own tempo.
+A pattern holds eight tracks of 64 steps, the eight sounds, the effect settings, swing, the lengths and, if it has one, its own tempo. A track may play its own line from another pattern (section 3.7).
 
 ### 3.2 Timing
 
@@ -130,11 +130,23 @@ Each except `A:B` has an inverse (`!1ST`, `!FILL`, `!PRE`, `!NEI`). A step with 
 
 ### 3.6 Songs
 
-Eight songs of up to 64 rows. A row is a pattern, a repeat count (1–32) and a mute mask. They are kept in the project's state.
+Eight songs of up to 64 rows. A row is a **scene**: a pattern, a repeat count (1–32), a mute mask, and for each track the pattern it plays its line from (section 3.7). They are kept in the project's state.
 
-- **The SONG page** (FUNC + RHYTHM, again: back) shows a header line (the song's number; at the end LOOP or STOP) and five rows at a time: number, pattern, times, and the eight tracks' mutes. UP and DOWN choose the line, LEFT and RIGHT the field, the wheel its value.
-- The keys under the display: **ADD** puts in a row after the cursor with the pattern shown and the mutes of now, **SET** writes them into the row at the cursor, **DEL** (twice) takes it out. So a song is made by playing: choose a pattern, mute what should be quiet, ADD.
-- **PLAY** on the page plays the song from the row at the cursor. A row lasts its pattern's master length times its repeats (16 steps when the master length is infinite); tracks with their own lengths are not realigned between rows. A row's mutes apply at its first step, to the block. At the end the song loops or stops. Choosing a pattern while it plays leaves the song; STOP ends it.
+- **The SONG page** (FUNC + RHYTHM, again: back) shows a header line (the song's number; at the end LOOP or STOP) and four rows at a time: number, pattern, times, and a block for each track: filled if it plays the row's pattern, hollow if its line comes from another one, a dash if muted. Under them, the cursor's row says which track comes from where (`T6:A3`). UP and DOWN choose the line, LEFT and RIGHT the field, the wheel its value. Changing a row's pattern with the wheel keeps the tracks that come from elsewhere.
+- The keys under the display: **ADD** puts in a row after the cursor with the scene of now (the pattern shown, each track's pattern, the mutes), **SET** writes it into the row at the cursor, **DEL** (twice) takes it out. So a song is made by playing: choose a pattern, give tracks their lines from other patterns, mute what should be quiet, ADD.
+- **PLAY** on the page plays the song from the row at the cursor. A row lasts its pattern's master length times its repeats (16 steps when the master length is infinite); tracks with their own lengths are not realigned between rows. A row's mutes apply at its first step, to the block, and so do its tracks' patterns. At the end the song loops or stops. Choosing a pattern while it plays leaves the song; STOP ends it.
+
+### 3.7 A track's own pattern
+
+A track may play its own track of any of the 64 patterns instead of the one of the pattern that plays (the **main** pattern): the drums from A1 and the bass from A3. It brings its steps, sound, locks and length. The main pattern keeps the effects, swing, tempo and master length, and its name stays in the bar.
+
+- **TRACK + RHYTHM + pad**: the selected track takes its line from that pattern of the bank shown (choose the bank first with RHYTHM + status key: with TRACK held, status 3, 4, 7 and 8 are phantoms). The main pattern's own pad makes the track follow it again. At once when stopped; while playing at the next boundary, where a pattern change would happen (the end of the master length; with INF the next 16 steps). The pads show the track's pattern, the one it waits for blinking, and the patterns that have something in that track.
+- **RHYTHM + pad** changes the main pattern and takes every track along. Asking for the one that plays while tracks come from elsewhere brings them all back at the next boundary.
+- **What is edited is what is heard.** Faders, steps, the wheel, copy and paste of a track, live recording and quantize work on the track's line in the pattern it comes from. The bar shows that pattern after the track's number: `T6<A3 SOURCE`.
+- **While RHYTHM is held** the display shows each track's pattern, its sound's name and whether it is muted, and what a pad will do. With TRACK too, the selected track is inverted.
+- RHYTHM + F4, F3 and F2 keep, bring back and undo what is heard: the main pattern, and the line of every track that comes from another one (section 6). Copying, clearing and pasting a pattern (RHYTHM + REC, PLAY, STOP) is the main pattern's own tracks.
+- STOP forgets a line that waits, as it forgets a pattern that waits. PLAY keeps the tracks' patterns. They are kept in the project's state; a state from before them reads as every track following.
+- A track that changes its line starts its passes again (conditions 1ST, A:B).
 
 ## 4. Effects and routing
 
@@ -202,11 +214,11 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
   - A recording becomes the track's sample with start and end at the ends; trimming is START and END, which can be locked. It is written to the card at once as `R8DRUM/SAMPLES/REC/RECnnn.WAV`. When the card cannot take it, it stays in memory only and the display says so.
 - **Monitoring:** ON/OFF 2 sends both inputs to both outputs, light on.
 - **Projects** are saved in place, by themselves. A project is one file, `R8DRUM/PROJECTS/Pnn.R8D`, created once at its full size (about 16 MB); after that only its own data blocks are overwritten, never the FAT or a directory. The first one is created when the user asks for it with the PROJECT key, not before.
-- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, the samples' names, the songs, the MIDI assignment; a state saved before these existed is read, and what it lacks is empty) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
+- **What is in it:** the project's state (name, tempo, pattern, mutes, settings, the samples' names, the songs, each track's pattern and each song row's, the MIDI assignment; a state saved before any of these existed is read, and what it lacks is empty or follows the pattern) and the 64 patterns, each with a header block of its own (magic, format, project number drawn at creation, pattern, generation, size, CRC-32). Every one exists twice, A and B, in two regions of the file that are megabytes apart. Saving writes the data of the older copy, waits for the card, then writes its header. Loading takes the newest copy whose CRC is right. A power cut therefore loses at most the last save of one pattern, and blocks left over from deleted files cannot be taken for a pattern, because the project number does not match.
 - **The PROJECT page** lists the projects. The wheel chooses, the keys under the display are LOAD, SAVE (with no project open: makes the first one from what is in memory) or COPY (goes on in a new project, the old one stays as it is), and NEW (empty patterns). LOAD and NEW need the sequencer stopped, and a second press when they would lose patterns that are only in memory.
 - **Where it stands:** `A1*` in the top line: not on the card, or not yet; `A1!`: the card does not take it, tried again every five seconds; `A1`: safe.
 - **When:** the pattern shown is summed a little at a time from the main loop. When the sum has changed and stayed the same for a moment, or for five seconds at most, the pattern is copied and the copy written in pieces of a few milliseconds, also while playing. Changing the pattern or the project, STOP looks at once instead of waiting; the power switch and `RELOAD` save everything before they go on.
-- **Checkpoints and undo:** RHYTHM + F4 keeps the pattern as it is now; RHYTHM + F3 goes back to that at once, also while playing, so that it can be used to break something for eight bars and return. Nothing asks first: RHYTHM + F2 takes it back, and again brings it back. The same key undoes clearing and pasting a pattern or a track, loading the demo, quantizing and a checkpoint made by mistake: one step, the last of them. Checkpoints work without a project, from memory; with one they are kept on the card too, in copies of their own.
+- **Checkpoints and undo:** RHYTHM + F4 keeps the pattern as it is now, with the line of each track that plays from another pattern (into that pattern's checkpoint; a pattern without one gets all of it); RHYTHM + F3 goes back to that at once, also while playing, so that it can be used to break something for eight bars and return. Nothing asks first: RHYTHM + F2 takes it back, and again brings it back. The same key undoes clearing and pasting a pattern or a track, loading the demo, quantizing and a checkpoint made by mistake: one step, the last of them. Checkpoints work without a project, from memory; with one they are kept on the card too, in copies of their own.
 - **Safety:** before each save the card is mounted again, the file is found by name, mapped, and its first block is compared with the project number, in case another card has been put in. Nothing is written while a computer holds the card. At start the project opened last is loaded (a counter in the states).
 - The USB key shows the card to the computer, writable, so that samples can be copied onto it (the other apps show it read-only). Nothing on the card is read or written while the computer holds it: loading, saving, the sample list and recordings wait or say so.
 
@@ -241,9 +253,10 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | F2 | KEYS mode: the pads play the selected track, chromatically or in a scale. Held with the wheel: the scale. UP/DOWN shift the keyboard by an octave, LEFT/RIGHT by one key. Holding a step and playing pads puts those notes on it, or takes them out again |
 | F5 | Remove all locks from the held step; on the STEP page, reset its condition, probability and repeat. On the SETUP page without a step, twice: move the selected track's notes towards their steps by the quantize strength |
 | RHYTHM + F5, twice | Load the demo in place of this pattern |
-| RHYTHM + pad, + status key | Select a pattern, a bank. At once when stopped; while playing, at the end of the pattern. Asking for the one that plays takes the request back |
+| RHYTHM + pad, + status key | Select a pattern, a bank; every track goes with the pattern. At once when stopped; while playing, at the end of the pattern. Asking for the one that plays takes the request back, and brings back the tracks that play from elsewhere |
+| **TRACK + RHYTHM + pad** | The selected track plays its line from that pattern; the playing pattern's pad: it follows again (section 3.7) |
 | RHYTHM + REW, FF | The previous, next pattern, like RHYTHM + pad. Alone REW and FF do nothing |
-| TRACK | The mixer, and back to the parameter page. Holding a step in the mixer shows the parameter page, so that locks always work |
+| TRACK | The mixer, and back to the parameter page, when it is released within half a second with nothing else pressed (so that it can be held with RHYTHM). Holding a step in the mixer shows the parameter page, so that locks always work |
 | PAN/EQ | The pan view, like the mixer: the faders are the eight positions, the wheel chooses where the selected track goes. Again: back to the parameter page |
 | EFFECT | The last effect and view (at power-on the delay's sends), and back to where it was pressed. It acts when it is released within half a second, so that it can be held |
 | Keys under the display, in the effects | Chorus, delay, reverb, compressor. The first press shows its **sends**, a fader per track with pickup, the same key again its **sound**. The compressor has only a sound. With a step held: the FX page with that step's sends |
@@ -251,7 +264,7 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | Hold EFFECT + REC, PLAY, STOP | Copy, set to the defaults, paste the sound of that effect. RHYTHM + F2 undoes it |
 | FUNC + TEMPO | Metronome on and off |
 | PROJECT | The PROJECT page, and back (section 6) |
-| RHYTHM + F4, F3, F2 | Keep a checkpoint of the pattern, go back to it, undo (section 6) |
+| RHYTHM + F4, F3, F2 | Keep a checkpoint of what is heard, go back to it, undo (section 6) |
 | TOOL | The SETUP page, and back: swing, quantize strength, the pattern's own tempo, master length, pad response, clock in and out, the track's notes to MIDI, metronome level, headphone jack |
 | ON/OFF 1 | The SAMPLE page, and back: samples from the card, recording (section 6) |
 | ON/OFF 2 | Input monitoring on and off |
@@ -289,7 +302,7 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 - No gesture needs a step, FUNC and a fader at once: two hands cannot hold status 1 and MASTER and still move a control.
 - FUNC before a step sets the length; a step before FUNC edits the step.
 
-**Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Three held keys on the corners of a matrix rectangle report the fourth as well: status 1 + 2 + 5 gives 6, MASTER status + status 5 + REC gives REW, RHYTHM + status 3 + 4 gives TRACK. The phantom often arrives first, and nothing tells it from the real key (appendix A of the writeup). So:
+**Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Three held keys on the corners of a matrix rectangle report the fourth as well: status 1 + 2 + 5 gives 6, MASTER status + status 5 + REC gives REW, RHYTHM + status 3 + 4 gives TRACK, so TRACK + RHYTHM + status 3 or 4 (or 7, 8) gives the other one. The phantom often arrives first, and nothing tells it from the real key (appendix A of the writeup). So:
 
 - The app ignores every press that makes three corners of a rectangle, the real one and the phantom, and shows TOO MANY KEYS HELD.
 - No function may need three keys that make such corners. That is why copying a held step has no FUNC: with step 8 and FUNC held, REC and PLAY (copy and clear) look the same.
@@ -305,7 +318,7 @@ The display is a map of the controls: what stands over a fader belongs to it, an
 
 | Rows | Content |
 | --- | --- |
-| 0–8 | The bar, inverted: the pattern, `*` while the card does not have it and `!` after a card error (while playing, the one that waits, `A1>A2`); the track and the page; what the wheel chooses now. While a control moves: its full name and value, with an arrow while a fader has not picked the value up. Messages also come here |
+| 0–8 | The bar, inverted: the pattern, `*` while the card does not have it and `!` after a card error (while playing, the one that waits, `A1>A2`); the track and the page (`T6<A3`: the track's line comes from A3); what the wheel chooses now. While a control moves: its full name and value, with an arrow while a fader has not picked the value up. Messages also come here |
 | 10–25 | Pictures of what the faders below them do: the sample with start, end and loop, the envelopes, the filter's response, the LFO's wave, the FM operators, the echoes, the reverb's tail, the compressor's curve and gain reduction. And the page's lists, the one the wheel turns inverted, `*` after a locked one |
 | 27–39 | A bar for each fader. Values with a centre grow from it. A line across shows where the real fader stands until it has picked the value up. Dotted: this fader has no use here |
 | 41–45 | Their names, three letters. Inverted: locked on the held step. Underlined: the wheel refines this one |
@@ -316,6 +329,8 @@ The display is a map of the controls: what stands over a fader belongs to it, an
 - The bar over a fader that is moving is inverted, so the hand and the eye find each other.
 - While LEFT or RIGHT is used on a held step, a window shows the note's place on a ruler from half a step early to half a step late. UP and DOWN show its velocity the same way.
 - A note sign after the track's number means that the pads are KEYS.
+- While RHYTHM is held: eight columns, a track each, with its pattern, its sound's first letters and a bar (a thin line: muted); two lines say what a pad will do. With TRACK held too, the selected track is inverted and the pads choose for it alone.
+- When the bar is short of room, the value on the right gives way first, down to four letters, then the title.
 - `TOP?` on the Forth prompt prints the bar as text, `LCD-DUMP` the whole display.
 
 ## 8. Architecture
@@ -370,7 +385,7 @@ The engine is portable C with no R8 code, so the same files build for the R8 and
 | File | Content |
 | --- | --- |
 | `params.[ch]` | The 48 parameters and those of the effects: names, ranges, curves, values as text |
-| `pattern.h`, `seq.[ch]` | Data structures; clock, polymetre, conditions, event queue, songs |
+| `pattern.h`, `seq.[ch]` | Data structures; clock, polymetre, conditions, event queue, songs, each track's pattern |
 | `engine.[ch]`, `fm.[ch]`, `strip.[ch]` | Voices and their allocation, envelopes, LFO, samples; FM; filter, drive, bit and rate reduction. Renders 32 frames into the MAIN and PHONES buses |
 | `fx.[ch]`, `fx_reverb.[ch]` | Delay, chorus, compressor, limiter; reverb |
 | `control.[ch]` | What joins the panel, MIDI and the engine: clock, pads, transport |
@@ -399,7 +414,7 @@ DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, more tha
 | M0 | The repository's own firmware and apps run on this unit | They start and play on the R8 | Done, 2026-12-03 |
 | M1 | This document; panel tests | Held keys, pads and switches are measured | Done, 2026-12-03, except pads struck while a status key is held |
 | M2 | First playable version: eight sample tracks, steps, pads, LEDs, **USB MIDI**; cycle benchmarks for FM and reverb | It plays in time on the R8 without underruns, notes and clock work over USB MIDI, and the voice count is fixed | Accepted by the player, 2026-12-03 |
-| M3 | The complete sequencer | Section 3 works on the R8 | Runs on the R8 since 2026-12-04; not yet judged by the player |
+| M3 | The complete sequencer | Section 3 works on the R8 | Runs on the R8 since 2026-12-04; not yet judged by the player. A track's own pattern (3.7), added 2026-12-06: tested on the computer and in the simulator; on the R8, stopped and silent, keys sent over USB: TRACK + RHYTHM + pad gives a track another pattern's line and takes it back, the RHYTHM overview, `T2<A1` in the header, TRACK opening the mixer on release and not after a long hold. Not yet tried while playing, nor with a song of scenes |
 | M4 | FM and the complete voice strip | Section 2 works on the R8 | Runs on the R8 since 2026-12-04; not yet judged by the player |
 | M5 | Effects and routing | Section 4 works, and a PHONES-only track is absent from the line out | Runs on the R8 since 2026-12-04, worst case 73% CPU without underruns; not yet played |
 | M6 | Projects, sample browser, recording, songs | Section 6 works, and the card passes `fsck_msdos` after interrupted saves | Tested on the R8, 2026-12-06: browsing and previews, recording MAIN from the next bar and IN 1+2, IN 1, IN 2 at once and on a level, projects with their samples, songs, `fsck_msdos` after saving; interrupted saves in the simulator only; not yet played |

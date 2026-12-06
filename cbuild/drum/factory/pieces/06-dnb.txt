@@ -1,15 +1,16 @@
 piece 6 Drum & bass
-about Drum and bass at 174 in E minor: a two-bar break of our own, cut into four pieces that are started again on time, with the second bar taken from another break and a snare played backwards into the next one. Under it a Reese bass, two detuned voices that beat against each other, and a pad whose filter opens once with every chord.
-about The break is tuned up 40 cents so that a break played at 170 fits 174, and its room is made narrower, so that the sides belong to the pad and the echoes.
+about Drum and bass at 174 in E minor: a two-bar break of our own, cut into four pieces that are started again on time, with the second bar taken from another break and a snare played backwards into the next one. Under it a Reese bass that rolls through E minor, two detuned voices that beat against each other, and a pad whose filter opens once with every chord.
+about The break is tuned up 40 cents so that a break played at 170 fits 174, and its room is made narrower, so that the sides belong to the pad and the echoes. A gentle low-pass takes off the air above its hats and the ride's: they stay crisp without hissing.
 
-pattern C5
+about Four patterns: C5 the roller, C6 a second part in A minor and B 7 with a new edit of the break, C7 half time, C8 the last drop. The breaks change on their own: C6's edit under C5's bass, C5's under the last drop.
+pattern C5 | The roller: the break cut in four, the Reese through E minor, the pad opening with every chord.
 tempo 174
 swing 50
 master 32
 
 track 1 Break
 sample BRK 170A
-set FINE=+40 WIDTH=55 LEVEL=114 TYPE=HP CUTOF=60
+set FINE=+40 WIDTH=55 LEVEL=114 TYPE=LP12 CUTOF=12k        # the top of the break: crisp, without the sizzle above it
 len 32
 step 1 n=0:110 START=0
 step 9 n=0:110 START=25
@@ -33,20 +34,34 @@ grid ....x.......x.......x.......x...
 
 track 4 Ride
 sample RIDE
-set LEVEL=98 PAN=25L DEC=600m SUS=0 VEL=60
+set LEVEL=100 PAN=25L DEC=600m SUS=0 VEL=60 TYPE=LP12 CUTOF=6.5k       # crisp, not sizzling: the top above the hat's body is cut
 grid x...x...x...x...
 step 3 7 11 15 n=0:60 prob=45
 
 track 5 Reese
 engine fm
-set ALGO=7 RATC=0.5 RATA=0.5 RATB=0.5 DETUN=14 FDBK=55 LEVA=55 LEVB=80 A.END=90 B.END=100
+set ALGO=7 RATC=0.5 RATA=0.5 RATB=0.5 DETUN=35 FDBK=55 LEVA=55 LEVB=80 A.END=90 B.END=100     # two voices about 18 cents apart
 set TYPE=LP24 CUTOF=500 RESO=25 DRIVE=30 ATK=5m SUS=100 REL=60m VCE=MONO LEVEL=90 CHORS=35
 set DEST=CUTOF DEPTH=+25 WAVE=SINE TRIG=FREE SYNC=ON SPEED=32st
-len 64
-step 1 n=-8:110:0:92
-step 25 n=-10:100:0:28
-step 33 n=-12:110:0:92
-step 57 n=-13:100:0:28
+len 64                                           # a line that rolls: E minor, then C, B, back to E, sliding into some notes
+step 1 n=-8:110:0:32
+step 11 n=-8:96:0:8
+step 13 n=-5:100:0:8
+step 15 n=-3:104:0:8 PENV=-2 PDEC=60m
+step 17 n=-5:110:0:24
+step 23 n=-8:96:0:8
+step 25 n=-10:104:0:16
+step 29 n=-8:96:0:8
+step 31 n=-13:100:0:8
+step 33 n=-12:110:0:32
+step 43 n=-12:96:0:8
+step 45 n=-8:100:0:8
+step 47 n=-5:104:0:8
+step 49 n=-13:110:0:24
+step 55 n=-10:96:0:8
+step 57 n=-8:104:0:16
+step 61 n=-5:100:0:8
+step 63 n=-6:104:0:8 PENV=-1 PDEC=50m
 
 track 6 Pad
 fm PAD
@@ -57,8 +72,9 @@ step 1 n=-5:76:0:124 n=-1:72:0:124 n=2:70:0:124 n=6:68:0:124       # E minor 9
 step 33 n=-8:76:0:124 n=-5:72:0:124 n=-1:70:0:124 n=2:68:0:124     # C major 9
 
 track 7 Pluck
-fm PLUCK
-set LEVEL=94 PAN=15L DELAY=45 REVRB=20 CUTOF=5k
+engine fm                                        # a pluck as an analog synth makes it: a bright start that a filter envelope closes
+set ALGO=2 RATC=1 RATA=1 RATB=2 DETUN=4 FDBK=0 LEVA=45 LEVB=18 A.DEC=220m A.END=15 B.DEC=60m B.END=0
+set TYPE=LP24 CUTOF=1.2k RESO=25 ENV=+4 F.DEC=160m ATK=1m DEC=420m SUS=0 REL=150m VCE=POLY LEVEL=104 PAN=15L DELAY=45 REVRB=20
 len 32
 step 1 n=11:90
 step 4 n=9:70
@@ -74,27 +90,183 @@ step 27 n=2:76 cond=2:2
 track 8 Sub
 engine fm
 set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO LEVEL=80
-len 64
-step 1 n=-20:110:0:92
-step 25 n=-22:100:0:28
-step 33 n=-24:110:0:92
-step 57 n=-25:100:0:28
+len 64                                           # the Reese's line, an octave down
+step 1 n=-20:110:0:32
+step 11 n=-20:96:0:8
+step 13 n=-17:100:0:8
+step 15 n=-15:104:0:8 PENV=-2 PDEC=60m
+step 17 n=-17:110:0:24
+step 23 n=-20:96:0:8
+step 25 n=-22:104:0:16
+step 29 n=-20:96:0:8
+step 31 n=-25:100:0:8
+step 33 n=-24:110:0:32
+step 43 n=-24:96:0:8
+step 45 n=-20:100:0:8
+step 47 n=-17:104:0:8
+step 49 n=-25:110:0:24
+step 55 n=-22:96:0:8
+step 57 n=-20:104:0:16
+step 61 n=-17:100:0:8
+step 63 n=-18:104:0:8 PENV=-1 PDEC=50m
 
 fx DLY.TIME=1/8. DLY.FB=45 DLY.MODE=PINGPONG DLY.WID=100 DLY.HI=5k
 fx REV.DEC=2.8s REV.SIZE=80 REV.LEV=100
 fx CHO.SPD=0.35 CHO.DEP=55 CHO.WID=100
 fx CMP.THR=-16 CMP.RAT=3 CMP.ATK=5m CMP.REL=100m CMP.KEY=MAIN
 
-song
+pattern C6 from C5 | The second part: A minor 9 for two bars, then B 7, which pulls back to E. The Reese climbs through both, the pluck answers, and the break is cut in a new order, with a piece of the other break and a stutter.
+
+track 1 Break, a new edit
+clearsteps
+step 1 n=0:110 START=0
+step 7 n=0:96 START=62.5                         # a snare from the second bar, early
+step 9 n=0:110 START=25
+step 13 n=0:100 SMPL=BRK_170B START=50
+step 17 n=0:110 SMPL=BRK_170B START=0
+step 21 n=0:96 START=12.5
+step 25 n=0:110 START=75
+step 29 n=0:100 START=37.5 rep=2 span=1
+step 31 n=0:96 START=87.5 rep=3 span=1 ramp=-30 cond=1:2
+
+track 5 Reese (A minor, B 7)
+clearsteps
+step 1 n=-3:110:0:32
+step 11 n=-3:96:0:8
+step 13 n=0:100:0:8
+step 15 n=2:104:0:8 PENV=-2 PDEC=60m
+step 17 n=4:110:0:24
+step 23 n=2:96:0:8
+step 25 n=0:104:0:16
+step 29 n=-3:96:0:8
+step 31 n=-5:100:0:8
+step 33 n=-1:110:0:32
+step 43 n=-1:96:0:8
+step 45 n=3:100:0:8
+step 47 n=-6:104:0:8
+step 49 n=-1:110:0:24
+step 55 n=-6:96:0:8
+step 57 n=-9:104:0:16
+step 61 n=-13:100:0:8
+step 63 n=-9:104:0:8 PENV=-1 PDEC=50m          # D sharp, into E
+
+track 6 Pad (A minor 9, B 7)
+clearsteps
+step 1 n=-8:76:0:124 n=-5:72:0:124 n=-1:70:0:124 n=0:68:0:124     # A minor 9 without its root: C, E, G, B
+step 33 n=-9:76:0:124 n=-6:72:0:124 n=-3:70:0:124 n=0:68:0:124    # B 7 flat 9 without its root: D sharp, F sharp, A, C
+
+track 7 Pluck (four bars)
+len 64
+clearsteps
+step 1 n=12:90
+step 4 n=11:70
+step 7 n=9:84
+step 11 n=4:76
+step 15 n=7:70 prob=60
+step 17 n=16:90
+step 20 n=12:70
+step 23 n=11:84
+step 27 n=7:76
+step 33 n=11:90
+step 36 n=9:70
+step 39 n=6:84
+step 43 n=3:76
+step 47 n=6:70 prob=60
+step 49 n=15:90
+step 52 n=11:70
+step 55 n=9:84
+step 59 n=6:76
+step 62 n=3:70
+
+track 8 Sub (A minor, B 7)
+clearsteps
+step 1 n=-15:110:0:32
+step 11 n=-15:96:0:8
+step 13 n=-12:100:0:8
+step 15 n=-22:104:0:8 PENV=-2 PDEC=60m
+step 17 n=-20:110:0:24
+step 23 n=-22:96:0:8
+step 25 n=-12:104:0:16
+step 29 n=-15:96:0:8
+step 31 n=-17:100:0:8
+step 33 n=-13:110:0:32
+step 43 n=-13:96:0:8
+step 45 n=-21:100:0:8
+step 47 n=-18:104:0:8
+step 49 n=-13:110:0:24
+step 55 n=-18:96:0:8
+step 57 n=-21:104:0:16
+step 61 n=-25:100:0:8
+step 63 n=-21:104:0:8 PENV=-1 PDEC=50m
+
+pattern C7 from C5 | Half time: the break at half speed, an octave lower, the kick on one, the snare on three, and the Reese holding E and C under the pad.
+
+track 1 Break at half speed
+clearsteps
+set TYPE=HP CUTOF=150
+step 1 n=-12:110 START=0
+step 17 n=-12:110 START=50
+
+track 2
+clearsteps
+grid x.........x.....
+
+track 3
+clearsteps
+step 9 25 n=0:110
+
+track 5 Reese, held
+clearsteps
+step 1 n=-8:110:0:124
+step 33 n=-12:110:0:124
+
+track 7
+clearsteps
+
+track 8 Sub, held
+clearsteps
+step 1 n=-20:110:0:124
+step 33 n=-24:110:0:124
+
+pattern C8 from C5 | The last drop: the break with more cuts and a backwards snare in every bar, the Reese's filter moving twice as fast, the pluck an octave up.
+
+track 1 Break, the last edit
+step 11 n=0:90 START=31.25
+step 13 n=0:96 MODE=<ONE START=37.5 END=44
+step 29 n=0:100 MODE=<ONE START=87.5 END=94
+step 31 n=0:100 START=87.5 rep=4 span=1 ramp=+40
+
+track 5
+set SPEED=16st DEPTH=+35
+
+track 7 Pluck, an octave up
+clearsteps
+step 1 n=23:90
+step 4 n=21:70
+step 7 n=19:84
+step 11 n=16:76
+step 13 n=14:64
+step 15 n=19:70 prob=60
+step 17 n=26:90
+step 20 n=23:70
+step 23 n=21:84
+step 27 n=19:76 cond=1:2
+step 27 n=14:76 cond=2:2
+step 30 n=16:64
+
+song                                             # rows of two bars
 row C5 4 1,2,3,4,5,7,8
 row C5 4 1,2,3,5,8
 row C5 4 2,3,5,8
 row C5 4 5,8
-row C5 8
-row C5 4 1,2,3
-row C5 8
-row C5 4 5,8
-row C5 4 1,2,3,4,5,7,8
+row C5 4 src=1:C6
+row C6 8
+row C7 4
+row C8 6
+row C8 2 src=1:C5
+row C5 2 5,8
+row C5 2 1,2,3,5,8
+row C5 2 1,2,3,4,5,7,8
 
 score
 1 mute 1,2,3,4,5,7,8 | Before PLAY: only the pad.
@@ -104,14 +276,20 @@ score
 25 mute 2,3 | A kick and a snare under the break: harder.
 31:4 throw 7 delay 32:2 | Throw the pluck into the delay.
 33 mute 5,8 | The Reese and the sub. Two detuned voices beat against each other; the chorus widens them.
-41:2 ride 5 CUTOF 500 1.6k 49 | Open the Reese.
-49:2 ride 5 CUTOF 1.6k 500 57 | And close it.
-57 mute 1,2,3 | The drums out: Reese, pad, ride.
-63:4 throw 7 delay 64:2 | A throw.
-65 mute 1,2,3 | The drums back.
-73 ride fx DLY.FB 45 80 77 | The echoes pile up.
-77 ride fx DLY.FB 80 45 81 | And settle.
-81 mute 5,8 | Reese and sub out.
-89 mute 1,2,3,4,7 | The pad alone.
-95:4 stop
-96 end
+40:4 line 1 C6 | Only the break changes: from bar 41 it plays the edit of C6, a new order with a stutter, under the same bass.
+41:2 ride 5 CUTOF 500 1.6k 47 | Open the Reese.
+48:4 pattern C6 | The second part, from bar 49: A minor 9, then B 7, which pulls back to E. The Reese climbs, the pluck answers.
+49:2 ride 5 CUTOF 500 1.3k 55 | Open this Reese too.
+56:4 throw 7 delay 57:2 | A throw.
+57:2 ride 5 CUTOF 1.3k 500 63 | And close it.
+64:4 pattern C7 | Half time, from bar 65: the break at half speed and an octave lower, the snare on three, the Reese holding E and C.
+72:4 pattern C8 | The last drop, from bar 73: more cuts, a backwards snare in every bar, the Reese's filter moving twice as fast, the pluck an octave up.
+77 ride fx DLY.FB 45 80 81 | The echoes pile up.
+80:4 line 1 C5 | The first break comes back under the last drop.
+81 ride fx DLY.FB 80 45 85 | And the echoes settle.
+88:4 pattern C5 | Back to the roller for the end, from bar 89.
+89 mute 5,8 | Reese and sub out.
+93 mute 1,2,3 | The drums out.
+97 mute 4,7 | The pad alone.
+99:4 stop
+100 end

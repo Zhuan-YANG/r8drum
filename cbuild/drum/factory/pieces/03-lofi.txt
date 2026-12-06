@@ -1,29 +1,30 @@
 piece 3 Lofi hip hop
-about Lofi hip hop at 82: dusty drums through fewer bits and a lower rate, a snare that comes late, E-piano chords strummed one note after the other and wobbling like an old tape, and the crackle of a record that never ends.
-about The chords go round D minor 9, G 13, C major 9, A 7. You play the melody yourself on the pads, in the major pentatonic scale, where no note is wrong.
+about Lofi hip hop at 82: dusty drums through fewer bits and a lower rate, a snare like crumpled paper that comes late, E-piano chords strummed one note after the other, saturated and wobbling like an old tape, and the crackle of a record that never ends.
+about The chords go round D minor 9, G 13, C major 9, A 7. You play the melody yourself on the pads, on a vibraphone made from FM, in the major pentatonic scale, where no note is wrong.
 
-pattern B1
+about Four patterns: B1 the loop, B2 a second round of chords in F major and B3 a half-time interlude, both on tape strings, B4 the loop with a tune the R8 plays itself. At the end the vibraphone takes its empty line from B1 again: the tune stops and the melody is yours.
+pattern B1 | The loop: D minor 9, G 13, C major 9, A 7; the vibraphone is left for you.
 tempo 82
 swing 62
 master 64
 
 track 1 Kick
 sample BD DUST
-set LEVEL=108 BITS=30 SRR=20 TYPE=LP12 CUTOF=3k
+set LEVEL=108 BITS=30 SRR=20 TYPE=LP12 CUTOF=1.8k
 grid x......x..x.....
 step 16 n=0:50 prob=35
 
 track 2 Snare
 sample SD DUST
-set LEVEL=104 BITS=30 SRR=20 END=70 REVRB=12
+set LEVEL=106 BITS=30 SRR=20 END=70 REVRB=12 TYPE=LP12 CUTOF=6k
 grid ....x.......x...
-step 5 13 micro=+45                              # late, about 30 ms: the lazy backbeat
+step 5 13 micro=+30                              # late, about 20 ms: the lazy backbeat
 step 10 n=0:34:+30 prob=50
 step 15 n=0:28:+30 cond=2:4
 
 track 3 Hats
 sample HH DUST
-set LEVEL=112 BITS=30 SRR=20 PAN=10R DEC=90m SUS=0 VEL=60
+set LEVEL=115 BITS=30 SRR=20 PAN=10R DEC=90m SUS=0 VEL=60 TYPE=LP12 CUTOF=5.5k     # the filter after the crushing takes its sharpness away
 grid x.ox x.o. x.ox x.oo
 
 track 4 Rim
@@ -35,7 +36,7 @@ step 15 cond=!1ST
 
 track 5 Bass
 fm BASS
-set LEVA=30 LEVB=10 CUTOF=520 RESO=10 ATK=4m LEVEL=102
+set LEVA=14 LEVB=0 CUTOF=400 RESO=0 ATK=14m REL=120m LEVEL=106     # soft: little FM, a slow start, a dark filter
 len 64
 step 1 n=-10:110:0:24
 step 11 n=-10:80:0:4
@@ -52,8 +53,9 @@ step 63 n=-11:90:0:4
 
 track 6 E piano
 fm E PIANO
-set CUTOF=2.2k LEVEL=108 PAN=8L REVRB=35 CHORS=30
+set TYPE=LP12 CUTOF=1.9k RESO=10 DRIVE=25 BITS=20 SRR=30 LEVEL=108 PAN=8L REVRB=35 CHORS=40     # saturated, coarser, darker: an old record
 set DEST=PITCH WAVE=TRI SPEED=0.45 DEPTH=+1 TRIG=FREE    # the tape's wow
+set DEC=4s SUS=35 REL=300m LEVEL=94              # each chord rings until the next
 len 64
 step 1 n=-7:88:0:56 n=-3:80:+16:52 n=0:76:+32:48 n=4:72:+48:44              # D minor 9, strummed upwards
 step 11 n=-7:52:+8:8 n=-3:48:+20:8 n=0:46:+32:8 n=4:44:+44:8 prob=50
@@ -63,9 +65,10 @@ step 43 n=-8:52:+8:8 n=-5:48:+20:8 n=-1:46:+32:8 n=2:44:+44:8 cond=1:2
 step 49 n=-5:88:0:56 n=1:80:+16:52 n=4:76:+32:48 n=10:72:+48:44             # A 7 with a flat 9: back to D
 
 track 7 Melody (yours)
-sample SQUARE C3
-set MODE=GATE SRC.FADE=4 TYPE=LP12 CUTOF=1.6k RESO=10 ATK=25m REL=220m LEVEL=88 PAN=10R DELAY=35 REVRB=40
-set DEST=PITCH WAVE=SINE SPEED=5.5 DEPTH=+1 TRIG=TRIG LFO.FADE=450m     # a vibrato that comes in while the note is held
+engine fm                                        # a vibraphone: a mallet's bright start (A at 4 times the pitch, gone in 70 ms) and its fourth partial (B)
+set ALGO=7 RATC=1 RATA=4 RATB=4 DETUN=6 FDBK=0 LEVA=30 LEVB=20 A.DEC=70m A.END=4 B.DEC=400m B.END=0
+set TYPE=LP12 CUTOF=3.2k ATK=1m DEC=1.8s SUS=0 REL=500m VCE=POLY BITS=15 LEVEL=104 PAN=10R DELAY=30 REVRB=40
+set DEST=LEVEL WAVE=SINE SPEED=4.8 DEPTH=-20 TRIG=TRIG LFO.FADE=400m     # its motor: a tremolo that comes in while the note rings
 
 track 8 Record
 sample VINYL
@@ -77,12 +80,121 @@ fx REV.DEC=1.6s REV.SIZE=50 REV.HI=40 REV.LEV=100 DLY.TIME=1/4 DLY.FB=30 DLY.MOD
 fx CHO.SPD=0.3 CHO.DEP=40
 fx CMP.THR=-18 CMP.RAT=3 CMP.ATK=20m CMP.REL=200m CMP.KEY=MAIN
 
-song
+pattern B2 from B1 | The second part: G minor 9, C 9, F major 9, A 7, a round in F major that comes back to D minor, on tape strings like an old Mellotron. The kick skips differently.
+
+track 1
+clearsteps
+grid x......x.x....x.
+step 16 n=0:50 prob=35
+
+track 5 Bass (G, C, F, A)
+clearsteps
+step 1 n=-17:110:0:24
+step 11 n=-17:80:0:4
+step 15 n=-14:90:0:4
+step 17 n=-12:110:0:24
+step 27 n=-12:80:0:4
+step 31 n=-20:90:0:4
+step 33 n=-19:110:0:24
+step 43 n=-19:80:0:4
+step 47 n=-17:90:0:4
+step 49 n=-15:110:0:24
+step 59 n=-15:80:0:4
+step 63 n=-17:90:0:4
+
+track 6 Tape strings (G minor 9, C 9, F major 9, A 7)
+sample SAW C3
+set MODE=LOOP LOOP=20 XFADE=70 TUNE=+12 ATK=70m DEC=20s SUS=100 REL=400m VCE=POLY CUTOF=1.5k RESO=0 DRIVE=15 BITS=25 SRR=35 LEVEL=76     # tape strings, as an old Mellotron: a saw, slow to start, narrow, wobbling with the tape
+clearsteps
+step 1 n=-7:88:0:56 n=-3:80:+16:52 n=-2:76:+32:48 n=2:72:+48:44              # G minor 9: F, A, B flat, D
+step 11 n=-7:52:+8:8 n=-3:48:+20:8 n=-2:46:+32:8 n=2:44:+44:8 prob=50
+step 17 n=-8:88:0:56 n=-5:80:+16:52 n=-2:76:+32:48 n=2:72:+48:44             # C 9: E, G, B flat, D
+step 33 n=-8:88:0:56 n=-5:80:+16:52 n=-3:76:+32:48 n=0:72:+48:44             # F major 9: E, G, A, C
+step 43 n=-8:52:+8:8 n=-5:48:+20:8 n=-3:46:+32:8 n=0:44:+44:8 cond=1:2
+step 49 n=-8:88:0:56 n=-5:80:+16:52 n=-2:76:+32:48 n=1:72:+48:44             # A 7 flat 9: E, G, B flat, C sharp
+
+pattern B3 from B1 | The interlude, in half time: the snare only on beat three, the hats in eighths, and the tape strings rock between B flat major 9 and A 7, over a bass that holds.
+
+track 1
+clearsteps
+grid x.........x.....
+
+track 2
+clearsteps
+step 9 n=0:100:+30
+step 15 n=0:30:+30 prob=50
+
+track 3
+clearsteps
+grid x.o.x.o.x.o.x.og
+
+track 4
+clearsteps
+step 7 n=0:60 prob=50
+step 15 n=0:80
+
+track 5 Bass, held (B flat, A)
+clearsteps
+set LEVEL=97
+step 1 n=-14:104:0:60
+step 17 n=-15:104:0:60
+step 33 n=-14:104:0:60
+step 49 n=-15:104:0:44
+step 61 n=-10:84:0:12
+
+track 6 Tape strings (B flat major 9, A 7)
+sample SAW C3
+set MODE=LOOP LOOP=20 XFADE=70 TUNE=+12 ATK=70m DEC=20s SUS=100 REL=400m VCE=POLY CUTOF=1.5k RESO=0 DRIVE=15 BITS=25 SRR=35 LEVEL=76     # tape strings, as an old Mellotron: a saw, slow to start, narrow, wobbling with the tape
+clearsteps
+step 1 n=-7:84:0:56 n=-3:78:+20:52 n=0:74:+40:48 n=2:70:+60:44              # B flat major 9: F, A, C, D, slowly strummed
+step 17 n=-8:84:0:56 n=-5:78:+20:52 n=-3:74:+40:48 n=2:70:+60:44             # A 7 sus: E, G, A, D
+step 33 n=-7:84:0:56 n=-3:78:+20:52 n=0:74:+40:48 n=2:70:+60:44
+step 49 n=-8:84:0:56 n=-5:78:+20:52 n=-2:74:+40:48 n=1:70:+60:44             # A 7 flat 9, back to D minor
+
+pattern B4 from B1 | The last round, with a tune: the vibraphone plays a melody of its own over D minor 9, G 13, C major 9, A 7, and the snare has more ghosts.
+
+track 2
+step 8 n=0:30:+30 prob=60
+step 16 n=0:34:+30 prob=50
+
+track 7 Vibraphone tune
+len 64
+clearsteps
+step 1 n=16:84:0:8
+step 3 n=17:70:0:4
+step 4 n=21:90:0:12
+step 7 n=19:72:0:4
+step 9 n=17:84:0:8
+step 11 n=16:70:0:4
+step 12 n=14:88:0:16
+step 17 n=17:84:0:8
+step 19 n=21:72:0:4
+step 20 n=23:92:0:12
+step 23 n=21:72:0:4
+step 25 n=19:86:0:16
+step 29 n=17:74:0:8
+step 33 n=16:84:0:8
+step 35 n=19:72:0:4
+step 36 n=23:90:0:12
+step 39 n=26:84:0:8
+step 41 n=24:88:0:12
+step 45 n=23:70:0:4
+step 47 n=19:76:0:8
+step 49 n=22:86:0:8
+step 51 n=21:72:0:4
+step 52 n=19:80:0:8
+step 54 n=16:76:0:8
+step 57 n=13:88:0:16
+step 61 n=16:70:0:4
+
+song                                             # rows of four bars
 row B1 1 1,2,3,4,5,7
 row B1 1 1,2,5,7
 row B1 4 7
-row B1 1 1,2,3,4,7
-row B1 2 7
+row B2 2 7
+row B3 1 7
+row B3 1 7 src=2:B1                            # the snare back on two and four, to lead out of the interlude
+row B4 2
 row B1 1 1,2,5,7
 row B1 1 1,2,3,4,5,6,7
 
@@ -92,7 +204,7 @@ score
 5 mute 3,4 | Hats and rim, swung, dusty: 30 bits are gone and the rate is lower.
 9 mute 1,2,5 | Kick, the late snare, the bass.
 16:3 keys 7 MAJPENTA 1 | Get ready: the pads become the melody, C major pentatonic, an octave up. Hold a pad as long as the note should last.
-17 hit 5 96 6 | Your melody. The vibrato comes in by itself while you hold a note.
+17 hit 5 96 6 | Your melody, on the vibraphone. Its tremolo comes in by itself while a note rings.
 17:2:3 hit 4 80 2
 17:3 hit 3 88 4
 17:4 hit 2 84 4
@@ -122,9 +234,13 @@ score
 28 throw 6 reverb 28:3 | The A 7 chord thrown into the reverb ...
 29 mute 1,2,3,4 | ... and the drums out for two bars.
 31 mute 1,2,3,4 | Back in.
-33:2 ride 6 CUTOF 2.2k 700 41 | Close the E-piano's filter slowly: it goes far away, as on a worn tape.
-41:2 ride 6 CUTOF 700 2.2k 45 | And open it again.
-45 mute 1,2,5 | Kick, snare and bass leave.
-49 mute 3,4,6 | Only the record.
-51:4 stop
-52 end
+32 pattern B2 | Ask for B2: it comes at bar 33. G minor 9, C 9, F major 9, A 7: a round in F major that turns back to D minor. The chords move from the E-piano to tape strings, like an old Mellotron: a saw, slow to start, narrow, wobbling.
+39 pattern B3 | And B3, at bar 41: the interlude in half time. The snare only on beat three; the strings rock between B flat major 9 and A 7.
+41:2 ride 6 CUTOF 1.5k 600 45 | Close the strings' filter: they go far away, as on a worn tape.
+45:2 ride 6 CUTOF 600 1.5k 48:3 | And open it again.
+48:4 pattern B4 | The last round, from bar 49: the loop of the beginning, the E-piano again, and the vibraphone plays a tune of its own.
+56:4 line 7 B1 | Track 7 takes its line from B1 again, where it is empty: the tune stops, the vibraphone is yours again.
+57 mute 1,2,5 | Kick, snare and bass leave.
+61 mute 3,4,6 | Only the record.
+63:4 stop
+64 end

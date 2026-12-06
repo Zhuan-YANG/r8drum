@@ -2,7 +2,8 @@ piece 1 Techno
 about Warehouse techno at 130: a deep kick, the rumble behind it, hats that never play the same bar twice, and two short loops of five and seven steps that turn against the bar.
 about The compressor listens to track 8, a kick nobody hears, so the rumble and the stab keep breathing when you mute the real kick in the break.
 
-pattern A1
+about Four patterns: A1 the groove, A2 the stab in chords over four bars, A3 the break with a rising noise, A4 the peak with an acid line. The stab moves to A2 on its own before the rest follows, and the metal comes back under the peak.
+pattern A1 | The groove: kick, rumble, hats by chance, loops of five and seven steps, the clap. FILL takes the kick out while it is held.
 tempo 130
 swing 52
 master 64
@@ -11,6 +12,7 @@ track 1 Kick
 sample BD DEEP
 set LEVEL=100 DRIVE=15
 grid x...x...x...x...
+step 1 5 9 13 cond=!FILL                  # FILL takes the kick out while it is held
 step 16 n=0:60 cond=1:4 prob=60          # a ghost before every fourth bar, sometimes
 
 track 2 Rumble
@@ -30,7 +32,7 @@ step 12 cond=2:4 n=0:90:+28                 # late, on the second of every four 
 
 track 4 Open hat
 sample HH OPEN
-set LEVEL=100 PAN=12R DEC=200m SUS=0 CHOKE=1 REVRB=20
+set LEVEL=105 PAN=12R DEC=200m SUS=0 CHOKE=1 REVRB=20
 grid ..x...x...x...x.
 step 15 cond=!1ST
 
@@ -46,11 +48,9 @@ step 3 cond=PRE
 
 track 6 Clap
 sample CLAP
-set LEVEL=108 REVRB=40
+set LEVEL=109 REVRB=40
 grid ....x.......x...
-step 9-16 cond=FILL n=0:60 rep=2 span=1 ramp=60
-step 15 16 cond=FILL n=0:90 rep=4 span=1 ramp=80 TUNE=+3
-step 5 13 cond=!FILL
+step 16 n=0:44 cond=1:4 REVRB=90                 # a soft one into the reverb before every fourth bar
 
 track 7 Stab (7 steps)
 fm PLUCK
@@ -68,15 +68,113 @@ grid x...x...x...x...
 fx DLY.TIME=1/8. DLY.FB=45 DLY.HI=4.5k DLY.LO=300 REV.DEC=4s REV.SIZE=85 REV.HI=25 REV.LO=30 REV.LEV=100
 fx CMP.THR=-14 CMP.RAT=4 CMP.ATK=8m CMP.REL=150m CMP.UP=0 CMP.KEY=T8
 
+pattern A2 from A1 | The second groove: the stab leaves its loop of seven and moves between C minor and F minor over four bars, the metal turns in threes, the swing is a little longer.
+swing 54
+
+track 5 Metal (3 steps)
+len 3
+clearsteps
+step 1 n=12:100
+step 3 n=5:64 prob=70
+
+track 7 Stab (64 steps): C minor, F minor, G minor
+len 64
+clearsteps
+set CUTOF=1.1k
+step 3 19 n=-12:96 n=-9:90:+4 n=-5:88:+8 n=-2:84:+12      # C minor 7, on the offbeats
+step 7 23 n=-12:70 n=-9:66:+4 n=-5:64:+8 n=-2:60:+12
+step 11 27 n=-12:88 n=-9:84:+4 n=-5:82:+8 n=-2:78:+12
+step 14 30 n=-12:60 n=-9:56:+4 n=-5:54:+8 n=-2:50:+12 prob=70
+step 35 51 n=-12:96 n=-9:90:+4 n=-7:88:+8 n=-4:84:+12     # F minor 7 over C: two notes step down
+step 39 55 n=-12:70 n=-9:66:+4 n=-7:64:+8 n=-4:60:+12
+step 43 n=-12:88 n=-9:84:+4 n=-7:82:+8 n=-4:78:+12
+step 46 n=-12:60 n=-9:56:+4 n=-7:54:+8 n=-4:50:+12 prob=70
+step 59 n=-10:88 n=-7:84:+4 n=-5:82:+8 n=-2:78:+12        # G minor 7, a step up, and back to C
+step 62 n=-10:64 n=-7:60:+4 n=-5:58:+8 n=-2:54:+12
+
+pattern A3 from A1 | The break: no kick and no clap, the hats thin out, the stab rings out in long chords, and in the second round a noise rises for four bars. FILL brings the kick back, muffled, opening up beat by beat.
+
+track 1 Kick, filtered (only with FILL)
+len 64
+clearsteps
+set TYPE=LP24 RESO=20
+step 33 n=0:100 cond=FILL CUTOF=120             # FILL in the second half: the kick comes back through a low-pass that opens ...
+step 37 n=0:100 cond=FILL CUTOF=160
+step 41 n=0:100 cond=FILL CUTOF=220
+step 45 n=0:100 cond=FILL CUTOF=320
+step 49 n=0:100 cond=FILL CUTOF=480
+step 53 n=0:100 cond=FILL CUTOF=750
+step 57 n=0:100 cond=FILL CUTOF=1.4k             # ... and the last beat stays empty, before the drop
+
+track 3
+step 2 6 10 14 prob=35
+step 4 8 12 16 prob=55
+
+track 4
+clearsteps
+
+track 5 Riser (noise, second round)
+sample NOISE
+set MODE=LOOP LOOP=0 XFADE=60 TYPE=BP CUTOF=300 RESO=45 ATK=1.5s DEC=20s SUS=100 REL=300m LEVEL=84 PAN=0 DELAY=0 REVRB=35
+set DEST=CUTOF WAVE=SAW TRIG=ONE SYNC=ON SPEED=64st DEPTH=+85      # once per note: the band opens over four bars
+len 64
+clearsteps
+step 1 n=0:100:0:252 cond=2:2
+
+track 6
+clearsteps
+
+track 7 Stab, long
+len 64
+clearsteps
+set DEC=1.8s SUS=0 REL=900m CUTOF=800 REVRB=75 DELAY=35 LEVEL=104
+step 1 n=-12:92 n=-9:86:+8 n=-5:84:+16 n=-2:80:+24      # C minor 7, rung out
+step 25 n=-12:60 n=-9:56:+8 n=-5:54:+16 n=-2:50:+24 prob=60
+step 33 n=-12:92 n=-9:86:+8 n=-7:84:+16 n=-4:80:+24     # F minor 7
+step 57 n=-10:66 n=-7:62:+8 n=-5:60:+16 n=-2:56:+24     # G minor 7
+
+pattern A4 from A2 | The peak: an acid line in place of the metal, one bar that you open by hand; the stab of A2, brighter; a roll in the hats every fourth bar.
+
+track 3
+step 8 n=0:70 rep=3 span=1 cond=4:4
+
+track 5 Acid (16 steps)
+fm BASS HARD
+set ALGO=2 RATC=0.5 RATA=0.5 RATB=1 DETUN=0 FDBK=55 LEVA=50 LEVB=35 A.DEC=180m A.END=40 B.DEC=300m B.END=60
+set TYPE=LP24 CUTOF=400 RESO=65 ENV=+5 F.DEC=140m DRIVE=40 ATK=1m DEC=200m SUS=60 REL=20m VCE=MONO VEL=80 LEVEL=84 PAN=0 DELAY=20 REVRB=0
+len 16
+clearsteps
+step 1 n=-12:120:0:3
+step 2 n=0:64:0:2
+step 3 n=-12:90:0:2
+step 4 n=-9:70:0:2
+step 5 n=-12:116:0:3
+step 6 n=-5:80:0:2
+step 7 n=-12:64:0:2
+step 8 n=-2:104:0:3
+step 9 n=-12:120:0:3
+step 10 n=-12:60:0:2
+step 11 n=3:100:0:2
+step 12 n=-12:70:0:2
+step 13 n=-12:112:0:3
+step 14 n=-5:80:0:2
+step 15 n=-9:92:0:2
+step 16 n=-7:100:0:2
+
+track 7
+set CUTOF=1.5k
+
 song                                             # rows of four bars (master 64)
 row A1 2 2,4,5,6,7
 row A1 1 4,5,6,7
 row A1 1 4,6,7
 row A1 2 7
-row A1 4
-row A1 2 1,3,4
-row A1 4
-row A1 2 5,7
+row A1 2 src=7:A2
+row A2 4
+row A3 2
+row A4 3
+row A4 1 src=5:A1
+row A1 1 5,7
 row A1 1 2,4,5,6,7
 row A1 1 1,2,4,5,6,7
 
@@ -87,18 +185,24 @@ score
 13 mute 5 | A metallic FM loop of five steps against the bar of sixteen.
 17 mute 4,6 | Open hats on the offbeats and the clap: the groove is complete.
 25 mute 7 | The stab, a loop of seven steps through the dotted delay. Its filter moves slowly by itself (an LFO over eight bars).
-25:2 ride 7 CUTOF 300 1.2k 41 | You open the stab's filter over sixteen bars.
-33:4 throw 6 delay 34 | One clap thrown into the delay: the echo stays, the next clap is dry.
-37:4 throw 6 delay 38 | And again.
-41 mute 1,3,4 | Break: kick and hats gone. The rumble and the stab still pump, because the compressor listens to the ghost kick on track 8.
-41:2 ride 7 CUTOF 1.2k 3k 47 | The stab opens fully.
-47 fill 49 | FILL: the claps roll into the drop, faster and higher.
-49 mute 1,3,4 | Drop: everything back.
-49:2 ride 7 CUTOF 3k 900 57 | Close the stab again.
-57 ride fx DLY.FB 45 85 61 | More delay feedback: the stab's echoes pile up.
-61 ride fx DLY.FB 85 45 65 | And back.
-65 mute 5,7 | The loops leave.
-73 mute 2,4,6 | Kick and hats again, as at the start.
-77 mute 1 | Only the hats.
-80:4 stop
-81 end
+25:2 ride 7 CUTOF 300 1.2k 32:3 | You open the stab's filter over eight bars.
+32:4 line 7 A2 | Only the stab changes: from bar 33 it plays its line from A2, four bars of chords on the offbeats, C minor, F minor, G minor, over the drums of A1. The pads show A2 for track 7.
+36:4 throw 6 delay 37 | One clap thrown into the delay: the echo stays, the next clap is dry.
+40:4 pattern A2 | Now the whole of A2, from bar 41: the metal turns in threes, the swing gets a little longer. The stab goes on as it was, because it was A2's already.
+44:4 throw 6 delay 45 | Another throw.
+49 ride fx DLY.FB 45 80 53 | More delay feedback: the stab's echoes pile up.
+52:3 fill 53 | Hold FILL for two beats: the kick drops out, the rumble and the stab keep breathing, and it lands again on the bar.
+53 ride fx DLY.FB 80 45 56:3 | And back.
+56:4 pattern A3 | The break, from bar 57: the kick stops, the hats thin out, the stab rings out in long chords. The rumble still pumps, because the compressor listens to the ghost kick on track 8. In the second round a noise rises.
+62:4 pattern A4 | Ask for A4 now: it waits for the end of the break's round, at bar 65, so that your hand is free for FILL.
+63 fill 65 | Hold FILL for two bars: the kick comes back, muffled at first, its low-pass opening beat by beat under the rising noise; the last beat stays empty.
+65 say | The peak: everything back, and an acid line where the metal was.
+65:2 ride 5 CUTOF 400 1.5k 73 | Open the acid's filter over eight bars: the loud notes bite more.
+73 ride 5 CUTOF 1.5k 500 76:3 | And close it again.
+76:4 line 5 A1 | Track 5 takes its line from A1 again: the metal loop of five comes back in place of the acid, under the peak.
+80:4 pattern A1 | Back to A1 from bar 81: the stab in its loop of seven again, as open as you left it.
+85 mute 5,7 | The loops leave.
+89 mute 2,4,6 | Kick and hats, as at the start.
+93 mute 1 | Only the hats.
+96:4 stop
+97 end

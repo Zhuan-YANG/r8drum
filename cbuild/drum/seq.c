@@ -7,8 +7,8 @@ void seq_init(seq_t *s, u32 fs, u32 seed)
     s->pat = s->next = 0; s->now = s->start = SEQ_ONE; s->k = 0;
     s->running = s->fill = 0; s->fs = fs; s->rng = seed ? seed : 1;
     s->nq = 0; s->ord = s->dropped = 0; s->song = 0; s->end_at = 0; s->ended = s->mute_due = s->mute_now = 0;
-    s->follow = s->tempo_due = 0; s->jumps = 0;
-    for (int t = 0; t < DM_TRACKS; t++) { s->pass[t] = ~0u; s->res[t] = 0; }
+    s->follow = s->tempo_due = 0; s->jumps = 0; s->song_src = 0;
+    for (int t = 0; t < DM_TRACKS; t++) { s->pass[t] = ~0u; s->res[t] = 0; s->tp[t] = s->tn[t] = 0; s->tq[t] = 0; }
     seq_tempo(s, 1200);
 }
 /* 4 steps per beat: steps per frame = 4 * bpm / (60 * fs) = bpm10 / (150 * fs) */
@@ -24,20 +24,33 @@ void seq_play(seq_t *s, const pattern_t *p)
 {
     s->pat = p; s->next = 0; s->now = s->start = SEQ_ONE; s->k = 0; s->nq = 0;     /* 1, so that "half a step earlier" exists */
     s->song = 0; s->end_at = 0; s->mute_due = 0; s->tempo_due = 0;
+    for (int t = 0; t < DM_TRACKS; t++) s->tq[t] = 0;
     u32 b = own_tempo(s, p);
     if (b && b != s->bpm10) { seq_tempo(s, b); s->jumps++; }
     fresh(s);
     s->running = 1;
 }
-void seq_stop(seq_t *s) { s->running = 0; s->nq = 0; s->next = 0; s->tempo_due = 0; }
-void seq_queue(seq_t *s, const pattern_t *p) { s->song = 0; s->next = p; }
+void seq_stop(seq_t *s)
+{
+    s->running = 0; s->nq = 0; s->next = 0; s->tempo_due = 0;
+    for (int t = 0; t < DM_TRACKS; t++) s->tq[t] = 0;   /* like a queued pattern, a queued line is forgotten */
+}
+void seq_queue(seq_t *s, const pattern_t *p) { s->song = 0; s->next = p; for (int t = 0; t < DM_TRACKS; t++) s->tq[t] = 0; }
+void seq_track(seq_t *s, int t, const pattern_t *p)
+{
+    if (t < 0 || t >= DM_TRACKS) return;
+    if (!s->running) { s->tp[t] = p; s->tq[t] = 0; return; }
+    s->tn[t] = p; s->tq[t] = 1;                         /* in this order: the interrupt reads tq first */
+}
 static u32 times(const song_row_t *r) { return r->times ? r->times : 1; }
-void seq_song(seq_t *s, const pattern_t *pats, const song_row_t *rows, int n, int loop, int from)
+static const pattern_t *row_src(const seq_t *s, int r, int t) { u8 v = s->song_src ? s->song_src[r][t] : 0; return v ? s->pats + v - 1 : 0; }
+void seq_song(seq_t *s, const pattern_t *pats, const song_row_t *rows, const u8 (*src)[DM_TRACKS], int n, int loop, int from)
 {
     if (n <= 0) return;
     if (from < 0 || from >= n) from = 0;
     seq_play(s, pats + rows[from].pat);
-    s->pats = pats; s->song_n = n; s->song_loop = loop; s->row = from; s->left = times(&rows[from]) - 1;
+    s->pats = pats; s->song_src = src; s->song_n = n; s->song_loop = loop; s->row = from; s->left = times(&rows[from]) - 1;
+    for (int t = 0; t < DM_TRACKS; t++) s->tp[t] = row_src(s, from, t);
     s->mute_new = rows[from].mute; s->mute_at = SEQ_ONE; s->mute_due = 1;
     s->song = rows;
 }
@@ -48,6 +61,7 @@ static void song_round(seq_t *s)                        /* a round of the row is
     if (r >= s->song_n) { if (!s->song_loop) { s->end_at = s->start + ((u64)s->k << 40); return; } r = 0; }
     s->row = r; s->left = times(&s->song[r]) - 1;
     s->next = s->pats + s->song[r].pat;
+    for (int t = 0; t < DM_TRACKS; t++) { const pattern_t *p = row_src(s, r, t); if (p) { s->tn[t] = p; s->tq[t] = 1; } }      /* the others follow the row's pattern */
     s->mute_new = s->song[r].mute; s->mute_at = s->start + ((u64)s->k << 40); s->mute_due = 1;
 }
 
@@ -86,18 +100,23 @@ static void eval_step(seq_t *s)                         /* step k of every track
 {
     u32 m = s->pat->master;
     if (s->song && s->k && (m ? s->k >= m : !(s->k & 15))) { song_round(s); if (s->end_at) return; }
-    if (s->k && (m ? s->k >= m : s->next && !(s->k & 15))) {
+    int asked = 0; for (int t = 0; t < DM_TRACKS; t++) asked |= s->tq[t];
+    if (s->k && (m ? s->k >= m : (s->next || asked) && !(s->k & 15))) {
         s->start += (u64)s->k << 40; s->k = 0;
         if (s->next) {
             s->pat = s->next; s->next = 0; fresh(s);
+            for (int t = 0; t < DM_TRACKS; t++) s->tp[t] = 0;              /* a pattern change takes every track along */
             u32 b = own_tempo(s, s->pat);               /* this is half a step early: the tempo changes when its first step begins */
             if (b) { s->tempo_new = b; s->tempo_at = s->start; s->tempo_due = 1; }
+        }
+        for (int t = 0; t < DM_TRACKS; t++) if (s->tq[t]) {            /* a track that changes its line begins its passes again */
+            const pattern_t *q = s->tn[t]; s->tp[t] = q == s->pat ? 0 : q; s->tq[t] = 0; s->pass[t] = ~0u; s->res[t] = 0;
         }
     }
     const pattern_t *p = s->pat;
     u64 t0 = s->start + ((u64)s->k << 40) + swing_of(p, s->k);
     for (int t = 0; t < DM_TRACKS; t++) {
-        const track_t *tr = &p->trk[t];
+        const track_t *tr = seq_trk(s, t);
         u32 i = s->k % tr->len;
         if (!i) s->pass[t]++;
         const step_t *st = &tr->step[i];
@@ -166,7 +185,7 @@ int seq_step(const seq_t *s, int trk)
 {
     if (!s->running || !s->pat) return 0;
     s64 d = (s64)(s->now - s->start);
-    u32 len = s->pat->trk[trk].len;
+    u32 len = seq_trk(s, trk)->len;
     if (d < 0) return (int)(len - 1);                   /* the next round has been prepared but not begun */
     return (int)((u32)(d >> 40) % len);
 }
@@ -183,5 +202,5 @@ int seq_locate(const seq_t *s, int trk, int frame, int quant, int *micro)
     s32 u = (s32)((best + (s64)(SEQ_ONE / 512)) >> 32);
     u = u * (100 - quant) / 100;
     *micro = u > 127 ? 127 : u < -127 ? -127 : u;
-    return (int)((u32)k % s->pat->trk[trk].len);
+    return (int)((u32)k % seq_trk(s, trk)->len);
 }

@@ -39,7 +39,7 @@ int main(void)
     boot(); CHECK("after a restart it is found and loaded", pj_last(n) == PJ_OK && !strcmp(n, "P01") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, Q, sizeof P) && !same(&C[3], &blank) && S.mute == 5 && S.bpm10 == 1280); run(9000);
 
     S.cur = 7; long w0 = writes; run(500); edit(7); run(600); long w1 = writes; run(2500); CHECK("a change is saved a second or two after the last one", writes > w0 && pj_status() == PJ_SAVED && w1 < writes); Q[7] = P[7];
-    w0 = writes; run(20000); CHECK("nothing is written while nothing changes", writes == w0 || writes < w0 + 24);          /* the state, opened anew: 18 blocks */
+    w0 = writes; run(20000); CHECK("nothing is written while nothing changes", writes == w0 || writes < w0 + (int)((sizeof S + 511) / 512) + 6);          /* the state, opened anew: its blocks and a header */
     w0 = writes; for (int i = 0; i < 12000; i += 20) { edit(7); run(20); } long per = (writes - w0) / 123; printf("  12 s of constant changes: written about %ld times\n", per); CHECK("constant changes are saved every few seconds", per >= 2 && per <= 4); run(3000);
     { step_t a = P[7].trk[0].step[5], b = P[7].trk[0].step[6]; step_add(&P[7].trk[0].step[5], 1, 2, 3, 4); run(3000); a = P[7].trk[0].step[5]; b = P[7].trk[0].step[6]; P[7].trk[0].step[5] = b; P[7].trk[0].step[6] = a; w0 = writes; run(3000); CHECK("exchanging two steps counts as a change", writes - w0 >= 123 && pj_status() == PJ_SAVED); }
     edit(7); S.cur = 8; run(150); memcpy(Q, P, sizeof P); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("going to another pattern saves the one before at once", same(&P[7], &Q[7]));
@@ -57,6 +57,23 @@ int main(void)
     S.cur = 2; run(6000); for (int i = 0; i < 9; i++) edit(2); pattern_t good = P[2]; pj_checkpoint(2); for (int i = 0; i < 9; i++) edit(2); pattern_t bad = P[2]; ok = pj_back(2) && same(&P[2], &good); ok &= pj_undo(&p) == 1 && p == 2 && same(&P[2], &bad); ok &= pj_undo(&p) == 1 && same(&P[2], &good); CHECK("back to the checkpoint, undo, and again", ok); CHECK("no checkpoint, no way back", !pj_back(60));
     for (int i = 0; i < 9; i++) edit(2); pj_checkpoint(2); CHECK("a checkpoint made by mistake can be taken back too", pj_undo(&p) == 2 && pj_back(2) && same(&P[2], &good));
     pj_checkpoint(50); run(1500); pj_undo(&p); run(1500); memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("checkpoints survive a restart, and one that was taken back does not return", pj_back(2) && same(&P[2], &good) && !pj_back(50));
+
+    {   /* what is heard (SPEC.md 3.7): track 4 plays its line from pattern 6 */
+        static pattern_t g2, g5, b2, b5; u8 src[DM_TRACKS] = { 0, 0, 0, 6 }; int q;
+        for (int i = 0; i < 9; i++) { edit(2); edit(5); } g2 = P[2]; g5 = P[5];
+        CHECK("an old state has no sources: every track follows", S.src[3] == 0 && S.rsrc[7][63][7] == 0);
+        pj_checkpoint_heard(2, src); ok = pj_ckpt(5) && !memcmp(&pj_ckpt(5)->trk[3], &g5.trk[3], sizeof(track_t));
+        step_add(&P[5].trk[3].step[7], 3, 99, 0, 0); step_add(&P[5].trk[0].step[7], 3, 99, 0, 0); edit(2); b2 = P[2]; b5 = P[5];
+        ok &= pj_back_heard(2, src) && same(&P[2], &g2) && !memcmp(&P[5].trk[3], &g5.trk[3], sizeof(track_t)) && !memcmp(&P[5].trk[0], &b5.trk[0], sizeof(track_t));
+        CHECK("back brings the pattern and the line heard from another one, not that one's other tracks", ok);
+        ok = pj_undo(&q) == 1 && q == 2 && same(&P[2], &b2) && same(&P[5], &b5);
+        CHECK("undo takes the whole back away", ok);
+        pj_forget(); pj_checkpoint_heard(2, src); ok = pj_ckpt(2) && pj_ckpt(5); ok &= pj_undo(&q) == 2 && !pj_ckpt(2) && !pj_ckpt(5);
+        CHECK("a checkpoint of what is heard, taken back: none of them had one", ok);
+        u8 src2[DM_TRACKS] = { 0, 6, 0, 6 }; pj_checkpoint_heard(2, src2); ok = pj_undo(&q) == 2 && !pj_ckpt(5) && pj_undo(&q) == 2 && pj_ckpt(5) && pj_undo(&q) == 2 && !pj_ckpt(5);
+        CHECK("two tracks from one pattern: its checkpoint comes and goes once", ok);
+        CHECK("nothing heard has a checkpoint: no way back, and undo is untouched", !pj_back_heard(2, src) && pj_undo(&q) == 2 && pj_ckpt(5));
+    }
 
     /* ---- several projects */
     memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); edit(1); S.cur = 1; run(700); /* a save is under way */ pj_next_name(n); ok = !strcmp(n, "P02") && pj_create(n, &S, 0) == PJ_OK; edit(1); memcpy(D, P, sizeof P); pj_flush(S.cur, &S, clk); boot(); CHECK("saved under a new name, that one is opened next time", ok && pj_last(n) == PJ_OK && !strcmp(n, "P02") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, D, sizeof P));

@@ -42,6 +42,8 @@ export function todo(c) {
     case 'clear': return [`${b('FUNC')} + ${b('PAD ' + n)} 选中它，再 ${b('FUNC')} + ${b('PLAY')}：第 ${n} 轨清空。`, `${b('FUNC')} + ${b('PAD ' + n)} to select it, then ${b('FUNC')} + ${b('PLAY')}: track ${n} is empty.`];
     case 'metro': return [`${b('FUNC')} + ${b('TAP')}：节拍器。`, `${b('FUNC')} + ${b('TAP')}: the metronome.`];
     case 'pattern': { const p = c.a; return [`按住 ${b('PATTERN')} 敲 ${b('PAD ' + (p % 8 + 1))}：pattern 走完以后换。`, `Hold ${b('PATTERN')} and hit ${b('PAD ' + (p % 8 + 1))}: it changes at the end of the pattern.`]; }
+    case 'line': { const p = b('PAD ' + (c.a % 8 + 1)); return [`${b('FUNC')} + ${b('PAD ' + n)} 选中第 ${n} 轨，再按住 ${b('MIXER')} 和 ${b('PATTERN')} 敲 ${p}：pattern 走完以后，第 ${n} 轨放 ${c.pattern} 里的那一条。`,
+      `${b('FUNC')} + ${b('PAD ' + n)} to select track ${n}, then hold ${b('MIXER')} and ${b('PATTERN')} and hit ${p}: at the end of the pattern, track ${n} plays its line from ${c.pattern}.`]; }
     default: return ['', ''];
   }
 }

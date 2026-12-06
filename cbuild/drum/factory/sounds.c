@@ -7,7 +7,7 @@
 #include "../fx.h"
 
 enum { BD_DEEP, BD_PUNCH, BD_DUST, BD_BREAK, SD_TIGHT, SD_FAT, SD_DUST, RIM, CLAP, HH_CLOSED, HH_OPEN, HH_DUST, RIDE, SHAKER, WOOD, CONGA,
-       CRASH, VINYL, NOISE, SAW, SQUARE, VOX_AH, VOX_OO, GLITCH, EP_CHORD, BRK_A, BRK_B, N_SND };
+       CRASH, VINYL, NOISE, SAW, SQUARE, VOX_AH, VOX_OO, GLITCH, EP_CHORD, BRK_A, BRK_B, HH_TIGHT, N_SND };      /* new ones last: a sound's seed is its place */
 static const struct { const char *name, *folder; float secs; } S[N_SND] = {
     { "BD DEEP", "DRUMS", 0.6f }, { "BD PUNCH", "DRUMS", 0.45f }, { "BD DUST", "DRUMS", 0.4f }, { "BD BREAK", "DRUMS", 0.32f },
     { "SD TIGHT", "DRUMS", 0.3f }, { "SD FAT", "DRUMS", 0.55f }, { "SD DUST", "DRUMS", 0.32f }, { "RIM", "DRUMS", 0.07f }, { "CLAP", "DRUMS", 0.45f },
@@ -16,7 +16,8 @@ static const struct { const char *name, *folder; float secs; } S[N_SND] = {
     { "VINYL", "TEXTURE", 2.0f }, { "NOISE", "TEXTURE", 1.0f },
     { "SAW C3", "TONES", 2.0f }, { "SQUARE C3", "TONES", 2.0f }, { "VOX AH", "TONES", 1.5f }, { "VOX OO", "TONES", 1.5f }, { "GLITCH", "TEXTURE", 0.5f },
     { "EP CHORD", "TONES", 2.6f },
-    { "BRK 170A", "BREAKS", 0 }, { "BRK 170B", "BREAKS", 0 } };      /* the breaks: two bars at 170 BPM */
+    { "BRK 170A", "BREAKS", 0 }, { "BRK 170B", "BREAKS", 0 },      /* the breaks: two bars at 170 BPM */
+    { "HH TIGHT", "DRUMS", 0.15f } };
 #define BRK_BPM10 1700
 
 int snd_count(void) { return N_SND; }
@@ -64,7 +65,7 @@ static float saw_bl(float ph, float f, float fs)        /* band-limited by addin
 /* ---- drums and the rest, one sample each into x (floats, about -1..1) */
 static void drum(int i, float *x, u32 n, float fs)
 {
-    float dt = 1 / fs, p = 0, q = 0, ph[6] = { 0 }; svf_t f1 = { 0 }, f2 = { 0 }, f3 = { 0 };
+    float dt = 1 / fs, p = 0, q = 0, ga = 1, ph[6] = { 0 }; svf_t f1 = { 0 }, f2 = { 0 }, f3 = { 0 };
     for (u32 s = 0; s < n; s++) {
         float t = (float)s * dt, z = noise(), y = 0;
         switch (i) {
@@ -72,20 +73,33 @@ static void drum(int i, float *x, u32 n, float fs)
                        y += 0.25f * svf(&f1, z, 3000, 0.7f, fs).hp * ex(t, 0.003f); y = sat(1.7f * y); break;
         case BD_PUNCH: p = wrap(p + dt * (52 + 230 * ex(t, 0.028f))); y = dm_sin(p) * (0.75f * ex(t, 0.16f) + 0.25f * ex(t, 0.04f)) + 0.35f * svf(&f1, z, 2500, 1, fs).bp * ex(t, 0.004f);
                        y = sat(2.3f * y); break;
-        case BD_DUST:  p = wrap(p + dt * (58 + 90 * ex(t, 0.04f))); y = dm_sin(p) * ex(t, 0.13f) + 0.2f * svf(&f1, z, 700, 0.8f, fs).lp * ex(t, 0.02f);
-                       y = svf(&f2, sat(1.4f * y), 2800, 0.7f, fs).lp; break;
+        case BD_DUST:  p = wrap(p + dt * (55 + 70 * ex(t, 0.045f)));                     /* blurred: a soft start, warm saturation, nothing above 1 kHz */
+                       y = dm_sin(p) * (t < 0.003f ? t / 0.003f : 1) * (0.7f * ex(t, 0.16f) + 0.3f * ex(t, 0.05f)) + 0.12f * svf(&f1, z, 500, 0.8f, fs).lp * ex(t, 0.02f);
+                       y = svf(&f2, sat(1.6f * y), 1200, 0.6f, fs).lp; break;
         case BD_BREAK: p = wrap(p + dt * (66 + 160 * ex(t, 0.02f))); y = dm_sin(p) * ex(t, 0.09f) + 0.3f * svf(&f1, z, 3200, 1.2f, fs).bp * ex(t, 0.006f); y = sat(1.5f * y); break;
         case SD_TIGHT: p = wrap(p + dt * (190 + 60 * ex(t, 0.01f))); q = wrap(q + dt * 332);
                        y = 0.5f * dm_sin(p) * ex(t, 0.05f) + 0.2f * dm_sin(q) * ex(t, 0.03f) + 0.7f * svf(&f1, z, 2000, 0.7f, fs).hp * ex(t, 0.085f); y = sat(1.3f * y); break;
         case SD_FAT:   p = wrap(p + dt * (175 + 80 * ex(t, 0.015f))); y = 0.55f * dm_sin(p) * ex(t, 0.08f) + 0.75f * svf(&f1, z, 7000, 0.6f, fs).lp * (0.7f * ex(t, 0.12f) + 0.3f * ex(t, 0.3f));
                        y = sat(1.6f * y); break;
-        case SD_DUST:  p = wrap(p + dt * 210); y = 0.35f * dm_sin(p) * ex(t, 0.04f) + 0.8f * svf(&f1, z, 3500, 0.7f, fs).lp * ex(t, 0.07f); y = svf(&f2, y, 6000, 0.7f, fs).lp; break;
+        case SD_DUST: {                                   /* crumpled paper: crackles that thin out, over a grainy hiss and a soft thump */
+                       float dens = 0.5f * ex(t, 0.025f) + 0.06f * ex(t, 0.09f);
+                       if (rnd01() < 0.08f * dens) q = (0.4f + 0.6f * rnd01()) * (noise() > 0 ? 1 : -1);
+                       if (s % (u32)(0.0025f * fs) == 0) ga = 0.3f + 0.7f * rnd01();          /* the hiss's grain: a new level every 2.5 ms */
+                       p = wrap(p + dt * (185 + 40 * ex(t, 0.01f)));
+                       y = 0.9f * svf(&f2, q, 3000, 0.6f, fs).bp + 0.5f * ga * svf(&f1, z, 2200, 0.8f, fs).bp * ex(t, 0.055f) + 0.15f * dm_sin(p) * ex(t, 0.03f);
+                       q *= 0.55f; y = svf(&f3, y, 7500, 0.7f, fs).lp; } break;
         case RIM:      p = wrap(p + dt * 1700); q = wrap(q + dt * 480); y = (0.6f * dm_sin(p) + 0.5f * dm_sin(q)) * ex(t, 0.012f) + 0.3f * z * ex(t, 0.001f); break;
-        case CLAP: {   static const float at[4] = { 0, 0.008f, 0.017f, 0.027f }; float e = 0;
-                       for (int k = 0; k < 4; k++) e += ex(t - at[k], 0.004f) * (t >= at[k]); e += 0.8f * ex(t - 0.027f, 0.11f) * (t >= 0.027f);
-                       y = 1.6f * svf(&f1, z, 1150, 2.2f, fs).bp * e; } break;
-        case HH_CLOSED: case HH_OPEN: { float m = 0.6f * metal(ph, 330, dt) + 0.5f * z; y = svf(&f2, svf(&f1, m, 7000, 0.7f, fs).hp, 6500, 0.7f, fs).hp * ex(t, i == HH_CLOSED ? 0.018f : 0.16f) * 1.6f; } break;
-        case HH_DUST:  y = svf(&f2, svf(&f1, z, 5000, 0.7f, fs).hp, 9000, 0.7f, fs).lp * ex(t, 0.02f) * 1.4f; break;
+        case CLAP: {   static const float at[3] = { 0, 0.005f, 0.01f }, am[3] = { 1, 0.9f, 0.8f }; float e = 0;      /* three hands within 10 ms, so that it is not late */
+                       for (int k = 0; k < 3; k++) e += am[k] * ex(t - at[k], 0.003f) * (t >= at[k]); e += 0.4f * ex(t - 0.01f, 0.1f) * (t >= 0.01f);
+                       y = (1.5f * svf(&f1, z, 1200, 1.6f, fs).bp + 0.2f * svf(&f2, z, 3500, 0.7f, fs).hp) * e; } break;
+        case HH_CLOSED: { float m = 0.6f * metal(ph, 330, dt) + 0.5f * z; y = svf(&f2, svf(&f1, m, 7000, 0.7f, fs).hp, 6500, 0.7f, fs).hp * ex(t, 0.018f) * 1.6f; } break;
+        case HH_OPEN: case HH_TIGHT: {                    /* mostly metal, a peak at 8 kHz, nothing above 13: a hat with a body */
+                       int o = i == HH_OPEN; float m = o ? 0.8f * metal(ph, 400, dt) + 0.2f * z : 0.65f * metal(ph, 420, dt) + 0.35f * z;
+                       float a = svf(&f1, m, o ? 5200 : 3800, 0.7f, fs).hp, b = svf(&f2, a, o ? 8500 : 7500, o ? 1.1f : 1.2f, fs).bp;
+                       y = svf(&f3, (o ? 0.6f : 0.5f) * a + b, o ? 13000 : 12500, 0.7f, fs).lp;
+                       y = o ? 1.6f * y * (0.35f * ex(t, 0.006f) + 0.65f * ex(t, 0.2f)) : sat(2.0f * y * (0.5f * ex(t, 0.003f) + 0.5f * ex(t, 0.028f))); } break;
+        case HH_DUST: { float m = 0.55f * z + 0.45f * metal(ph, 310, dt);   /* dull, as from a record: nothing above 7 kHz */
+                       y = svf(&f3, svf(&f2, svf(&f1, m, 3500, 0.7f, fs).hp, 6000, 0.7f, fs).lp, 6500, 0.6f, fs).lp * (0.4f * ex(t, 0.004f) + 0.6f * ex(t, 0.03f)) * 1.6f; } break;
         case RIDE: {   static const float r[8] = { 1, 1.48f, 2.13f, 2.66f, 3.31f, 4.53f, 5.32f, 6.97f }; float m = 0;
                        for (int k = 0; k < 8; k++) m += dm_sin(wrap(t * 340 * r[k])) * (k < 4 ? 0.8f : 0.5f);
                        y = svf(&f1, 0.25f * m + 0.25f * metal(ph, 420, dt) + 0.3f * z, 2200, 0.7f, fs).hp * (0.7f * ex(t, 0.6f) + 0.3f * ex(t, 0.02f)); } break;

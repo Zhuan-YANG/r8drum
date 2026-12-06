@@ -62,7 +62,7 @@ void eng_init(engine_t *e, u32 fs)
 
 /* ---- LFOs: one per track, worked out once per block */
 static float rnd1(engine_t *e) { u32 x = e->rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; e->rng = x; return (float)((s32)x >> 8) * (1.0f / 8388608.0f); }
-static int lraw(const engine_t *e, int t, int id) { const step_t *st = e->lfo[t].st; return st && st->lock[id] != LOCK_NONE ? st->lock[id] : e->pat->trk[t].param[id]; }
+static int lraw(const engine_t *e, int t, int id) { const step_t *st = e->lfo[t].st; return st && st->lock[id] != LOCK_NONE ? st->lock[id] : eng_trk(e, t)->param[id]; }
 static float lfo_wave(const lfo_t *l, int w, float p)
 {
     switch (w) {
@@ -78,7 +78,7 @@ static float lfo_wave(const lfo_t *l, int w, float p)
 enum { LT_FREE, LT_TRIG, LT_HOLD, LT_ONE };
 static void lfo_out(engine_t *e, int t)                 /* the value at its phase, into what the voices read */
 {
-    lfo_t *l = &e->lfo[t]; int eng = e->pat->trk[t].engine, mode = param_enum(eng, P_LTRIG, lraw(e, t, P_LTRIG));
+    lfo_t *l = &e->lfo[t]; int eng = eng_trk(e, t)->engine, mode = param_enum(eng, P_LTRIG, lraw(e, t, P_LTRIG));
     float p = l->ph + value(e, t, eng, P_LPHASE, lraw(e, t, P_LPHASE)); while (p >= 1.0f) p -= 1.0f;
     float x = mode == LT_HOLD ? l->held : lfo_wave(l, param_enum(eng, P_LWAVE, lraw(e, t, P_LWAVE)), mode == LT_ONE && l->ph >= 1.0f ? 0.99999f : p);
     x *= value(e, t, eng, P_LDEPTH, lraw(e, t, P_LDEPTH)) * l->fade;
@@ -86,7 +86,7 @@ static void lfo_out(engine_t *e, int t)                 /* the value at its phas
 }
 static void lfo_run(engine_t *e, int t, int n)
 {
-    lfo_t *l = &e->lfo[t]; const track_t *tr = &e->pat->trk[t]; int eng = tr->engine, mode, sy;
+    lfo_t *l = &e->lfo[t]; const track_t *tr = eng_trk(e, t); int eng = tr->engine, mode, sy;
     l->dest = lfo_dest(eng, param_enum(eng, P_LDEST, lraw(e, t, P_LDEST)));
     if (l->dest == LFO_NONE) { l->add = 0; l->pitch = 0.0f; return; }
     mode = param_enum(eng, P_LTRIG, lraw(e, t, P_LTRIG)); sy = param_enum(eng, P_LSYNC, lraw(e, t, P_LSYNC));
@@ -105,7 +105,7 @@ static void lfo_run(engine_t *e, int t, int n)
 }
 static void lfo_note(engine_t *e, int t, const step_t *st)      /* a note starts on the track */
 {
-    lfo_t *l = &e->lfo[t]; int eng = e->pat->trk[t].engine, mode;
+    lfo_t *l = &e->lfo[t]; int eng = eng_trk(e, t)->engine, mode;
     l->st = st; l->dest = lfo_dest(eng, param_enum(eng, P_LDEST, lraw(e, t, P_LDEST)));
     if (l->dest == LFO_NONE) { l->add = 0; l->pitch = 0.0f; return; }
     mode = param_enum(eng, P_LTRIG, lraw(e, t, P_LTRIG));
@@ -409,7 +409,7 @@ void eng_on(engine_t *e, int trk, int note, int pitch, int vel, int frame)
     hit[nhit].trk = (s8)trk; hit[nhit].note = (s16)note; hit[nhit].pitch = (s8)pitch; hit[nhit].vel = (u8)vel; hit[nhit].frame = (u8)frame; nhit++;
     if (e->rec && e->seq.running && e->pat == e->seq.pat) {
         int mic, st = seq_locate(&e->seq, trk, frame, e->quant, &mic);
-        step_add(&e->pat->trk[trk].step[st], pitch, vel, mic, 0);
+        step_add(&eng_trk(e, trk)->step[st], pitch, vel, mic, 0);
     }
 }
 DM_SLOW(eng_fx)
@@ -461,7 +461,7 @@ void eng_render(engine_t *e, float out[BUSES][DM_BLK])
     if (e->pat) for (int t = 0; t < DM_TRACKS; t++) lfo_run(e, t, DM_BLK);
     for (int i = 0; i < nhit; i++) if (e->pat) {
         note_t n; n.pitch = hit[i].pitch; n.vel = hit[i].vel; n.micro = 0; n.len = 0;
-        start(e, hit[i].trk, &e->pat->trk[hit[i].trk], 0, &n, hit[i].note, hit[i].frame, out);
+        start(e, hit[i].trk, eng_trk(e, hit[i].trk), 0, &n, hit[i].note, hit[i].frame, out);
     }
     nhit = 0;
     int k = seq_advance(&e->seq, DM_BLK, ev, 48);

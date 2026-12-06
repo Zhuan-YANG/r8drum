@@ -65,6 +65,8 @@ typedef struct {
     volatile int metro, metro_ph; float metro_lev; float mph, minc, menv;     /* metronome: on; to PHONES only; its level; the click that sounds */
     void (*note_out)(int trk, const note_t *n, int frame);   /* optional: sequencer notes that start in this block (MIDI out) */
 } engine_t;
+/* What track t plays and edits: its own line from another pattern (SPEC.md 3.7), else the pattern's */
+static inline track_t *eng_trk(const engine_t *e, int t) { return (track_t *)&(e->seq.tp[t] ? e->seq.tp[t] : e->pat)->trk[t]; }
 
 void eng_init(engine_t *e, u32 fs);
 void eng_fx(engine_t *e, float *mem);               /* FX_MEM floats for the effects; without it there are none */

@@ -322,6 +322,38 @@ int main(void)
     run(2756); ui_service(ms); a &= ui_pattern_now() == 1 && E.mute == 4; run(2756 * 2); ui_service(ms); a &= E.seq.running && ui_pattern_now() == 1; run(2756); ui_service(ms); lcd(0);
     CHECK("PLAY on the page plays the song from the row at the cursor, with its mutes, and stops at its end", a && !E.seq.running && !strcmp(ui_top, "END OF THE SONG"));
 
+    /* ---- a track that plays its line from another pattern (SPEC.md 3.7) */
+    fresh(); for (int i = 1; i < 64; i++) { pattern_clear(&PS[i]); kit_tracks(&PS[i]); } P.master = PS[1].master = PS[2].master = 16; step_add(&PS[2].trk[1].step[4], 0, 100, 0, 0);
+    dn(KEY_TRACK); lcd(0); a = strstr(ui_top, "SOURCE") != 0; up(KEY_TRACK); lcd(0); a &= !strstr(ui_top, "SOURCE"); press(KEY_TRACK); lcd(0); a &= strstr(ui_top, "SOURCE") != 0;
+    dn(KEY_TRACK); dn(KEY_RHYTHM); up(KEY_RHYTHM); up(KEY_TRACK); lcd(0); a &= strstr(ui_top, "SOURCE") != 0; dn(KEY_TRACK); ms += 600; up(KEY_TRACK); lcd(0); a &= strstr(ui_top, "SOURCE") != 0;
+    CHECK("TRACK opens the mixer on its release, not with RHYTHM, not when held long", a);
+    dn(KEY_MASTER); ui_pad(1, 90, ms); up(KEY_MASTER); dn(KEY_RHYTHM); lcd("scene"); a = strstr(ui_top, "ALL TRACKS") != 0; dn(KEY_TRACK); lcd(0); a &= strstr(ui_top, "T2 ONLY") != 0;
+    ui_pad(2, 90, ms); lcd("scene_track"); ui_lights(&L, ms); a &= L.pads == 1 << 2 || L.pads == ((1 << 2) | 1 << 2); up(KEY_RHYTHM); up(KEY_TRACK); ms += 2000; ui_service(ms); lcd("page_src");
+    a &= E.seq.tp[1] == &PS[2] && ui_pattern_now() == 0 && ui_pattern_edited() == 2 && strstr(ui_top, "T2<A3 SOURCE") != 0 && E.pat == &PS[0];
+    press(st(6)); a &= step_on(&PS[2].trk[1].step[6]) && !step_on(&P.trk[1].step[6]); ui_lights(&L, ms); a &= led(4) == 2;
+    CHECK("TRACK + RHYTHM + pad: the selected track plays and edits its line from that pattern, at once while stopped", a);
+    press(KEY_PLAY); run(300); ui_service(ms); a = 0; for (int i = 0; i < 2756; i++) { run(1); if (E.trigs[1] && !a) a = 1; }
+    dn(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(1, 90, ms); up(KEY_RHYTHM); up(KEY_TRACK); lcd(0); a = E.seq.tq[1] && E.seq.tp[1] == &PS[2] && !strcmp(ui_top, "NEXT: T2 FROM A2");
+    run(2756); ui_service(ms); a &= E.seq.tp[1] == &PS[1] && ui_pattern_edited() == 1 && ui_pattern_now() == 0;
+    dn(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(1, 90, ms); up(KEY_RHYTHM); up(KEY_TRACK); lcd(0); a &= !E.seq.tq[1] && !strcmp(ui_top, "T2 STAYS ON A2");
+    CHECK("playing: it waits for the end of the pattern; asking for what it plays changes nothing", a);
+    dn(KEY_RHYTHM); ui_pad(0, 90, ms); up(KEY_RHYTHM); lcd(0); a = !strcmp(ui_top, "NEXT: ALL TRACKS A1"); run(2756); ui_service(ms);
+    CHECK("RHYTHM + the pad of the pattern that plays: every track follows it again", a && E.seq.tp[1] == 0 && ui_pattern_edited() == 0);
+    dn(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(2, 90, ms); up(KEY_RHYTHM); up(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(1, 90, ms); up(KEY_RHYTHM); run(2756); ui_service(ms);
+    CHECK("a pattern asked for after a line takes every track along", ui_pattern_now() == 1 && E.seq.tp[1] == 0);
+    press(KEY_STOP); run(2); dn(KEY_RHYTHM); ui_pad(0, 90, ms); up(KEY_RHYTHM); dn(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(2, 90, ms); up(KEY_RHYTHM); up(KEY_TRACK);
+    dn(KEY_MASTER); press(KEY_RHYTHM); up(KEY_MASTER); press(KEY_SOFT1); dn(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(0, 90, ms); up(KEY_RHYTHM); up(KEY_TRACK); press(KEY_SOFT1);
+    const pj_state_t *S2 = ui_state(); a = S2->song[0].n >= 2 && S2->rsrc[0][0][1] == 3 && S2->rsrc[0][1][1] == 0 && E.seq.tp[1] == 0; press(KEY_UP); lcd("song_scene");
+    press(KEY_PLAY); run(2); ui_service(ms); a &= E.seq.running && E.seq.tp[1] == &PS[2] && ui_pattern_edited() == 2; run(2756); ui_service(ms); a &= E.seq.tp[1] == 0 && ui_pattern_edited() == 0;
+    CHECK("SONG: ADD keeps each track's pattern; the song plays its rows as scenes", a);
+    press(KEY_STOP); run(2); press(KEY_SOFT1 + 2); press(KEY_SOFT1 + 2); a = ui_state()->rsrc[0][0][1] == 0;
+    press(KEY_SOFT1); a &= ui_state()->rsrc[0][1][1] == 0; CHECK("DEL and ADD move the rows' sources with them", a);
+    dn(KEY_TRACK); dn(KEY_RHYTHM); ui_pad(2, 90, ms); up(KEY_RHYTHM); up(KEY_TRACK); press(KEY_SOFT1); a = ui_state()->src[1] == 3;
+    dn(KEY_RHYTHM); press(KEY_F4); up(KEY_RHYTHM); press(st(0)); b = step_on(&PS[2].trk[1].step[0]); dn(KEY_RHYTHM); press(KEY_F3); up(KEY_RHYTHM); a &= b && !step_on(&PS[2].trk[1].step[0]);
+    dn(KEY_RHYTHM); press(KEY_F1 + 1); up(KEY_RHYTHM); a &= step_on(&PS[2].trk[1].step[0]);
+    CHECK("checkpoint, back and undo take the line heard from another pattern along", a);
+    dn(KEY_RHYTHM); ui_pad(3, 90, ms); up(KEY_RHYTHM); CHECK("stopped: another pattern takes every track along", ui_pattern_now() == 3 && E.seq.tp[1] == 0 && ui_state()->src[1] == 0);
+
     fresh(); lcd(0); a = lcd(0); press(st(1)); b = lcd(0); CHECK("only changed rows are sent to the display", a == 0 && b == 0x80);
 
     srand(5); fresh(); for (int i = 0; i < 300000; i++) {                  /* anything, in any order */

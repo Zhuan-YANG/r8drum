@@ -29,6 +29,8 @@ static struct { int on, slot, side, phase; u32 at, n, crc, sum; } job;
 static u32 scan_at, scan_h, scan_last, changed, first; static int scan_pat = -1, dirty, failed; static u32 fail_t, seen_t, st_t; static int st_new;
 static int seen;                                        /* 0: look the file up again, 1: the card's place for it is known, 2: and it was checked a moment ago */
 static struct { int kind, pat, had; } und; static pattern_t und_p;      /* kind 1: a pattern, 2: a checkpoint (had: there was one) */
+static struct { s8 pat; u8 had, first; } und_s[DM_TRACKS]; static track_t und_t[DM_TRACKS];       /* with them, tracks heard from other patterns (pat -1: none) */
+static void no_tracks(void);
 
 /* ---- sums */
 static u32 tab[256];
@@ -103,7 +105,7 @@ void pj_close(void) { name[0] = 0; job.on = 0; dirty = failed = 0; scan_pat = -1
 void pj_init(pattern_t *pats, int n, pattern_t *ckpts, const pattern_t *blank, u32 *work)
 {
     P = pats; C = ckpts; BL = blank; W = work; H = (hdr_t *)(work + 65536 / 4); np = n > MAXP ? MAXP : n;
-    blank_sum = pat_hash(blank); und.kind = 0; seen = 0;
+    blank_sum = pat_hash(blank); und.kind = 0; no_tracks(); seen = 0;
     for (int i = 0; i < MAXP; i++) { ck[i] = 0; sum[i] = blank_sum; }
     for (int i = 0; i < SLOTS; i++) { gen[i] = 0; copy[i] = 0; }
     zero(&st_saved, sizeof st_saved); pj_close();
@@ -268,8 +270,7 @@ int pj_flush(int cur, const pj_state_t *st, u32 (*now_ms)(void))
     if (!name[0]) return PJ_NOFILE;
     if (!pio_ready()) return PJ_NOCARD;
     if (failed) { failed = 0; seen = 0; } else if (seen) seen = 1;
-    if (scan_pat >= 0 && scan_pat != cur) check_now(scan_pat);
-    if (!(job.on && job.slot == SLOT_P(cur) && pat_hash(&P[cur]) == job.sum)) check_now(cur);
+    for (int i = 0; i < np; i++) if (!(job.on && job.slot == SLOT_P(i) && pat_hash(&P[i]) == job.sum)) check_now(i);      /* tracks may have been edited in any of them */
     scan_pat = cur; scan_at = 0; scan_h = 2166136261u; dirty = 0;
     note_state(t0, st, 1);
     while ((job.on || any()) && !failed) {
@@ -282,14 +283,29 @@ int pj_flush(int cur, const pj_state_t *st, u32 (*now_ms)(void))
 }
 
 void pj_soon(void) { if (name[0]) check_now(scan_pat); }
-void pj_forget(void) { for (int i = 0; i < MAXP; i++) ck[i] = 0; und.kind = 0; }
+void pj_forget(void) { for (int i = 0; i < MAXP; i++) ck[i] = 0; und.kind = 0; no_tracks(); }
 
 /* ---- checkpoints and one step back */
-void pj_keep(int pat) { copy_pat(&und_p, &P[pat]); und.kind = 1; und.pat = pat; und.had = 1; }
+static void copy_trk(track_t *restrict d, const track_t *restrict s) { u32 *restrict a = (u32 *)d; const u32 *restrict b = (const u32 *)s; for (u32 i = 0; i < sizeof *d / 4; i++) a[i] = b[i]; }
+static void swap_trk(track_t *d, track_t *s) { u32 *a = (u32 *)d, *b = (u32 *)s; for (u32 i = 0; i < sizeof *d / 4; i++) { u32 x = a[i]; a[i] = b[i]; b[i] = x; } }
+static void no_tracks(void) { for (int t = 0; t < DM_TRACKS; t++) und_s[t].pat = -1; }
+static int other(int pat, const u8 *src, int t) { int o = src ? src[t] - 1 : -1; return o >= 0 && o < np && o != pat ? o : -1; }
+void pj_keep(int pat) { copy_pat(&und_p, &P[pat]); und.kind = 1; und.pat = pat; und.had = 1; no_tracks(); }
 void pj_checkpoint(int pat)
 {
-    copy_pat(&und_p, &C[pat]); und.kind = 2; und.pat = pat; und.had = ck[pat];
+    copy_pat(&und_p, &C[pat]); und.kind = 2; und.pat = pat; und.had = ck[pat]; no_tracks();
     copy_pat(&C[pat], &P[pat]); ck[pat] = 1; if (name[0]) want[SLOT_C(pat)] = 1;
+}
+void pj_checkpoint_heard(int pat, const u8 *src)
+{
+    pj_checkpoint(pat);
+    for (int t = 0; t < DM_TRACKS; t++) {
+        int o = other(pat, src, t); if (o < 0) continue;
+        int first = 1; for (int u = 0; u < t; u++) if (und_s[u].pat == o) first = 0;
+        und_s[t].pat = (s8)o; und_s[t].first = (u8)first; und_s[t].had = ck[o]; copy_trk(&und_t[t], &C[o].trk[t]);
+        if (!ck[o]) copy_pat(&C[o], &P[o]); else copy_trk(&C[o].trk[t], &P[o].trk[t]);     /* a new checkpoint is the whole pattern */
+        ck[o] = 1; if (name[0]) want[SLOT_C(o)] = 1;
+    }
 }
 const pattern_t *pj_ckpt(int pat) { return pat >= 0 && pat < np && ck[pat] ? &C[pat] : 0; }
 int pj_back(int pat)
@@ -298,12 +314,29 @@ int pj_back(int pat)
     pj_keep(pat); copy_pat(&P[pat], &C[pat]);
     return 1;
 }
+int pj_back_heard(int pat, const u8 *src)
+{
+    int n = ck[pat]; for (int t = 0; t < DM_TRACKS; t++) { int o = other(pat, src, t); n += o >= 0 && ck[o]; }
+    if (!n) return 0;
+    pj_keep(pat); if (ck[pat]) copy_pat(&P[pat], &C[pat]);
+    for (int t = 0; t < DM_TRACKS; t++) {
+        int o = other(pat, src, t); if (o < 0 || !ck[o]) continue;
+        und_s[t].pat = (s8)o; copy_trk(&und_t[t], &P[o].trk[t]); copy_trk(&P[o].trk[t], &C[o].trk[t]); check_now(o);
+    }
+    return n;
+}
 int pj_undo(int *pat)
 {
     if (!und.kind) return 0;
     u32 *a = (u32 *)(und.kind == 1 ? &P[und.pat] : &C[und.pat]), *b = (u32 *)&und_p;
     for (u32 i = 0; i < PW; i++) { u32 x = a[i]; a[i] = b[i]; b[i] = x; }
     if (und.kind == 2) { int h = ck[und.pat]; ck[und.pat] = (u8)und.had; und.had = h; if (name[0]) want[SLOT_C(und.pat)] = 1; }
+    for (int t = 0; t < DM_TRACKS; t++) {               /* and the tracks heard from other patterns */
+        int o = und_s[t].pat; if (o < 0) continue;
+        if (und.kind == 1) { swap_trk(&P[o].trk[t], &und_t[t]); check_now(o); continue; }
+        swap_trk(&C[o].trk[t], &und_t[t]); if (name[0]) want[SLOT_C(o)] = 1;
+        if (und_s[t].first) { u8 h = ck[o]; ck[o] = und_s[t].had; und_s[t].had = h; }       /* once for each pattern */
+    }
     *pat = und.pat;
     return und.kind;
 }

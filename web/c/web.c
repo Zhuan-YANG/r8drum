@@ -78,18 +78,18 @@ s32 *EXPORT(web_info)(void)
     info[INFO_POS] = E.seq.running && E.seq.now >= E.seq.start ? (s32)((E.seq.now - E.seq.start) >> 40) : -1;               /* steps since the pattern began its round */
     info[INFO_SINCE] = E.seq.running ? (s32)((E.seq.now - SEQ_ONE) >> 32) : -1;                                            /* 1/256 steps since PLAY */
     info[INFO_REC] = E.rec; info[INFO_FM] = info[INFO_THROWN] = 0;
-    for (int t = 0; t < DM_TRACKS; t++) { info[INFO_FM] |= (E.pat->trk[t].engine == ENG_FM) << t; info[INFO_THROWN] |= (E.thrown[t] != 0) << t; }       /* thrown: into an effect (EFFECT + pad) */
+    for (int t = 0; t < DM_TRACKS; t++) { info[INFO_FM] |= (eng_trk(&E, t)->engine == ENG_FM) << t; info[INFO_THROWN] |= (E.thrown[t] != 0) << t; }       /* thrown: into an effect (EFFECT + pad) */
     return info;
 }
 const char *EXPORT(web_project)(void) { return pj_name(); }
 const char *EXPORT(web_sample_name)(int i) { const char *n = i >= 0 && i < APP_NAMES && pool_has(i) ? pool_name(i) : 0; return n ? n : ""; }       /* the kit and what the project has loaded */
 const char *EXPORT(web_preset_name)(int i) { return i >= 0 && i < FM_PRESETS ? fm_preset_name[i] : ""; }
 int  EXPORT(web_presets)(void) { return FM_PRESETS; }
-void EXPORT(web_preset)(int trk, int n) { if (trk >= 0 && trk < DM_TRACKS && n >= 0 && n < FM_PRESETS) fm_preset(&E.pat->trk[trk], n); }       /* on the pattern shown */
+void EXPORT(web_preset)(int trk, int n) { if (trk >= 0 && trk < DM_TRACKS && n >= 0 && n < FM_PRESETS) fm_preset(eng_trk(&E, trk), n); }       /* on what is heard: the track's line may be in another pattern */
 void EXPORT(web_sample)(int trk, int slot)         /* the track plays this sample */
 {
     if (trk < 0 || trk >= DM_TRACKS || slot < 0 || slot >= APP_NAMES || !pool_has(slot)) return;
-    E.pat->trk[trk].engine = ENG_SAMPLE; params_default(E.pat->trk[trk].param, ENG_SAMPLE); E.pat->trk[trk].param[S_SAMPLE] = param_raw_enum(slot, SMP_SLOTS);
+    track_t *t = eng_trk(&E, trk); t->engine = ENG_SAMPLE; params_default(t->param, ENG_SAMPLE); t->param[S_SAMPLE] = param_raw_enum(slot, SMP_SLOTS);
 }
 /* The page's own way to give a track a sound: level, pan, sends, LFO and steps stay, RHYTHM + F2 takes it back. The locks of the source pages mean
    something else for another kind of sound, so they go with it, as in ui.c. */
@@ -97,7 +97,7 @@ void EXPORT(web_put)(int trk, int fm, int n, u32 ms)
 {
     char m[32], *d = m; const char *s; track_t *t; u16 def[DM_PARAMS]; u32 mute = (u32)E.mute;
     if (trk < 0 || trk >= DM_TRACKS || n < 0 || n >= (fm ? FM_PRESETS : APP_NAMES) || (!fm && !pool_has(n))) return;
-    t = &E.pat->trk[trk]; pj_keep(ui_pattern_now());
+    t = eng_trk(&E, trk); pj_keep(ui_pattern_edited());
     if (t->engine != (fm ? ENG_FM : ENG_SAMPLE)) for (int k = 0; k < DM_STEPS; k++) for (int i = 0; i < 16; i++) t->step[k].lock[i] = LOCK_NONE;
     if (fm) fm_preset(t, n);
     else {
@@ -108,8 +108,8 @@ void EXPORT(web_put)(int trk, int fm, int n, u32 ms)
     ui_pattern(); E.mute = mute;                                                         /* the faders have to pick up again; the mutes stay */
     *d++ = 'T'; *d++ = (char)('1' + trk); *d++ = ':'; *d++ = ' '; for (s = fm ? fm_preset_name[n] : pool_name(n); *s && d < m + 21; ) *d++ = *s++; *d = 0; ui_message(m, ms);
 }
-int  EXPORT(web_algo)(int trk) { const track_t *t = &E.pat->trk[trk & 7]; return t->engine == ENG_FM ? param_enum(ENG_FM, F_ALGO, t->param[F_ALGO]) : -1; }
-const char *EXPORT(web_text)(int trk, int id) { static char d[8]; const track_t *t = &E.pat->trk[trk & 7]; param_text(d, t->engine, id % DM_PARAMS, t->param[id % DM_PARAMS]); return d; }      /* a parameter as the display writes it */
+int  EXPORT(web_algo)(int trk) { const track_t *t = eng_trk(&E, trk & 7); return t->engine == ENG_FM ? param_enum(ENG_FM, F_ALGO, t->param[F_ALGO]) : -1; }
+const char *EXPORT(web_text)(int trk, int id) { static char d[8]; const track_t *t = eng_trk(&E, trk & 7); param_text(d, t->engine, id % DM_PARAMS, t->param[id % DM_PARAMS]); return d; }      /* a parameter as the display writes it */
 
 /* ---- project files, for the page that lists them: web_name is where the name goes */
 static char pname[PJ_NAME];
@@ -121,9 +121,9 @@ int  EXPORT(web_open)(u32 ms)                       /* that project takes the pl
     return ui_load(pname, ms);
 }
 void EXPORT(web_note)(int trk, int note, int pitch, int vel) { if (vel > 0) ctl_on(trk, note, pitch, vel); else ctl_off(trk, note); }
-int  EXPORT(web_param)(int trk, int id) { return E.pat->trk[trk & 7].param[id % DM_PARAMS]; }
-int  EXPORT(web_lock)(int trk, int step, int id) { return E.pat->trk[trk & 7].step[step & 63].lock[id % DM_PARAMS]; }          /* LOCK_NONE: none */
-int  EXPORT(web_trig)(int trk, int step) { return step_on(&E.pat->trk[trk & 7].step[step & 63]); }
+int  EXPORT(web_param)(int trk, int id) { return eng_trk(&E, trk & 7)->param[id % DM_PARAMS]; }             /* of what is heard */
+int  EXPORT(web_lock)(int trk, int step, int id) { return eng_trk(&E, trk & 7)->step[step & 63].lock[id % DM_PARAMS]; }          /* LOCK_NONE: none */
+int  EXPORT(web_trig)(int trk, int step) { return step_on(&eng_trk(&E, trk & 7)->step[step & 63]); }
 int  EXPORT(web_fx)(int id) { return id >= 0 && id < FX_N ? E.pat->fx[id] : 0; }
 u8  *EXPORT(web_where)(void) { static ui_where_t w; ui_where(&w); return (u8 *)&w; }       /* ui_where_t: page, mix, eff, eff_sound, keys, scale, bank, oct */
 

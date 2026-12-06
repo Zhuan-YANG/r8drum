@@ -2,7 +2,8 @@ piece 4 Trap
 about Trap at 140, felt at half the speed: the snare on beat three, an 808 bass that slides between its notes and is cut off by the kick, and hi-hats that stutter in rolls of two, three, six and eight, faster and slower, higher and lower.
 about Over it a bell melody in C minor and a low choir. You play the 808 yourself for four bars, and FILL turns the hats and the claps into a roll.
 
-pattern B5
+about Four patterns: B5 the beat, B6 a second part in F minor and G with hats in triplets, B7 the break, B8 the peak. Under the peak the hats borrow B6's triplet flow for four bars.
+pattern B5 | The beat: C minor and A flat, the bell, the 808 sliding, hats in rolls.
 tempo 140
 swing 50
 master 32
@@ -28,14 +29,14 @@ step 31 n=-5:100 PENV=+5 PDEC=220m                 # slides down from C to G
 
 track 3 Clap
 sample CLAP
-set LEVEL=114 REVRB=40 TUNE=-1
+set LEVEL=118 REVRB=40 TUNE=-1
 grid ........x.......
 step 16 n=0:60 cond=FILL rep=4 span=1 ramp=+80
 step 13 n=0:50 cond=FILL rep=3 span=2 ramp=+60
 
-track 4 Hats
-sample HH CLOSED
-set LEVEL=104 DEC=60m SUS=0 CHOKE=1 PAN=6R VEL=70
+track 4 Hats (a hat with a body, so that the rolls cut through)
+sample HH TIGHT
+set LEVEL=106 DEC=70m SUS=0 CHOKE=1 PAN=3R VEL=45
 len 32
 grid x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
 step 7 rep=2 span=1                                # a double
@@ -48,7 +49,7 @@ step 29 cond=1:2 rep=3 span=1
 
 track 5 Open hat
 sample HH OPEN
-set LEVEL=98 DEC=300m SUS=0 CHOKE=1 PAN=6R
+set LEVEL=104 DEC=300m SUS=0 CHOKE=1 PAN=6R
 len 32
 grid ..............x...........x.....
 
@@ -87,15 +88,124 @@ fx DLY.TIME=1/4T DLY.FB=40 DLY.HI=4k REV.DEC=2.6s REV.SIZE=75 REV.LEV=100
 fx CHO.SPD=0.25 CHO.DEP=50
 fx CMP.THR=-16 CMP.RAT=3 CMP.ATK=5m CMP.REL=150m CMP.KEY=MAIN
 
-song
+pattern B6 from B5 | The second part: F minor and G major, the darker turn of C minor; the 808 follows, the bell answers, the kick skips elsewhere and the hats flow in triplets.
+
+track 1
+clearsteps
+grid x......x..x.....x.........x..x..
+
+track 2 808 (F, G)
+clearsteps
+step 1 n=-7:120
+step 8 n=-7:84
+step 11 n=-7:110
+step 15 n=-4:100 PENV=-3 PDEC=160m                 # slides up into A flat
+step 17 n=-5:120
+step 24 n=-5:84
+step 27 n=-5:110
+step 31 n=-1:100 PENV=-4 PDEC=200m                 # slides up from G to B
+
+track 4 Hats in triplets
+clearsteps
+step 1 17 n=0:100 rep=3 span=4                    # triplet eighths over a beat
+step 5 7 9 11 15 21 23 n=0:100
+step 13 n=0:100 rep=3 span=2 TUNE=+2
+step 25 n=0:100 rep=6 span=4 ramp=+60
+step 29 n=0:100 rep=4 span=2 ramp=-40 TUNE=-2
+step 31 n=0:100 rep=2 span=1
+
+track 6 Bell (F minor, G)
+clearsteps
+step 1 n=8:96
+step 4 n=5:80
+step 7 n=0:84
+step 9 n=3:90
+step 11 n=5:86
+step 14 n=7:80
+step 17 n=11:96
+step 20 n=7:84
+step 23 n=2:80
+step 25 n=5:90
+step 27 n=8:84 cond=1:2
+step 27 n=11:84 cond=2:2
+step 30 n=7:80
+
+track 7 Choir (F minor, G major)
+clearsteps
+step 1 n=0:80:0:62 n=5:76:0:62 n=8:74:0:62            # F minor: C, F, A flat
+step 17 n=-1:80:0:62 n=2:76:0:62 n=7:74:0:62          # G major: B, D, G
+
+pattern B7 from B5 | The break: no kick, no hats; the bell slower and further away, the choir alone, and at the end the 808 falls an octave into the drop. FILL brings the clap and the rim roll.
+
+track 1
+clearsteps
+
+track 2
+clearsteps
+step 25 n=0:110 PENV=+12 PDEC=600m               # one long 808 that falls an octave
+
+track 3
+step 9 cond=FILL
+
+track 4
+clearsteps
+
+track 5
+clearsteps
+
+track 6 Bell, slower
+clearsteps
+set REVRB=60 DELAY=55
+step 1 n=7:90
+step 9 n=3:80
+step 17 n=8:90
+step 25 n=7:80
+
+track 7
+set LEVEL=94
+
+pattern B8 from B5 | The peak: the bell doubled an octave up, more rolls in the hats, an extra kick and more slides in the 808.
+
+track 1
+grid x.........x.....x......x..x...x.
+
+track 2 808 (more slides)
+step 21 n=-4:96
+step 29 n=-2:100 PENV=-2 PDEC=120m
+
+track 4
+step 5 rep=2 span=1 TUNE=-2
+step 19 rep=3 span=2 ramp=+40 TUNE=+3
+
+track 6 Bell, doubled
+clearsteps
+step 1 n=7:96 n=19:70
+step 4 n=3:80 n=15:58
+step 7 n=0:84 n=12:62
+step 9 n=2:90 n=14:66
+step 11 n=3:86 n=15:62
+step 14 n=-2:80 n=10:58
+step 17 n=7:96 n=19:70
+step 20 n=8:84 n=20:62
+step 23 n=7:80 n=19:58
+step 25 n=3:90 n=15:66
+step 27 n=2:84 n=14:62 cond=1:2
+step 27 n=5:84 n=17:62 cond=2:2
+step 30 n=0:80 n=12:58
+
+song                                             # rows of two bars
 row B5 4 1,2,3,4,5,8
 row B5 2 1,2,3,5,8
 row B5 2 1,2,5,8
-row B5 8 8
-row B5 2 1,2,3,4,5,8
-row B5 8 8
-row B5 2 1,2,5,6,7,8
-row B5 2 1,2,3,4,5,6,7,8
+row B5 4 8
+row B6 4 8
+row B5 4 8
+row B7 2 8
+row B8 4 8
+row B8 2 8 src=4:B6
+row B8 2 8
+row B5 2 6,7,8
+row B5 2 3,4,5,6,7,8
 
 score
 1 mute 1,2,3,4,5,8 | Before PLAY: only the bell and the choir.
@@ -103,8 +213,11 @@ score
 9 mute 4 | The hats, stuttering: every roll is one step with a repeat.
 13 mute 3 | The clap, on beat three: the beat feels half as fast as the tempo.
 17 mute 1,2,5 | Kick and 808. The 808 slides into some of its notes, and the kick cuts its tail.
+23:2 pattern B6 | Ask for B6 now; it comes at bar 25, after the FILL.
 23:4 fill 25 | FILL: the claps double, a rim roll comes in.
+25 say | B6: F minor and G major. The 808 follows, the bell answers, the kick skips elsewhere, and the hats flow in triplets.
 27:4 fill 29 | Again.
+31:4 pattern B5 | Back to B5 at bar 33.
 32:3 keys 2 MINOR | Get ready: the pads become the 808, C minor. Pad 1 is C.
 32:4 mute 2 | Mute the 808 pattern: from the next bar the 808 is yours for four bars.
 33 hit 1 120 6
@@ -125,12 +238,14 @@ score
 36:4 hit 3 90 4
 37 keys off
 37:2 mute 2 | The 808 pattern back.
-41 mute 1,2,3,4,5 | Break: only the bell and the choir.
-44:4 stop | Stop on the last beat: a beat of silence ...
-44:4:3 mute 1,2,3,4,5 | ... unmute while it is stopped ...
-45 play | ... and PLAY on the one: everything at once, from the top of the pattern.
-55:4 fill 57 | FILL.
-63:4 fill 65 | FILL.
+40:2 pattern B7 | The break, from bar 41: no kick, no hats, the bell slower and further away, the choir alone.
+43:2 pattern B8 | Ask for the peak now: it comes at bar 45 ...
+43:4 fill 45 | ... and FILL rolls into it, while the 808 falls an octave.
+45 say | B8, the peak: the bell doubled an octave up, more rolls, an extra kick, more slides.
+52:4 line 4 B6 | Only the hats change: from bar 53 they play their line from B6, the triplet flow, under the peak.
+56:4 line 4 B8 | And back to the peak's own hats at bar 57.
+59:2 pattern B5 | Ask for B5: it comes at bar 61, after the FILL.
+59:4 fill 61 | FILL.
 65 mute 6,7 | Bell and choir leave.
 69 mute 3,4,5 | Only kick and 808.
 72:4 stop

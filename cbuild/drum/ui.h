@@ -27,6 +27,7 @@ int  ui_load(const char *project, u32 ms);                            /* from th
 void ui_progress(int percent);                                        /* what the display says while that lasts */
 extern void (*ui_progress_hook)(int percent);                         /* called meanwhile */
 int  ui_pattern_now(void);                                            /* 0-63 */
+int  ui_pattern_edited(void);                                         /* the pattern the selected track's line is in: the one saving watches */
 void ui_pattern(void);                                                /* the pattern was replaced: nothing held, nothing muted, faders to pick up again */
 void ui_key(int id, int down, u32 ms);                                /* ms: any running millisecond count */
 void ui_pad(int pad, int vel, u32 ms);                                /* 0-7; vel 0 = release (the sound is started elsewhere) */

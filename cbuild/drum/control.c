@@ -2,7 +2,7 @@
 #include "dmath.h"
 
 enum { C_ON, C_OFF, C_PLAY, C_STOP, C_CONT, C_TEMPO, C_SILENCE, C_TICK, C_START, C_SPP, C_SONG };
-static struct { const pattern_t *pats; const song_row_t *rows; int n, loop; } song;
+static struct { const pattern_t *pats; const song_row_t *rows; const u8 (*src)[DM_TRACKS]; int n, loop; } song;
 #define QN 256
 static volatile struct { u32 w, t; } q[QN];         /* w: op, a, b, c as bytes; t: an argument */
 static volatile u32 qw, qr;
@@ -24,7 +24,7 @@ static void put(int op, int a, int b, int c, u32 t)
 void ctl_on(int trk, int note, int pitch, int vel) { put(C_ON, trk, note, pitch, (u32)vel); }
 void ctl_off(int trk, int note) { put(C_OFF, trk, note, 0, 0); }
 void ctl_play(void) { put(C_PLAY, 0, 0, 0, 0); }
-void ctl_song(const pattern_t *pats, const song_row_t *rows, int n, int loop, int from) { song.pats = pats; song.rows = rows; song.n = n; song.loop = loop; put(C_SONG, from, 0, 0, 0); }
+void ctl_song(const pattern_t *pats, const song_row_t *rows, const u8 (*src)[DM_TRACKS], int n, int loop, int from) { song.pats = pats; song.rows = rows; song.src = src; song.n = n; song.loop = loop; put(C_SONG, from, 0, 0, 0); }
 void ctl_stop(void) { put(C_STOP, 0, 0, 0, 0); }
 void ctl_continue(void) { put(C_CONT, 0, 0, 0, 0); }
 void ctl_tempo(u32 bpm10) { put(C_TEMPO, 0, 0, 0, bpm10 < 300 ? 300 : bpm10 > 3000 ? 3000 : bpm10); }
@@ -68,7 +68,7 @@ void ctl_midi_in(u32 p)
         if (kind == 0x90 && d2) put(C_ON, trk, d1, pitch, (u32)d2); else put(C_OFF, trk, d1, 0, 0);
     }
     if (kind == 0xB0 && ch < DM_TRACKS) {
-        if (d1 >= 16 && d1 < 16 + DM_PARAMS && ctl_cfg.cc_in && E->pat) E->pat->trk[trk].param[d1 - 16] = (u16)FADER_RAW(d2);
+        if (d1 >= 16 && d1 < 16 + DM_PARAMS && ctl_cfg.cc_in && E->pat) eng_trk(E, trk)->param[d1 - 16] = (u16)FADER_RAW(d2);
         if (d1 == 120) put(C_SILENCE, trk, 0, 0, 0);
         if (d1 == 123) for (int n = 0; n < DM_VOICES; n++) { int k = E->v[n].note; if (E->v[n].stage != V_OFF && E->v[n].trk == trk && k >= 0) put(C_OFF, trk, k, 0, 0); }
     }
@@ -208,7 +208,7 @@ void ctl_block(void)
         case C_ON: eng_on(E, a, b, c, (int)t, 0); break;
         case C_OFF: eng_off(E, a, b); break;
         case C_PLAY: play(); break;
-        case C_SONG: if (E->pat) { seq_song(&E->seq, song.pats, song.rows, song.n, song.loop, a); last_tick = (u32)((E->seq.now * 6) >> 40) - 1; if (ctl_cfg.clk_out && !ctl_cfg.clk_in) out(15, 0xFA, 0, 0); } break;
+        case C_SONG: if (E->pat) { seq_song(&E->seq, song.pats, song.rows, song.src, song.n, song.loop, a); last_tick = (u32)((E->seq.now * 6) >> 40) - 1; if (ctl_cfg.clk_out && !ctl_cfg.clk_in) out(15, 0xFA, 0, 0); } break;
         case C_STOP:
             if (E->seq.running) { seq_stop(&E->seq); offs_run(1); if (ctl_cfg.clk_out && !ctl_cfg.clk_in) out(15, 0xFC, 0, 0); } else if (!a) eng_silence(E, -1);
             if (s.armed) s.armed = 0;

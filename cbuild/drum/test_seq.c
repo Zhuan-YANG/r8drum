@@ -179,13 +179,48 @@ int main(void)
         fresh(); pattern_set_tempo(&Q, 600); P.master = Q.master = 8; seq_play(&S, &P); run((long)(s * 3), DM_BLK); seq_queue(&S, &Q); run((long)(s * 4.7), DM_BLK); seq_stop(&S);
         CHECK("stopped half a step before the change: the tempo stays", S.bpm10 == 1200 && !S.tempo_due);
     }
+    /* ---- a track that plays its line from another pattern (SPEC.md 3.7) */
+    {
+        static pattern_t pp[3];
+        for (int i = 0; i < 3; i++) { pattern_clear(&pp[i]); pp[i].master = 16; }
+        put(&pp[0], 0, 0); put(&pp[0], 1, 0);           /* A1: tracks 1 and 2 on step 1 */
+        put(&pp[1], 1, 8); pp[1].trk[1].len = 12;       /* A2: track 2 on step 9, 12 steps long */
+        put(&pp[2], 1, 4);                              /* A3: track 2 on step 5 */
+        fresh(); seq_track(&S, 1, &pp[1]); seq_play(&S, &pp[0]); run((long)(s * 16), DM_BLK);
+        ok = count(0) == 1 && count(1) == 1; for (int i = 0; i < nh; i++) if (H[i].trk == 1) ok &= near_(H[i].f, 8 * s) && H[i].st == &pp[1].trk[1].step[8];
+                CHECK("stopped: a track takes its line from another pattern at once, its steps and its length", ok && seq_step(&S, 1) == 11 && S.tp[1] == &pp[1] && S.tp[0] == 0);
+        nh = 0; seq_track(&S, 1, &pp[2]); run((long)(s * 3), DM_BLK); ok = S.tp[1] == &pp[1] && S.tq[1]; run((long)(s * 18), DM_BLK);      /* asked at step 19 of 37 */
+        int f5 = 0, c1 = 0; for (int i = 0; i < nh; i++) if (H[i].trk == 1) { c1++; f5 = near_(H[i].f, (32 + 4) * s); }
+        CHECK("playing: it changes at the end of the master length, the others go on", ok && f5 && c1 == 2 && S.tp[1] == &pp[2] && !S.tq[1] && S.pat == &pp[0] && count(0) == 2);
+        seq_track(&S, 1, &pp[0]); run((long)(s * 16), DM_BLK);
+        CHECK("asking for the main pattern: the track follows it again", S.tp[1] == 0);
+        seq_track(&S, 1, &pp[2]); run((long)(s * 16), DM_BLK); seq_queue(&S, &pp[1]); run((long)(s * 16), DM_BLK);
+        CHECK("a pattern change takes every track along", S.pat == &pp[1] && S.tp[1] == 0);
+        seq_queue(&S, &pp[0]); seq_track(&S, 1, &pp[2]); run((long)(s * 16), DM_BLK);
+        CHECK("a pattern and a line asked for at once: both at the same boundary", S.pat == &pp[0] && S.tp[1] == &pp[2]);
+        seq_track(&S, 1, 0); seq_queue(&S, &pp[1]); run((long)(s * 16), DM_BLK);
+        CHECK("the last of the two wins: a pattern asked for after a line takes it along", S.pat == &pp[1] && S.tp[1] == 0);
+        seq_track(&S, 1, &pp[2]); seq_stop(&S); seq_play(&S, &pp[0]);
+        CHECK("STOP forgets a queued line, as a queued pattern; PLAY keeps the lines", S.tp[1] == 0 && !S.tq[1]);
+        fresh(); pp[0].master = 0; seq_play(&S, &pp[0]); run((long)(s * 5), DM_BLK); seq_track(&S, 1, &pp[2]); run((long)(s * 12), DM_BLK);
+        CHECK("with INF the line changes at the next 16 steps", S.tp[1] == &pp[2]);
+        pp[0].master = 16;
+        song_row_t r[2] = { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } }; u8 src[2][DM_TRACKS] = { { 0, 2 }, { 0, 0, 0, 0, 0, 0, 0, 3 } };
+        put(&pp[2], 7, 2);
+        fresh(); seq_song(&S, pp, r, src, 2, 0, 0); int a1 = S.tp[1] == &pp[1]; run((long)(s * 19), DM_BLK);
+        ok = a1 && S.tp[1] == 0 && S.tp[7] == &pp[2];
+        int t7 = 0; for (int i = 0; i < nh; i++) if (H[i].trk == 7) t7 = near_(H[i].f, 18 * s);
+        CHECK("a song row is a scene: each track's pattern, the others follow the row's", ok && t7);
+        int c = nh; fresh(); seq_song(&S, pp, r, 0, 2, 0, 0); run((long)(s * 32), DM_BLK);
+        CHECK("a song without sources plays every track from its row's pattern", S.tp[1] == 0 && S.tp[7] == 0 && c > 0 && count(7) == 0);
+    }
     /* ---- songs */
     {
         static pattern_t pp[3]; song_row_t r[3] = { { 0, 2, 0, 0 }, { 1, 1, 0x04, 0 }, { 2, 3, 0, 0 } };
         for (int i = 0; i < 3; i++) { pattern_clear(&pp[i]); pp[i].master = 16; put(&pp[i], i, 0); }
         pp[2].master = 0;                               /* INF: counted in 16 steps, the tracks run on */
         pp[2].trk[2].len = 12; put(&pp[2], 3, 11);
-        fresh(); seq_song(&S, pp, r, 3, 0, 0);
+        fresh(); seq_song(&S, pp, r, 0, 3, 0, 0);
         long mute_f = -1; u32 mask = 0; seq_ev e[64];
         for (T = 0; T < (long)(s * 16 * 7); T += DM_BLK) {
             int k = seq_advance(&S, DM_BLK, e, 64);
@@ -198,7 +233,7 @@ int main(void)
         CHECK("a song plays its rows in order, each as often as it says", ok && count(2) == 4 && c3 == 3);          /* INF: track 3 (12 steps) is not set back after 16 */
         CHECK("a row's mutes come with its first step, to the block", mask == 0x04 && mute_f >= (long)(32 * s) - DM_BLK && mute_f <= (long)(32 * s));
         CHECK("after the last row it stops by itself", !S.running && S.ended && !S.song && H[nh - 1].f < (long)(s * 16 * 6));
-        fresh(); r[2].times = 1; seq_song(&S, pp, r, 3, 1, 1); run((long)(s * 16 * 4), DM_BLK);
+        fresh(); r[2].times = 1; seq_song(&S, pp, r, 0, 3, 1, 1); run((long)(s * 16 * 4), DM_BLK);
         ok = 0; for (int i = 0; i < nh; i++) if (H[i].trk == 0 && near_(H[i].f, 32 * s)) ok = 1;
         CHECK("LOOP: after the last row the first one again; PLAY from any row", ok && H[0].trk == 1 && S.running && S.song);
         seq_queue(&S, &pp[2]); run((long)(s * 16 * 8), DM_BLK);

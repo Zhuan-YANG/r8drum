@@ -6,7 +6,7 @@ export const KEY = { EFFECT: 0x01, TOOL: 0x03, PROJECT: 0x04, ON1: 0x00, RHYTHM:
   ENTER: 0x18, MASTER: 0x1D, STOP: 0x20, PLAY: 0x21, SOFT1: 0x23, REPEAT: 0x27, TEMPO: 0x28, ST: k => k < 4 ? 0x0F + k : 0x15 + k };
 export const PG = { SRC1: 0, SRC2: 1, FLT: 2, AMP: 3, FX: 4, LFO: 5, STEP: 6, SET: 7, PROJ: 8, EFF: 9, SMP: 10, SONG: 11 };      // params.h, ui.h
 const I = { PLAYING: 0, BPM10: 1, PATTERN: 2, MUTE: 7, SINCE: 13, N: 14 };                 // c/web.h
-export const ACTS = ['play', 'stop', 'mute', 'fill', 'throw', 'ride', 'tempo', 'hit', 'keys', 'keep', 'back', 'undo', 'clear', 'metro', 'pattern', 'say', 'end'];
+export const ACTS = ['play', 'stop', 'mute', 'fill', 'throw', 'ride', 'tempo', 'hit', 'keys', 'keep', 'back', 'undo', 'clear', 'metro', 'pattern', 'line', 'say', 'end'];
 const BLK = 32, ONE = 256;                                  // frames a block; score time is in 1/256 steps
 
 // The velocity a pad gives for a strike, as ctl_pad with the panel's usual response (PAD_MID); here the other way round
@@ -55,6 +55,14 @@ export class Performer {
   pattern(n) {                                              // RHYTHM, the bank's step key if another, the pad
     this.key(KEY.RHYTHM, 1); if (this.where().bank !== n >> 3) this.tap(KEY.ST(n >> 3)); this.hit(n & 7); this.key(KEY.RHYTHM, 0);
   }
+  line(t, n) {                                              // the track's line from pattern n (D39): the track selected, then TRACK + RHYTHM + its pad.
+    this.finish(r => r.track !== t); this.track(t); this.key(KEY.TRACK, 1);                  // RHYTHM coming while TRACK is down keeps the mixer shut
+    this.key(KEY.RHYTHM, 1); if (this.where().bank !== n >> 3) this.tap(KEY.ST(n >> 3)); this.hit(n & 7); this.key(KEY.RHYTHM, 0); this.key(KEY.TRACK, 0);
+  }
+
+  // A ride still going when the panel has to go elsewhere is finished first, at once, as a hand would push the fader home before it leaves:
+  // on another page the same fader would change something else
+  finish(which = () => true) { this.rides = this.rides.filter(r => { if (!which(r)) return true; this.fader(r.f, r.to); return false; }); }
 
   // ---- a piece: the cues become actions at score times
   start(piece, ms = 0) {
@@ -65,7 +73,8 @@ export class Performer {
     if (this.info(I.PATTERN) !== piece.index) this.pattern(piece.index);
     this.key(KEY.RHYTHM, 1); this.tap(KEY.F3); this.key(KEY.RHYTHM, 0);                  // back to its checkpoint: the piece as it was made
     this.fix();
-    const a = []; piece.cues.forEach((c, i) => { for (const [t, f] of this.actions(c)) a.push({ t, f, i }); });
+    const a = []; let run = false;                          // whether the music plays when a cue comes: a pattern chosen while stopped is there at once
+    piece.cues.forEach((c, i) => { for (const [t, f] of this.actions(c, !run)) a.push({ t, f, i }); if (c.act === 'play') run = true; else if (c.act === 'stop') run = false; });
     this.todo = a.sort((p, q) => p.t - q.t || p.i - q.i); this.T = 0; this.base = 0; this.over = false;
   }
   stop() {
@@ -75,8 +84,8 @@ export class Performer {
     this.held?.clear(); this.pads?.clear(); this.piece = null;
   }
   fix() { const d = this.info(I.MUTE) ^ this.want; if (d) { this.key(KEY.REPEAT, 1); for (let p = 0; p < 8; p++) if (d >> p & 1) this.hit(p); this.key(KEY.REPEAT, 0); } }     // MUTE + pads
-  actions(c) {
-    const C = c.at * ONE, U = c.until * ONE, k = KEY;
+  actions(c, stopped) {
+    const C = c.at * ONE, U = c.until * ONE, k = KEY, early = stopped ? C : C - 2 * ONE;     // early: a change for the next boundary is made before it; stopped, after STOP
     switch (c.act) {
       case 'play': return [[C, () => { this.tap(k.PLAY); this.base = C; }]];
       case 'stop': return [[C, () => this.tap(k.STOP)]];
@@ -84,17 +93,19 @@ export class Performer {
       case 'fill': return [[C - 4, () => this.key(k.F1, 1)], [U - 4, () => this.key(k.F1, 0)]];
       case 'throw': {                                       // another effect is chosen only if needed: that shows its page, which a ride would lose
         let shown = false;
-        return [[C - 64, () => { this.key(k.EFFECT, 1); const w = this.where(); if (w.send !== c.a) { shown = !w.inEff; this.tap(k.SOFT1 + c.a); } this.pad(c.track, 100); }],
+        return [[C - 64, () => {                        // an effect's ride is finished before, since faders do nothing while EFFECT is held
+                  if (this.where().send !== c.a) this.finish(r => r.track < 0);
+                  this.key(k.EFFECT, 1); const w = this.where(); if (w.send !== c.a) { shown = !w.inEff; this.tap(k.SOFT1 + c.a); } this.pad(c.track, 100); }],
                 [U, () => { this.pad(c.track, 0); this.key(k.EFFECT, 0); if (shown && this.where().inEff) this.tap(k.EFFECT); }]];
       }
       case 'ride': {
         const f = c.fader - 1, from = c.b / 129, to = c.c / 129;
         return [[C - 64, () => {                        // a ride that is ending gives the fader up
-                  for (const r of this.rides) this.fader(r.f, r.to); this.rides = [];
+                  this.finish();
                   if (c.track < 0) this.effect(c.eff); else if (c.page < 0) this.mixer(); else { this.leave(); this.track(c.track); this.page(c.page); } }],
                 [C, () => {                             // the fader is taken where the value is, then to where the ride begins
                   const now = c.track < 0 ? this.x.web_fx(c.a) : this.x.web_param(c.track, c.a); this.fader(f, now / 129); this.fader(f, from);
-                  this.rides.push({ f, from, to, C, U });
+                  this.rides.push({ f, from, to, C, U, track: c.track });
                 }]];
       }
       case 'tempo': return [[C - 32, () => {
@@ -109,7 +120,8 @@ export class Performer {
       case 'keep': case 'back': case 'undo': return [[C - 16, () => { this.key(k.RHYTHM, 1); this.tap({ keep: k.F4, back: k.F3, undo: k.F2 }[c.act]); this.key(k.RHYTHM, 0); }]];
       case 'clear': return [[C - 16, () => { this.key(k.MASTER, 1); this.hit(c.track); this.tap(k.PLAY); this.key(k.MASTER, 0); }]];
       case 'metro': return [[C - 8, () => { this.x.web_metro_phones(1); this.metro = 1; this.key(k.MASTER, 1); this.tap(k.TEMPO); this.key(k.MASTER, 0); }]];
-      case 'pattern': return [[C - 2 * ONE, () => this.pattern(c.a)]];
+      case 'pattern': return [[early, () => this.pattern(c.a)]];
+      case 'line': return [[early, () => this.line(c.track, c.a)]];                // from the same boundary as a pattern
       case 'end': return [[C, () => { this.over = true; }]];
       default: return [];                                   // say: words only
     }

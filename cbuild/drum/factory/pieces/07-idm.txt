@@ -1,15 +1,16 @@
 piece 7 IDM
-about IDM at 100 in D: eight loops of different lengths, 13, 11, 7, 5, 9, 16, 64 and 3 steps, and a master length of INF, so that they never line up again. Steps decide by chance whether they play, and others follow those decisions, on their own track or on the track before.
-about Flams of four notes, glitches that fall away in half a step, samples played backwards, a notch filter that lands somewhere else with every note. You keep a checkpoint, break the pattern on purpose, and bring it back.
+about Cold IDM at 100 in D minor: loops of 13, 11, 7, 5, 9 and 3 steps over two lines of 64, and a master length of INF, so that they never line up again. Steps decide by chance whether they play, and others follow those decisions, on their own track or on the track before.
+about Flams of four notes, glitches that fall away in half a step, samples played backwards, a notch filter that lands somewhere else with every note. Everything is kept cold and far apart: a struck pipe instead of a melody, clicks of noise, a bass that is almost a sine and holds each note for two bars, the E-piano dark and far away in a large, dull room. You keep a checkpoint, break the pattern on purpose, and bring it back.
 
-pattern D1
+about Four patterns: D1 and D2 are two states of the same machine, D3 almost nothing but the street, D4 the drums at their densest with only the bass under them. D1 turns into D2 one track at a time: the bass, the keys, the hats, the kick, the snare.
+pattern D1 | The first state: loops of 13, 11, 7, 5, 9 and 3 steps over two lines of 64; D minor 7 and B flat minor 7.
 tempo 100
 swing 53
 master INF
 
 track 1 Kick (13)
 sample BD BREAK
-set LEVEL=108 DRIVE=20
+set LEVEL=105 DRIVE=40 PENV=+5 PDEC=25m     # driven, with a knock of pitch at its start
 len 13
 grid x..x....x.x..
 step 4 prob=60
@@ -17,7 +18,7 @@ step 11 n=0:80 cond=PRE                          # only when step 4 played
 
 track 2 Snare (11)
 sample SD TIGHT
-set LEVEL=108 REVRB=20 PAN=6L
+set LEVEL=105 REVRB=40 PAN=6L DRIVE=35 TUNE=-1 TYPE=LP12 CUTOF=8k     # crunchier, and without the brittle top
 len 11
 step 3 n=0:110
 step 6 n=0:70 prob=50
@@ -27,12 +28,11 @@ step 10 n=0:90 rep=6 span=1/2 ramp=-80           # a glitch that falls away in h
 
 track 3 Hats (7)
 sample HH CLOSED
-set LEVEL=120 DEC=80m SUS=0 PAN=18R JITTR=35 VEL=50
+set LEVEL=116 DEC=45m SUS=0 PAN=18R JITTR=35 VEL=50 TYPE=HP CUTOF=3k     # thin and short
 len 7
 step 1 n=0:96 n=0:56:+18 n=0:40:+36 n=0:28:+54  # a flam of four
 step 3 n=0:70
-step 4 n=0:50 prob=70
-step 6 n=0:80 rep=3 span=1/2 ramp=+60 TUNE=+5
+step 6 n=0:80 rep=3 span=1/2 ramp=-60
 
 track 4 Glitch (5)
 sample GLITCH
@@ -43,59 +43,193 @@ step 1 n=0:100 prob=80
 step 3 n=0:80 prob=60 MODE=<ONE BITS=80 SRR=70  # backwards, with fewer bits and a lower rate
 step 4 n=-5:70 prob=40 START=40
 
-track 5 Clang (9)
-fm CLANG
-set LEVEL=104 DEC=300m SUS=0 PAN=25R DELAY=40 REVRB=30
+track 5 Pipe (9)
+engine fm                                        # a struck pipe: partials that are no harmonics, a high-pass, a long room
+set ALGO=4 RATC=1 RATA=1.41 RATB=2.76 DETUN=12 FDBK=15 LEVA=55 LEVB=35 A.DEC=300m A.END=10 B.DEC=80m B.END=0
+set TYPE=HP CUTOF=500 DEC=450m SUS=0 REL=200m LEVEL=100 PAN=25R DELAY=35 REVRB=55
 len 9
 step 1 n=2:90 cond=NEI                           # when the glitch's last chance step played
-step 4 n=9:70 prob=50
-step 6 n=14:80 cond=NEI
-step 8 n=5:60 cond=!NEI
+step 4 n=2:56 prob=50
+step 8 n=-4:70 cond=!NEI                         # a tritone below, when it did not
 
-track 6 Bass (16)
-fm BASS HARD
-set LEVEL=104 CUTOF=700 RESO=35 ENV=+3 F.DEC=120m
-step 1 n=-10:110:0:6
-step 4 n=-10:90:0:3
-step 7 n=-3:100:0:5
-step 11 n=-7:96:0:4
-step 14 n=-5:90:0:4 cond=!NEI                    # when the clang's last chance step did not play
-
-track 7 Voices (64)
-sample VOX AH
-set MODE=GATE ATK=400m REL=900m SRC.FADE=5 VCE=POLY TYPE=LP12 CUTOF=1.8k LEVEL=104 REVRB=55 CHORS=40
+track 6 Bass (64)
+engine fm                                        # almost a sine: one modulator an octave up adds a little body at the start, then fades
+set ALGO=1 RATC=0.5 RATA=1 RATB=1 DETUN=0 FDBK=0 LEVA=16 LEVB=0 A.DEC=400m A.END=20 PENV=0
+set TYPE=LP24 CUTOF=350 RESO=0 ENV=0 ATK=8m DEC=1s SUS=100 REL=250m VCE=MONO DRIVE=12 BITS=0 LEVEL=84
 len 64
-step 1 n=5:76:0:124 n=9:72:0:124 n=12:70:0:124 n=16:68:0:124       # D minor 9, without its root
-step 33 n=-2:76:0:124 n=2:72:0:124 n=5:70:0:124 n=9:68:0:124       # B flat major 7
+step 1 n=-10:110:0:100                           # D, held for two bars
+step 29 n=-10:60:0:6 prob=50                     # sometimes once more, quietly
+step 33 n=-14:110:0:100                          # B flat
+step 61 n=-14:60:0:6 prob=50
 
-track 8 Ticks (3)
-sample WOOD
-set LEVEL=116 TYPE=HP CUTOF=1.2k PAN=30L
+track 7 Keys (64)
+sample EP CHORD
+set VCE=POLY TYPE=LP12 CUTOF=1.1k LEVEL=118 REVRB=70 DELAY=12 BITS=15     # a minor seventh chord of the E-piano, made by R8DRUM itself, dark and far away
+len 64
+step 1 n=0:120 TUNE=-2                           # D minor 7
+step 19 n=0:100 TUNE=-6 MODE=<ONE                # B flat minor 7 backwards: it swells into ...
+step 33 n=0:120 TUNE=-6                          # ... B flat minor 7
+step 46 n=0:100 TUNE=-2 MODE=<ONE                # D minor 7 backwards, into the next round
+
+track 8 Clicks (3)
+sample NOISE
+set TYPE=BP CUTOF=5k RESO=20 DEC=18m SUS=0 LEVEL=127 PAN=30L
 len 3
-step 1 n=0:70 prob=70
-step 2 n=7:40 prob=30 TUNE=+7
+step 1 n=0:80 prob=70
+step 2 n=0:44 prob=30
 
-fx DLY.TIME=1/16. DLY.FB=50 DLY.MODE=PINGPONG REV.DEC=3s REV.SIZE=70 REV.LEV=100 CHO.SPD=0.5 CHO.DEP=45
+fx DLY.TIME=1/16. DLY.FB=50 DLY.MODE=PINGPONG DLY.HI=4k DLY.LO=400 DLY.REV=30
+fx REV.DEC=5s REV.SIZE=90 REV.PRE=30m REV.HI=35 REV.LO=300 REV.MOD=10 REV.LEV=100
 fx CMP.THR=-16 CMP.RAT=3 CMP.ATK=5m CMP.REL=150m CMP.KEY=MAIN
+
+pattern D2 from D1 | The second state: the short loops get new lengths, 10, 9, 6, 7, 11 and 4, and the harmony moves: the bass to B flat and F, the keys A minor 7 over B flat, a B flat major 7 with a sharp eleventh, and C minor 7 over F.
+
+track 1 Kick (10)
+len 10
+clearsteps
+grid x...x..x..
+step 5 n=0:80 prob=60
+step 8 n=0:90 cond=PRE                           # only when step 5 played
+
+track 2 Snare (9)
+len 9
+clearsteps
+step 4 n=0:110 n=0:50:+40                        # a flam of two
+step 7 n=0:60 prob=50
+step 9 n=0:84 rep=4 span=1/2 ramp=+60            # a glitch that rises
+
+track 3 Hats (6)
+len 6
+clearsteps
+step 1 n=0:96 n=0:50:+20 n=0:34:+40
+step 3 n=0:64
+step 5 n=0:80 rep=2 span=1/2
+
+track 4 Glitch (7)
+len 7
+clearsteps
+step 1 n=0:100 prob=70
+step 4 n=0:80 prob=50 MODE=<ONE BITS=70 SRR=60
+step 6 n=7:70 prob=40 START=30
+
+track 5 Pipe (11)
+len 11
+clearsteps
+step 1 n=2:90 cond=NEI
+step 6 n=-4:64 cond=!NEI
+step 10 n=2:50 prob=40
+
+track 6 Bass (64): B flat, then F
+clearsteps
+step 1 n=-14:110:0:100
+step 29 n=-14:60:0:6 prob=50
+step 33 n=-7:110:0:100
+step 61 n=-7:60:0:6 prob=50
+
+track 7 Keys (64): over B flat, over F
+clearsteps
+step 1 n=0:120 TUNE=-7                           # A minor 7: over B flat, a B flat major 7 with a sharp eleventh
+step 19 n=0:100 TUNE=-4 MODE=<ONE                # C minor 7 backwards, swelling into ...
+step 33 n=0:120 TUNE=-4                          # ... C minor 7: over F, a suspended F
+step 46 n=0:100 TUNE=-7 MODE=<ONE
+
+track 8 Clicks (4)
+len 4
+clearsteps
+step 1 n=0:80 prob=70
+step 3 n=0:44 prob=40
+
+pattern D3 from D2 | Almost nothing: the kick and the snare stop, a few hats by chance, the bass holds B flat and F, the keys only swell in backwards, far away, and under them the street hums.
+
+track 1
+clearsteps
+
+track 2
+clearsteps
+
+track 3
+step 1 3 5 prob=30
+
+track 4
+step 1 prob=30
+step 4 6 prob=20
+
+track 5
+step 10 prob=20
+
+track 6 Bass, held
+clearsteps
+set LEVEL=80 CUTOF=280
+step 1 n=-14:90:0:120
+step 33 n=-7:90:0:120
+
+track 7 Keys, backwards
+clearsteps
+set CUTOF=900 REVRB=85
+step 1 n=0:110 TUNE=-7 MODE=<ONE
+step 33 n=0:110 TUNE=-4 MODE=<ONE
+
+track 8 The street (noise)
+len 64
+clearsteps
+set MODE=LOOP LOOP=0 XFADE=60 TYPE=LP24 CUTOF=350 RESO=10 ATK=2s DEC=20s SUS=100 REL=1.5s LEVEL=112 PAN=0 REVRB=30
+set DEST=CUTOF WAVE=SINE TRIG=FREE SYNC=ON SPEED=64st DEPTH=+30      # distant traffic, rising and falling over four bars
+step 1 n=0:100:0:252
+
+pattern D4 from D1 | The drums at their densest: D1's loops with ratchets and flams on every drum and the glitch on every step it has, the clicks on every step; nothing above them, only the bass under them.
+
+track 1
+step 1 rep=2 span=1/2
+step 9 rep=3 span=1 ramp=-40
+
+track 2
+step 3 n=0:110 n=0:60:+30 n=0:40:+60
+step 6 prob=90 rep=2 span=1/2
+
+track 3
+step 3 rep=3 span=1/2 ramp=-40
+step 4 n=0:60
+
+track 4
+step 1 3 4 prob=100
+step 2 n=0:70 MODE=<ONE
+step 5 n=5:80 rep=4 span=1/2 ramp=-60
+
+track 5
+clearsteps
+
+track 7
+clearsteps
+
+track 8
+step 1 2 prob=100
 
 song                                             # with INF a row is a bar
 row D1 4 1,2,6,7,8
 row D1 4 2,6,7,8
 row D1 8 6,7,8
 row D1 8 8
-row D1 24
+row D1 8
+row D1 4 src=6:D2
+row D1 4 src=6:D2,7:D2
+row D1 4 src=3:D2,6:D2,7:D2
+row D1 4 src=1:D2,2:D2,3:D2,6:D2,7:D2
+row D2 4
+row D2 4 5,8
+row D3 4
+row D4 8
 row D1 4 1,2,6,8
 row D1 4 1,2,3,4,5,6,8
 
 score
 1 metro | Before PLAY: the metronome, in your headphones only (METRONOME switch at PHONES ONLY). With INF nothing comes back to step 1; the click tells you where the bar is.
-1 mute 1,2,6,7,8 | Mute all but the hats (7 steps), the glitch (5) and the clang (9).
-1 play | Three loops that turn against each other. The clang plays when the glitch's chance step before it played.
+1 mute 1,2,6,7,8 | Mute all but the hats (7 steps), the glitch (5) and the pipe (9).
+1 play | Three loops that turn against each other. The pipe sounds when the glitch's chance step before it played, and a tritone lower when it did not.
 5 mute 1 | The kick, 13 steps. Its last hit comes only when the one before it came.
 9 mute 2 | The snare, 11 steps: if one ghost plays, the next is the one after it, else the one before. And a glitch that falls away.
 9:2 metro | The metronome off.
-13 mute 6,7 | Bass and voices: D minor 9, B flat major 7.
-21 mute 8 | Ticks, three steps.
+13 mute 6,7 | Bass and keys: D minor 7, B flat minor 7, each swelling in backwards and ringing out forwards, dark and far away. The bass is almost a sine and holds each root for two bars.
+21 mute 8 | Clicks of noise, three steps.
 24:4 keep | This is good: keep a checkpoint of the pattern, sound and all.
 25 clear 3 | Now break it. Clear the hats ...
 27 clear 2 | ... and the snare ...
@@ -103,9 +237,20 @@ score
 32:4 back | Back to the checkpoint, at once: the hats, the snare and the clean kick.
 36:4 undo | Undo: the broken one again.
 38:4 undo | Undo again, which is redo: back to the checkpoint.
-41:2 ride 7 CUTOF 1.8k 4k 45 | The voices open.
-45:2 ride 7 CUTOF 4k 1.8k 49 | And close.
-49 mute 1,2,6 | Kick, snare and bass leave.
-53 mute 3,4,5,8 | Only the voices.
-55:4 stop
-56 end
+40:4 line 6 D2 | Now let the pattern turn into D2, one track at a time. First the bass: from bar 41 it holds B flat, then F, under the same keys: D minor 7 over B flat becomes a B flat major 9, B flat minor 7 over F darker still.
+44:4 line 7 D2 | The keys follow: A minor 7 over B flat, a major seventh with a sharp eleventh, cold and bright at once; C minor 7 over F, suspended.
+48:4 line 3 D2 | The hats: a loop of six with a flam of three.
+52:2 line 1 D2 | The kick, in ten ...
+52:4 line 2 D2 | ... and the snare, in nine, from bar 53.
+56:4 pattern D2 | And the whole of D2, from bar 57: the glitch in seven, the pipe in eleven, the clicks in four.
+61 mute 5,8 | The pipe and the clicks leave: more room.
+64:4 pattern D3 | Almost nothing, from bar 65: the drums fall away, the keys only swell in backwards.
+65:2 ride 7 CUTOF 900 2k 68:2 | Open them as they come.
+66 mute 8 | And under them the street: a noise that hums like distant traffic, rising and falling over four bars.
+68:4 pattern D4 | The drums at their densest, from bar 69: D1's loops with ratchets and flams on every drum, the clicks on every step, and nothing above them but the bass.
+76:4 pattern D1 | Home, from bar 77: D1 as it was kept, with the keys again.
+77 mute 5 | The pipe comes back.
+81 mute 1,2,6 | Kick, snare and bass leave.
+85 mute 3,4,5,8 | Only the keys.
+87:4 stop
+88 end

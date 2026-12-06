@@ -1,7 +1,8 @@
 piece 8 Braindance
 about Braindance at 165 in A minor: a break cut into new orders, snares that drill eight times in half a step, rising, and an acid bass whose filter you open by hand, over a sweet, detuned pad and a simple tune. Its tempo is part of the piece: in the middle you take it down to 120 with the wheel, and back up.
 
-pattern D5
+about Four patterns: D5 the drill, D6 a second part in D minor and G, D7 a slower part with its own tempo of 120, D8 the peak. The tempo jumps with the patterns, and under the peak the break borrows D6's order.
+pattern D5 | The drill: the break cut up, snares drilling, the acid over F major 7 and E minor 7.
 tempo 165
 swing 50
 master 32
@@ -50,8 +51,8 @@ step 14 cond=!1ST rep=3 span=1
 
 track 5 Acid
 engine fm
-set ALGO=2 RATC=0.5 RATA=0.5 RATB=1 FDBK=60 LEVA=50 LEVB=35 A.DEC=180m A.END=40 B.END=60
-set TYPE=LP24 CUTOF=300 RESO=70 ENV=+5 F.DEC=160m DRIVE=45 ATK=1m DEC=200m SUS=60 REL=20m VCE=MONO VEL=80 LEVEL=96 DELAY=10
+set ALGO=2 RATC=0.5 RATA=0.5 RATB=1 FDBK=75 LEVA=60 LEVB=40 A.DEC=180m A.END=40 B.END=60     # rougher at the source: more feedback, more modulation
+set TYPE=LP24 CUTOF=300 RESO=78 ENV=+6 F.DEC=170m DRIVE=72 ATK=1m DEC=200m SUS=60 REL=20m VCE=MONO VEL=80 LEVEL=104 DELAY=10     # the resonance screams, the drive bites
 step 1 n=-15:120:0:3
 step 2 n=-3:70:0:2
 step 3 n=-15:90:0:2
@@ -71,15 +72,16 @@ step 16 n=-3:110:0:2
 
 track 6 Pad
 fm PAD
-set DETUN=30 CUTOF=2.2k LEVEL=50 REL=350m REVRB=45 CHORS=50
+set DETUN=30 RATB=2 FDBK=35 LEVB=55 CUTOF=6k LEVEL=48 REL=350m REVRB=50 CHORS=55     # brighter than the preset: an octave and feedback in its modulator give it overtones and air
 len 32
 step 1 n=-7:80:0:62 n=-3:76:0:62 n=0:74:0:62 n=4:72:0:62      # F major 7
 step 17 n=-8:80:0:62 n=-5:76:0:62 n=-1:74:0:62 n=2:72:0:62     # E minor 7
 
 track 7 Tune
-sample SAW C3
-set MODE=GATE TYPE=LP12 CUTOF=2k RESO=20 ATK=5m REL=150m LEVEL=80 PAN=12L DELAY=40 REVRB=25
-set DEST=PITCH WAVE=SINE SPEED=6 DEPTH=+1 TRIG=TRIG LFO.FADE=300m
+engine fm                                        # a music box on a worn tape: a bell's start (A at 3.5 times the pitch), two octaves up a little out of tune (B), a slow wow
+set ALGO=7 RATC=1 RATA=3.5 RATB=4 DETUN=12 FDBK=0 LEVA=36 LEVB=22 A.DEC=250m A.END=0 B.DEC=900m B.END=0
+set TYPE=LP12 CUTOF=10k ATK=1m DEC=1.2s SUS=0 REL=400m VCE=POLY LEVEL=84 PAN=12L DELAY=40 REVRB=40 CHORS=40
+set DEST=PITCH WAVE=TRI SPEED=0.6 DEPTH=+0.5 TRIG=FREE
 len 32
 step 1 n=16:90:0:10
 step 5 n=12:80:0:6
@@ -97,39 +99,157 @@ set LEVEL=96 DEC=250m SUS=0 REVRB=40 DELAY=30 PAN=20R
 fx DLY.TIME=1/8T DLY.FB=40 DLY.MODE=PINGPONG REV.DEC=2.2s REV.SIZE=65 REV.LEV=100 CHO.SPD=0.6 CHO.DEP=50
 fx CMP.THR=-15 CMP.RAT=3 CMP.ATK=4m CMP.REL=100m CMP.KEY=T2
 
-song
+pattern D6 from D5 | The second part: D minor with a ninth, then G with a sixth, over two bars; the acid runs through both, the tune answers, and the break is cut in another order.
+
+track 1 Break, another order
+clearsteps
+step 1 n=0:110 START=0
+step 3 n=0:90 START=12.5
+step 5 n=0:110 START=6.25
+step 7 n=0:80 START=25
+step 9 n=0:110 START=0
+step 10 n=0:70 START=6.25
+step 11 n=0:90 START=37.5
+step 13 n=0:110 SMPL=BRK_170A START=50
+step 15 n=0:100 START=62.5 rep=3 span=1 ramp=+40
+
+track 5 Acid (D, G)
+len 32
+clearsteps
+step 1 n=-10:120:0:3
+step 2 n=2:70:0:2
+step 3 n=-10:90:0:2
+step 4 n=-7:70:0:2
+step 5 n=-10:120:0:3
+step 6 n=-3:80:0:2
+step 7 n=-10:70:0:2
+step 8 n=0:110:0:3
+step 9 n=-10:120:0:3
+step 10 n=2:70:0:2
+step 11 n=-5:100:0:2
+step 12 n=-10:70:0:2
+step 13 n=-10:120:0:3
+step 14 n=-3:80:0:2
+step 15 n=0:100:0:2
+step 16 n=2:110:0:2
+step 17 n=-5:120:0:3
+step 18 n=7:70:0:2
+step 19 n=-5:90:0:2
+step 20 n=-1:70:0:2
+step 21 n=-5:120:0:3
+step 22 n=2:80:0:2
+step 23 n=-5:70:0:2
+step 24 n=5:110:0:3
+step 25 n=-5:120:0:3
+step 26 n=7:70:0:2
+step 27 n=-1:100:0:2
+step 28 n=-5:70:0:2
+step 29 n=-5:120:0:3
+step 30 n=2:80:0:2
+step 31 n=4:100:0:2
+step 32 n=-3:110:0:2
+
+track 6 Pad (D minor 9, G 6)
+clearsteps
+step 1 n=-10:80:0:62 n=-7:76:0:62 n=-3:74:0:62 n=4:72:0:62      # D minor with a ninth: D, F, A, E
+step 17 n=-5:80:0:62 n=-1:76:0:62 n=2:74:0:62 n=4:72:0:62       # G with a sixth: G, B, D, E
+
+track 7 Tune (D, G)
+clearsteps
+step 1 n=17:90:0:10
+step 5 n=14:80:0:6
+step 8 n=16:80:0:6
+step 11 n=21:84:0:10
+step 17 n=19:90:0:10
+step 21 n=23:84:0:6
+step 24 n=21:80:0:6
+step 27 n=16:84:0:18
+
+pattern D7 from D5 | Slower: this pattern has its own tempo, 120, so everything slows at once when it starts. The acid rests, the drills become rolls you can count, the tune plays in thirds.
+tempo 120
+
+track 5
+clearsteps
+
+track 7 Tune in thirds
+clearsteps
+step 1 n=16:90:0:10 n=12:70:0:10
+step 5 n=12:80:0:6 n=9:62:0:6
+step 8 n=14:80:0:6 n=11:62:0:6
+step 11 n=11:84:0:10 n=7:64:0:10
+step 17 n=16:90:0:10 n=12:70:0:10
+step 21 n=19:84:0:6 n=16:64:0:6
+step 24 n=17:80:0:6 n=14:62:0:6
+step 27 n=16:84:0:18 n=12:66:0:18
+
+pattern D8 from D5 | The peak: more cuts in the break, a backwards piece at the end of each bar, the acid with more accents and higher notes, the tune with a bell an octave above it.
+
+track 1
+step 8 n=0:80 START=43.75 rep=2 span=1/2
+step 16 n=0:90 START=93.75 MODE=<ONE
+
+track 5 Acid, higher
+step 4 n=0:90:0:2
+step 12 n=-3:90:0:2
+step 16 n=9:110:0:2
+
+track 7 Tune, with a bell above
+clearsteps
+set DEC=750m REL=250m                            # shorter, so that the doubled notes leave voices for the pad
+step 1 n=16:90:0:10 n=28:50:0:6
+step 5 n=12:80:0:6 n=24:44:0:4
+step 8 n=14:80:0:6 n=26:44:0:4
+step 11 n=11:84:0:10 n=23:48:0:6
+step 17 n=16:90:0:10 n=28:50:0:6
+step 21 n=19:84:0:6 n=31:46:0:4
+step 24 n=17:80:0:6 n=29:44:0:4
+step 27 n=16:84:0:18 n=28:50:0:8
+
+song                                             # rows of two bars
 row D5 4 1,2,3,4,5
 row D5 2 1,2,3,5
 row D5 2 2,3,5
-row D5 16
-row D5 4 1,2,3,5
-row D5 4 4,7
+row D5 8
+row D6 4
+row D7 4
+row D8 4
+row D8 4 src=1:D6
+row D5 2 1,2,3,5
+row D5 2 1,2,3,4,5,7
 
 score
 1 mute 1,2,3,4,5 | Before PLAY: the pad and the tune.
-1 play | F major 7, E minor 7, slowly; the tune's vibrato comes in on every long note.
+1 play | F major 7, E minor 7, slowly; the tune is a music box on a worn tape, its pitch wobbling slowly.
 9 mute 4 | Hats.
 13 mute 1 | The break, cut up: some of its pieces are played twice, one comes from the other break.
 17 mute 2,3,5 | Kick, the drill snare and the acid bass. The snare drills eight times in half a step, rising.
 24:4 fill 25 | FILL: drill rolls, each one higher.
-25:2 ride 5 CUTOF 300 1.6k 33 | Open the acid filter by hand. The loud notes open it further: the filter envelope follows the velocity.
+25:2 ride 5 CUTOF 300 2k 32:3 | Open the acid filter by hand. The loud notes open it further: the filter envelope follows the velocity.
 32:4 fill 33 | FILL.
 33 tempo 120 | Hold TEMPO and turn the wheel down to 120: everything slows, the drills turn into rolls you can count.
 35 hit 8 100 | A voice on the pad ...
 37:3 hit 8 90 | ... and another.
 39 ride 5 RESO 70 92 41 | More resonance.
 41 tempo 165 | And back up to 165.
-41:2 ride 5 CUTOF 1.6k 500 49 | Close the acid again, slowly.
+41:2 ride 5 CUTOF 2k 500 47 | Close the acid again, slowly.
+47:2 pattern D6 | Ask for D6: it comes at bar 49, after the FILL.
 48:4 fill 49 | FILL.
-49 hit 8 110 | Voices on the pads.
-50:3 hit 8 90
-51 hit 8 100
+49 say | D6: D minor with a ninth, G with a sixth. The acid runs through both chords, the tune answers, the break is cut in another order.
+49:2 ride 5 CUTOF 300 2k 55 | Open this acid by hand too.
+55:2 pattern D7 | Ask for D7: it comes at bar 57.
 56:4 fill 57 | FILL.
-57 ride 5 CUTOF 500 2.5k 65 | Open it all the way.
+57 say | D7 has its own tempo, 120: when it starts, everything slows at once, without the wheel. The acid rests, the tune plays in thirds.
+59 hit 8 100 | A voice on the pad ...
+61:3 hit 8 90 | ... and another.
+63:2 pattern D8 | Ask for D8, which has the piece's tempo, 165: it comes at bar 65, and the speed jumps back with it.
 64:4 fill 65 | FILL.
-65:2 ride 5 CUTOF 2.5k 700 73 | And let it close over eight bars.
-72:4 fill 73 | The last FILL.
-73 mute 1,2,3,5 | Break, kick, snare and acid out.
-77 mute 4,7 | The pad alone.
-80:4 stop
-81 end
+65 say | D8, the peak: more cuts, a backwards piece at the end of each bar, the acid with more accents and higher notes, a bell over the tune.
+65:2 ride 5 CUTOF 300 3.5k 72:3 | Open the acid all the way: with this much drive and resonance it screams.
+72:4 line 1 D6 | Only the break changes: from bar 73 it plays D6's order under the peak.
+76:4 fill 77 | FILL.
+79:2 pattern D5 | Ask for D5: it comes at bar 81.
+80:4 fill 81 | The last FILL.
+81 mute 1,2,3,5 | Break, kick, snare and acid out.
+85 mute 4,7 | The pad alone.
+88:4 stop
+89 end

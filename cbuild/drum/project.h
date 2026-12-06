@@ -33,7 +33,10 @@ typedef struct {
     s8 oct, shift; u8 metro, phone, rsv[4];
     char smp[PJ_SAMPLES][PJ_PATH];                      /* milestone 6 */
     pj_song_t song[PJ_SONGS];
-    midimap_t map[MIDIMAPS];                            /* what a MIDI controller does */
+    u8 src[DM_TRACKS];                                  /* the pattern each track plays its line from (SPEC.md 3.7): 0 = the main one (cur), else pattern + 1 */
+    u8 rsrc[PJ_SONGS][PJ_ROWS][DM_TRACKS];              /* the same for every song row: 0 = the row's pattern */
+    midimap_t map[MIDIMAPS];                            /* what a MIDI controller does. After what the R8 writes, which has no MIDI map yet, so that a
+                                                           project from the R8 reads here as it is */
 } pj_state_t;
 
 void pj_init(pattern_t *pats, int n, pattern_t *ckpts, const pattern_t *blank, u32 *work);          /* work: PJ_WORK bytes; blank: what an unused pattern is */
@@ -51,13 +54,17 @@ enum { PJ_NONE, PJ_SAVED, PJ_DIRTY, PJ_ERROR };
 void pj_service(u32 ms, int cur, const pj_state_t *st); /* often; each call is short. cur: the pattern that may change */
 void pj_soon(void);                                     /* now is a good moment: the sequencer stopped */
 int  pj_status(void);                                   /* for the display */
-int  pj_flush(int cur, const pj_state_t *st, u32 (*now_ms)(void));             /* everything, now; PJ_OK or why not */
+int  pj_flush(int cur, const pj_state_t *st, u32 (*now_ms)(void));             /* everything, every pattern, now; PJ_OK or why not */
 
 /* ---- one checkpoint per pattern, and one step back. All of them work at once, from memory, also while playing */
 void pj_checkpoint(int pat);
 const pattern_t *pj_ckpt(int pat);                      /* the checkpoint, or 0 */
 int  pj_back(int pat);                                  /* 0: there is no checkpoint */
 void pj_forget(void);                                   /* the checkpoints: all patterns are new */
+/* The same for what is heard: the pattern, and for each track that plays its line from another pattern (src as in pj_state_t),
+   that track of that pattern. pj_undo takes all of it back together */
+void pj_checkpoint_heard(int pat, const u8 *src);
+int  pj_back_heard(int pat, const u8 *src);             /* 0: none of them has a checkpoint */
 void pj_keep(int pat);                                  /* before a change that pj_undo should take back */
 int  pj_undo(int *pat);                                 /* swaps the kept one with the present one, so again = redo. 0 nothing, 1 a pattern, 2 a checkpoint */
 #endif

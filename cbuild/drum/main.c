@@ -130,7 +130,7 @@ static void s_poll(void)
 {
     if (!up) return;
     u32 ms = now_ms();
-    if (ms != pj_ms) { pj_ms = ms; pj_service(ms, ui_pattern_now(), ui_state()); }
+    if (ms != pj_ms) { pj_ms = ms; pj_service(ms, ui_pattern_edited(), ui_state()); }
     E.metro_ph = (REG(GPIO_B8 + G_IN) & METRO_SW) != 0;
     midi(); panel(ms); ui_service(ms); lights(ms); load(); clock_check(ms);
     if (ms - draw_t > 33) { draw_t = ms; screen(); }

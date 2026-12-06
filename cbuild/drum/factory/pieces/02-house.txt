@@ -1,10 +1,11 @@
 piece 2 House
-about Deep house at 123 in C minor, with a long swing: organ chords that leave the beat free, a bass that answers them, closed and open hats that cut each other off, and a shaker in groups of three that rolls over the bar.
+about Deep house at 123 in C minor, with a long swing: organ chords that leave the beat free, a bass that answers them, closed and open hats that cut each other off, and a shaker; congas join it later and answer the bass.
 about You build it up in the mixer, play the bass yourself on the pads for a while, and take it apart again.
 
-pattern A5
+about Four patterns: A5 the groove, A6 a second part in A flat and G, A7 a breakdown of four held chords, A8 the peak with the whole round of chords. Kick and bass come back into the breakdown one at a time, from other patterns.
+pattern A5 | The groove: C minor 9 and F minor 9, the bass between the kicks, the voice into the delay.
 tempo 123
-swing 58
+swing 60
 master 32
 
 track 1 Kick
@@ -14,8 +15,8 @@ grid x...x...x...x...
 
 track 2 Clap
 sample CLAP
-set LEVEL=108 REVRB=30 V>ST=+40                  # a soft clap starts later in its sample: a flam without the attack
-grid ....x.......x...
+set LEVEL=101 REVRB=30 V>ST=+10                  # a soft clap starts later in its sample: a flam without the attack
+grid ....X.......X...
 step 16 n=0:50 prob=40
 step 8 n=0:40 cond=2:2
 
@@ -26,14 +27,14 @@ grid og.gog.gog.gog.g
 
 track 4 Open hat
 sample HH OPEN
-set LEVEL=96 PAN=8L DEC=260m SUS=0 CHOKE=1 REVRB=15
+set LEVEL=104 PAN=8L DEC=190m SUS=0 CHOKE=1 REVRB=8
 grid ..x...x...x...x.
 
-track 5 Shaker (12 steps)
+track 5 Shaker
 sample SHAKER
 set LEVEL=96 PAN=22R V>TUN=+3 JITTR=10 VEL=85   # louder is higher; each hit starts a little elsewhere in the sample
-len 12
-grid xgoxgoxgoxgo
+grid goxogoxogoxogoxo                            # the accent with the open hat, on the offbeats
+
 
 track 6 Bass
 fm BASS
@@ -76,28 +77,184 @@ fx CHO.SPD=0.4 CHO.DEP=60 CHO.WID=100 CHO.LEV=100
 fx DLY.TIME=1/4. DLY.FB=38 DLY.HI=5k DLY.LO=250 REV.DEC=2.2s REV.SIZE=65 REV.PRE=20m REV.LEV=100
 fx CMP.THR=-20 CMP.RAT=2 CMP.ATK=10m CMP.REL=120m CMP.UP=+2 CMP.KEY=MAIN
 
-song loop
+pattern A6 from A5 | The second part: A flat major 9 and G 7 with a flat 9, which leads back to C; the bass climbs with the chords and drops an octave between them.
+
+track 5 Shaker and congas
+step 4 n=0:96 SMPL=CONGA TUNE=+7 PAN=18L         # congas in place of some shaker hits, high and low, on the other side
+step 7 n=0:84 SMPL=CONGA TUNE=-2 PAN=18L
+step 10 n=0:90 SMPL=CONGA TUNE=+7 PAN=18L
+step 14 n=0:84 SMPL=CONGA TUNE=-2 PAN=18L
+step 16 n=0:60 SMPL=CONGA TUNE=+7 PAN=18L prob=60
+
+track 6 Bass (A flat, G)
+clearsteps
+step 3 n=-4:112:0:6
+step 7 n=-4:100:0:6
+step 8 n=-16:80:0:3
+step 11 n=-4:104:0:6
+step 14 n=-2:96:0:4
+step 15 n=0:90:0:4
+step 19 n=-5:112:0:6
+step 23 n=-5:100:0:6
+step 24 n=-17:80:0:3
+step 27 n=-5:104:0:6
+step 30 n=-10:96:0:4
+step 31 n=-13:90:0:4                             # B, the leading note, into C
+
+track 7 Organ (A flat major 9, G 7 flat 9)
+clearsteps
+step 3 n=-5:96:0:10 n=-2:90:0:10 n=0:88:0:10 n=3:86:0:10          # A flat major 9 without its root: G, B flat, C, E flat
+step 8 n=-5:80:0:6 n=-2:76:0:6 n=0:74:0:6 n=3:72:0:6
+step 11 n=-5:90:0:18 n=-2:86:0:18 n=0:84:0:18 n=3:82:0:18 cond=!1ST
+step 19 n=-7:96:0:10 n=-4:90:0:10 n=-1:88:0:10 n=2:86:0:10        # G 7 flat 9 without its root: F, A flat, B, D
+step 24 n=-7:80:0:6 n=-4:76:0:6 n=-1:74:0:6 n=2:72:0:6
+step 27 n=-7:90:0:18 n=-4:86:0:18 n=-1:84:0:18 n=2:82:0:18 prob=75
+
+track 8
+clearsteps
+step 13 n=3:86:0:5
+step 29 n=2:80:0:5 cond=1:2
+step 29 n=5:80:0:5 cond=2:2
+
+pattern A7 from A5 | The breakdown, four bars: no kick, no clap, no hats, no bass; the organ holds the four chords, C minor 9, F minor 9, A flat major 9, G 7, and the voice sings over them. FILL rolls the clap in the last bar.
+master 64
+
+track 5
+step 4 n=0:96 SMPL=CONGA TUNE=+7 PAN=18L         # congas in place of some shaker hits, high and low, on the other side
+step 7 n=0:84 SMPL=CONGA TUNE=-2 PAN=18L
+step 10 n=0:90 SMPL=CONGA TUNE=+7 PAN=18L
+step 14 n=0:84 SMPL=CONGA TUNE=-2 PAN=18L
+step 16 n=0:60 SMPL=CONGA TUNE=+7 PAN=18L prob=60
+
+track 1
+clearsteps
+
+track 2
+clearsteps
+step 57-64 n=0:56 cond=FILL rep=2 span=1 ramp=+40
+
+track 3
+clearsteps
+
+track 4
+clearsteps
+
+track 6
+clearsteps
+
+track 7 Organ, held (four bars)
+len 64
+clearsteps
+set CUTOF=1.6k
+step 1 n=-9:92:0:60 n=-5:88:0:60 n=-2:86:0:60 n=2:84:0:60           # C minor 9
+step 17 n=-4:92:0:60 n=0:88:0:60 n=3:86:0:60 n=7:84:0:60            # F minor 9
+step 33 n=-5:92:0:60 n=-2:88:0:60 n=0:86:0:60 n=3:84:0:60           # A flat major 9
+step 49 n=-7:92:0:60 n=-4:88:0:60 n=-1:86:0:60 n=2:84:0:60          # G 7 flat 9
+
+track 8 Voice, a phrase
+len 64
+clearsteps
+step 5 n=7:88:0:16
+step 9 n=3:80:0:12
+step 21 n=8:88:0:16
+step 25 n=7:80:0:12
+step 37 n=7:88:0:16
+step 41 n=10:84:0:12
+step 53 n=8:88:0:12
+step 57 n=5:80:0:8
+step 61 n=2:76:0:8
+
+pattern A8 from A5 | The peak, four bars: the whole round of chords in the organ's rhythm, the bass through all four, and the voice once a bar.
+master 64
+
+track 5
+step 4 n=0:96 SMPL=CONGA TUNE=+7 PAN=18L         # congas in place of some shaker hits, high and low, on the other side
+step 7 n=0:84 SMPL=CONGA TUNE=-2 PAN=18L
+step 10 n=0:90 SMPL=CONGA TUNE=+7 PAN=18L
+step 14 n=0:84 SMPL=CONGA TUNE=-2 PAN=18L
+step 16 n=0:60 SMPL=CONGA TUNE=+7 PAN=18L prob=60
+
+track 6 Bass (four bars)
+len 64
+clearsteps
+step 3 n=-12:112:0:6
+step 7 n=-12:100:0:6
+step 8 n=0:80:0:3
+step 11 n=-12:104:0:6
+step 14 n=-9:96:0:4
+step 15 n=-5:90:0:4
+step 19 n=-7:112:0:6
+step 23 n=-7:100:0:6
+step 24 n=5:80:0:3
+step 27 n=-7:104:0:6
+step 30 n=-4:96:0:4
+step 31 n=-5:90:0:4
+step 35 n=-4:112:0:6
+step 39 n=-4:100:0:6
+step 40 n=-16:80:0:3
+step 43 n=-4:104:0:6
+step 46 n=-2:96:0:4
+step 47 n=0:90:0:4
+step 51 n=-5:112:0:6
+step 55 n=-5:100:0:6
+step 56 n=-17:80:0:3
+step 59 n=-5:104:0:6
+step 62 n=-10:96:0:4
+step 63 n=-13:90:0:4
+
+track 7 Organ (four bars)
+len 64
+clearsteps
+step 3 n=-9:96:0:10 n=-5:90:0:10 n=-2:88:0:10 n=2:86:0:10
+step 8 n=-9:80:0:6 n=-5:76:0:6 n=-2:74:0:6 n=2:72:0:6
+step 11 n=-9:90:0:18 n=-5:86:0:18 n=-2:84:0:18 n=2:82:0:18
+step 19 n=-4:96:0:10 n=0:90:0:10 n=3:88:0:10 n=7:86:0:10
+step 24 n=-4:80:0:6 n=0:76:0:6 n=3:74:0:6 n=7:72:0:6
+step 27 n=-4:90:0:18 n=0:86:0:18 n=3:84:0:18 n=7:82:0:18
+step 35 n=-5:96:0:10 n=-2:90:0:10 n=0:88:0:10 n=3:86:0:10
+step 40 n=-5:80:0:6 n=-2:76:0:6 n=0:74:0:6 n=3:72:0:6
+step 43 n=-5:90:0:18 n=-2:86:0:18 n=0:84:0:18 n=3:82:0:18
+step 51 n=-7:96:0:10 n=-4:90:0:10 n=-1:88:0:10 n=2:86:0:10
+step 56 n=-7:80:0:6 n=-4:76:0:6 n=-1:74:0:6 n=2:72:0:6
+step 59 n=-7:90:0:18 n=-4:86:0:18 n=-1:84:0:18 n=2:82:0:18 prob=75
+
+track 8 Voice (four bars)
+len 64
+clearsteps
+step 13 n=7:86:0:5
+step 29 n=8:80:0:5
+step 45 n=7:84:0:5
+step 61 n=11:80:0:3
+step 62 n=12:84:0:4
+
+song loop                                        # A5 and A6: rows of two bars; A7 and A8: four
 row A5 4 2,3,4,6,7,8
 row A5 2 2,6,7,8
 row A5 2 6,7,8
-row A5 4 8
-row A5 8
-row A5 4 1,2
-row A5 8
-row A5 4 7,8
-row A5 4 2,3,4,6,7,8
+row A5 1 8
+row A5 3 8 src=5:A6
+row A6 4
+row A5 4 src=5:A6
+row A7 2
+row A7 1 src=1:A5
+row A7 1 src=1:A5,6:A8
+row A8 4
+row A5 2 7,8
+row A5 2 3,4,7,8
+row A5 2 2,3,4,6,7,8
 
 score
 1 mute 2,3,4,6,7,8 | Before PLAY: kick and shaker only.
-1 play | The kick, and the shaker in groups of three: its accent comes one sixteenth earlier in every beat.
+1 play | The kick, and the shaker swung, with its accent on the offbeats.
 9 mute 3,4 | The hats. An open hat on every offbeat; the next closed hat cuts it off, so it never washes.
 13 mute 2 | The clap. Soft claps start later in their sample, so they flam instead of cracking.
 17 mute 6 | The bass, between the kicks.
 20:4 ride 7 LEVEL 20 84 25 | Organ chords: in the mixer (TRACK) you bring them up over four bars, from far away.
 21 mute 7
+26:4 line 5 A6 | Only the shaker goes to A6, where some of its steps are congas, high and low, by sample locks: from bar 27 they answer the bass from the other side.
 29 mute 8 | A voice, through a band-pass filter, into the delay.
-33 mute 1,2 | Kick and clap out: the room, the chords, the bass.
-37 mute 1,2 | And back.
+32:4 pattern A6 | The second part, from bar 33: A flat major 9, then G 7 with a flat 9, which pulls back to C. The bass climbs with the chords.
+39:4 pattern A5 | Ask for A5 again: it comes at bar 41.
 40:3 keys 6 MINOR -1 | Get ready: the pads become the bass, in C minor, an octave down.
 41 mute 6 | Now you are the bass: its pattern is muted, the pads play it.
 41:1:3 hit 1 112 2 | C on every offbeat of this bar ...
@@ -119,11 +276,18 @@ score
 44:4:3 hit 6 96 2
 45 keys off
 45:2 mute 6 | The bass pattern takes over again.
-49 ride fx CHO.DEP 60 100 53 | The chorus deeper: the organ swims.
-57 mute 7,8 | Organ and voice leave.
-57:2 ride fx CHO.DEP 100 60 61 | The chorus back to where it was.
-61 mute 3,4 | Hats leave.
-65 mute 6 | Bass leaves.
-69 mute 2,5 | Only the kick.
-72:4 stop
-73 end
+47:4 pattern A7 | The breakdown, from bar 49: kick, clap, hats and bass have nothing to play in A7. The organ holds four chords and the voice sings a phrase over them.
+49 ride 7 CUTOF 1.6k 3.5k 55 | Open the held organ slowly.
+56:4 line 1 A5 | Only the kick goes back to A5: from bar 57 it plays under the breakdown.
+60:4 line 6 A8 | And the bass of A8 comes in under the chords, four bars before the peak.
+64:4 pattern A8 | The peak, from bar 65: the organ plays the whole round of four chords in its rhythm, the bass follows, the voice once a bar.
+65 ride fx CHO.DEP 60 100 69 | The chorus deeper: the organ swims.
+73 ride fx CHO.DEP 100 60 77 | And back.
+76:4 throw 8 delay 77:3 | The voice thrown into the delay.
+80:4 pattern A5 | Back to A5 for the end, from bar 81.
+81 mute 7,8 | Organ and voice leave.
+85 mute 3,4 | Hats leave.
+89 mute 6 | Bass leaves.
+93 mute 2,5 | Only the kick.
+96:4 stop
+97 end

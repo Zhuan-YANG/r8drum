@@ -49,6 +49,6 @@ void app_midi(u32 pkt, u32 ms) { if (!midimap_in(pkt, ms)) ctl_midi_in(pkt); }
 void app_poll(u32 ms)
 {
     static u32 last;
-    if (ms != last) { last = ms; pj_service(ms, ui_pattern_now(), ui_state()); }
+    if (ms != last) { last = ms; pj_service(ms, ui_pattern_edited(), ui_state()); }
     ui_service(ms);
 }

@@ -1,8 +1,9 @@
 piece 5 Dubstep
-about Dubstep at 140, half time: the snare on beat three with a long, late reverb, a sub bass alone at the bottom, and a wobble bass whose filter is opened and closed by an LFO that starts again with every note, at a speed locked step by step.
+about Dubstep at 140, half time: the snare on beat three with a long, late reverb, a sub bass alone at the bottom, and a wobble bass whose FM gets brighter and darker with an LFO that starts again with every note, at a speed locked step by step, through drive and fewer bits.
 about In the break, a click only you hear in the headphones keeps the time; a stop and a PLAY make the silence before the drop.
 
-pattern C1
+about Four patterns: C1 the first drop, C3 the break, C4 the build, C2 the second drop. One melody holds them together: the lead sings it in the intro (a line from C3) and in the break, and in the second drop the wobble plays it too, two octaves down.
+pattern C1 | The first drop: F minor and D flat, the wobble with its LFO speed locked step by step, the sub alone at the bottom.
 tempo 140
 swing 50
 master 32
@@ -15,12 +16,12 @@ step 15 n=0:90 cond=2:2
 
 track 2 Sub (line out only)
 engine fm
-set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO ROUTE=MAIN LEVEL=78
+set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO ROUTE=MAIN LEVEL=74
 len 32
 step 1 n=-19:110:0:32
 step 11 n=-19:100:0:20
 step 17 n=-23:110:0:32
-step 27 n=-16:100:0:20
+step 26 n=-12:100:0:12
 
 track 3 Snare
 sample SD FAT
@@ -37,27 +38,28 @@ track 4 Hats
 sample HH CLOSED
 set LEVEL=100 DEC=70m SUS=0 PAN=10R VEL=60
 grid ..x...x.x.x...x.
-step 13 n=0:80 rep=3 span=2
+step 13 n=0:80 rep=3 span=2 cond=!FILL           # the triplet steps aside while FILL rolls the snare
 step 16 n=0:60 cond=1:4 rep=4 span=1/2 ramp=-80
 
 track 5 Wobble
 engine fm
-set ALGO=3 RATC=0.5 RATA=0.5 RATB=1 DETUN=12 FDBK=40 LEVA=75 LEVB=55 A.END=100 B.END=80
-set TYPE=LP24 CUTOF=350 RESO=55 DRIVE=50 ATK=2m SUS=100 REL=30m VCE=MONO LEVEL=96
-set DEST=CUTOF DEPTH=+55 WAVE=TRI TRIG=TRIG SYNC=ON SPEED=4st
+set ALGO=3 RATC=0.5 RATA=0.5 RATB=1 DETUN=22 FDBK=70 LEVA=45 LEVB=60 A.END=100 B.END=90       # two voices further apart: it beats and spreads
+set TYPE=LP24 CUTOF=5.5k RESO=15 DRIVE=50 BITS=8 ATK=2m SUS=100 REL=30m VCE=MONO LEVEL=75 CHORS=60 REVRB=18 DELAY=8     # open at the top, wide through the chorus, in the same room as the lead
+set DEST=LEV_A DEPTH=+62 WAVE=TRI TRIG=TRIG SYNC=ON SPEED=4st      # the LFO opens the FM, not a filter, and the drive comes after it
 len 32
-step 1 n=-7:110:0:16 SPEED=4st
-step 5 n=-7:100:0:14 SPEED=2st
-step 11 n=-7:110:0:8 SPEED=1st
-step 13 n=-4:110:0:12 SPEED=3st
-step 17 n=-11:110:0:16 SPEED=8st
-step 21 n=-11:100:0:8 SPEED=1.5st
-step 27 n=-9:110:0:8 SPEED=1st WAVE=SQR
-step 29 n=-7:110:0:12 SPEED=6st
+step 1 n=-7:110:0:24 SPEED=4st                    # F
+step 7 n=-7:100:0:8 SPEED=1st
+step 10 n=5:110:0:8 SPEED=0.5st PENV=+12 PDEC=90m  # an octave up, diving
+step 12 n=-6:110:0:16 SPEED=2st                   # G flat: the minor second
+step 16 n=-9:100:0:4 SPEED=0.5st
+step 17 n=-11:110:0:32 SPEED=8st WAVE=SAW          # D flat, slowly
+step 26 n=-12:110:0:12 SPEED=1.5st                # C, in triplets
+step 29 n=-11:100:0:8 SPEED=1st
+step 31 n=-8:110:0:8 SPEED=0.5st PENV=-12 PDEC=120m      # E, swooping up into the F that begins the next bar
 
 track 6 Pad
 fm PAD
-set CUTOF=1.4k LEVEL=68 REVRB=50 CHORS=40
+set CUTOF=1.4k LEVEL=58 REVRB=50 CHORS=40
 len 32
 step 1 n=-7:80:0:62 n=-4:76:0:62 n=0:74:0:62        # F minor
 step 17 n=-11:80:0:62 n=-7:76:0:62 n=-4:74:0:62     # D flat major
@@ -75,38 +77,171 @@ step 1 TUNE=+7
 
 fx REV.DEC=3.8s REV.SIZE=85 REV.PRE=70m REV.HI=45 REV.LO=150 REV.LEV=100
 fx DLY.TIME=1/8. DLY.FB=40
-fx CHO.SPD=0.2 CHO.DEP=50
+fx CHO.SPD=0.2 CHO.DEP=50 CHO.WID=100
 fx CMP.THR=-14 CMP.RAT=4 CMP.ATK=3m CMP.REL=120m CMP.KEY=T1
 
-song
-row C1 2 1,2,3,4,5,7,8
-row C1 2 1,2,3,5,7,8
-row C1 2 1,2,5,7,8
-row C1 2 2,5,7,8
+pattern C2 from C1 | The second drop: the wobble plays the lead's melody two octaves down, in triplets and swoops, and the lead sings it above; the sub holds F and D flat, the kick and the hats move.
+
+track 1
+clearsteps
+grid x.........x...x.
+step 7 n=0:90 cond=2:2
+
+track 2 Sub (F, D flat)
+clearsteps
+set LEVEL=70
+step 1 n=-19:110:0:64
+step 17 n=-23:110:0:64
+
+track 4
+clearsteps
+grid ..x.x.x...x.x.x.
+step 16 n=0:60 rep=6 span=1 ramp=-60 cond=1:2
+
+track 5 Wobble, the melody's riff
+clearsteps
+set LEVEL=70 CUTOF=3.5k
+step 1 n=0:110:0:16 SPEED=2st                     # the lead's melody, two octaves down: C ...
+step 5 n=-4:100:0:8 SPEED=1st                     # A flat
+step 7 n=-5:100:0:8 SPEED=1st                     # G
+step 9 n=-7:110:0:24 SPEED=1.5st                  # F, in triplets
+step 15 n=-9:100:0:8 SPEED=0.5st PENV=-12 PDEC=80m   # E flat, swooping up into it
+step 17 n=1:110:0:16 SPEED=4st WAVE=SAW            # D flat
+step 21 n=0:100:0:8 SPEED=1st
+step 23 n=-4:100:0:8 SPEED=0.5st
+step 25 n=-7:110:0:16 SPEED=1.5st
+step 29 n=-5:104:0:8 SPEED=1st
+step 31 n=-4:104:0:8 SPEED=0.5st PENV=+12 PDEC=60m   # A flat, diving
+
+track 7 Lead (the melody, over the drop)
+fm BELL
+set ALGO=7 RATC=1 RATA=3 RATB=1 DETUN=10 FDBK=20 LEVA=30 LEVB=20 A.DEC=300m A.END=10 B.DEC=1.2s B.END=40
+set TYPE=LP12 CUTOF=3.5k ATK=4m DEC=1.4s SUS=20 REL=500m VCE=POLY LEVEL=92 PAN=8R DELAY=50 REVRB=45 CHORS=30
+set DEST=PITCH WAVE=SINE SPEED=5 DEPTH=+0.5 TRIG=TRIG LFO.FADE=300m
+len 32
+clearsteps
+step 1 n=12:96:0:12
+step 5 n=8:84:0:8
+step 7 n=7:76:0:4
+step 9 n=5:92:0:16
+step 15 n=3:70:0:4
+step 17 n=13:96:0:12
+step 21 n=12:84:0:8
+step 23 n=8:76:0:4
+step 25 n=5:90:0:12
+step 29 n=7:80:0:6
+step 31 n=8:76:0:4
+
+pattern C3 from C1 | The break: no kick and no wobble; the sub holds F and D flat, a lead sings over the pad, the snare is far away in the reverb. FILL still rolls the snare.
+
+track 1
+clearsteps
+
+track 2
+clearsteps
+step 1 n=-19:76:0:64
+step 17 n=-23:76:0:64
+
+track 3
+step 9 25 n=0:80 REVRB=100
+
+track 4
+clearsteps
+grid ....x.......x...
+step 5 13 n=0:44
+
+track 5
+clearsteps
+
+track 6
+set LEVEL=68                                     # the pad in front in the break
+
+track 7 Lead (over the pad)
+fm BELL
+set ALGO=7 RATC=1 RATA=3 RATB=1 DETUN=10 FDBK=20 LEVA=30 LEVB=20 A.DEC=300m A.END=10 B.DEC=1.2s B.END=40
+set TYPE=LP12 CUTOF=3.5k ATK=4m DEC=1.4s SUS=20 REL=500m VCE=POLY LEVEL=86 PAN=8R DELAY=50 REVRB=45 CHORS=30
+set DEST=PITCH WAVE=SINE SPEED=5 DEPTH=+0.5 TRIG=TRIG LFO.FADE=300m
+len 32
+clearsteps
+step 1 n=12:96:0:12
+step 5 n=8:84:0:8
+step 7 n=7:76:0:4
+step 9 n=5:92:0:16
+step 15 n=3:70:0:4
+step 17 n=13:96:0:12
+step 21 n=12:84:0:8
+step 23 n=8:76:0:4
+step 25 n=5:90:0:12
+step 29 n=7:80:0:6
+step 31 n=8:76:0:4
+
+pattern C4 from C1 | The build, two bars: the kick on every beat, the snare rolling faster and higher without FILL, and the wobble on one note whose LFO speeds up.
+
+track 1
+clearsteps
+grid x...x...x...x...
+
+track 2
+clearsteps
+
+track 3
+step 1-7/2 cond=-
+step 10-16 cond=-
+step 17-24 cond=-
+step 26-32 cond=-
+
+track 4
+clearsteps
+grid x.x.x.x.x.x.x.x.
+
+track 5 Wobble, speeding up
+clearsteps
+set LEVEL=72
+step 1 n=-7:100:0:32 SPEED=4st
+step 9 n=-7:100:0:32 SPEED=2st
+step 17 n=-7:104:0:32 SPEED=1st
+step 25 n=-7:108:0:16 SPEED=0.5st
+step 29 n=-7:110:0:16 SPEED=0.5st PENV=-12 PDEC=400m
+
+track 7
+clearsteps
+
+song                                             # rows of two bars
+row C1 2 1,2,3,4,5,7,8 src=7:C3
+row C1 2 1,2,3,5,8 src=7:C3
+row C1 2 1,2,5,8 src=7:C3
+row C1 2 2,5,8 src=7:C3
 row C1 8 8
-row C1 4 1,2,3,4,5,7,8
-row C1 10 8
-row C1 2 1,2,3,4,8
-row C1 4 1,2,3,4,5,7,8
+row C3 4 8
+row C4 2 8
+row C2 4 8
+row C2 2 8 src=5:C1
+row C2 4 8
+row C3 4 8
 
 score
-1 mute 1,2,3,4,5,7,8 | Before PLAY: only the pad. The click on track 8 is muted too.
+1 line 7 C3 | Before PLAY: track 7 takes its line from C3, the lead. It is there at once, because nothing plays yet.
+1 mute 1,2,3,4,5,7,8 | Mute all but the pad. The click on track 8 is muted too.
 1 play | F minor, D flat: a dark pad.
-5 mute 4 | Hats, sparse.
+5 mute 4,7 | Hats, sparse, and the lead: the melody of the piece, over the pad.
 9 mute 3 | The snare on beat three: half time. Its reverb starts 70 ms late, so the hit stays dry and the room comes after.
 13 mute 1 | The kick.
+15:2 line 7 C1 | Track 7 goes back to C1, where it is a crash: a track that changes its line starts counting its rounds again, so the crash plays on the drop.
 15:4 fill 17 | FILL: the snare rolls, faster and higher, to the drop.
-17 mute 2,5 | The drop. The sub alone below 60 Hz; the wobble above it. Each note starts the LFO again, and each step has its own LFO speed.
-25 ride 5 RESO 55 85 33 | More resonance: the wobble growls.
-33 mute 1,2,3,4,5,8 | Break: only the pad, and in your headphones a click on every beat (track 8 goes to PHONES only, the audience does not hear it).
-39 mute 3 | The snare back ...
-39:2 fill 40:4 | ... and FILL rolls it up, faster and higher.
-40:4 stop | STOP on the last beat: silence.
-40:4:3 mute 1,2,4,5,8 | While it is stopped, unmute the drums and the wobble, mute the click ...
-41 play | ... and PLAY on the one: the drop, from the top, and the crash comes with it, because the first time round it plays.
-49 ride 5 CUTOF 350 900 57 | Open the wobble's filter: brighter, nastier.
-57 ride 5 CUTOF 900 350 61 | And close it.
-61 mute 2,5 | Sub and wobble out.
-65 mute 1,3,4 | Only the pad.
+17 mute 2,5 | The drop, with the crash. The sub alone below 60 Hz; the wobble above it, wide through the chorus. Each note starts the LFO again, and each step has its own LFO speed: it opens and closes the FM, so the sound itself gets brighter and darker.
+25 ride 5 RESO 15 55 32:3 | More resonance: the wobble growls.
+32:4 pattern C3 | The break, from bar 33: no kick, no wobble. The sub holds, the snare is far away, and the lead sings its melody again over the pad.
+33 mute 8 | The click on track 8: on every beat, in your headphones only (track 8 goes to PHONES, the audience does not hear it).
+40:4 pattern C4 | The build, from bar 41: the kick on every beat, the snare rolls by itself, and the wobble's LFO gets faster and faster.
+44:4 stop | STOP on the last beat: silence.
+44:4:2 pattern C2 | While it is stopped, choose the second drop: it is there at once ...
+45 play | ... and PLAY on the one: the wobble plays the lead's melody two octaves down, in triplets and swoops, and the lead sings it above.
+45:2 mute 8 | The click off.
+49 ride 5 CUTOF 3.5k 10k 52:3 | Open the wobble's filter: brighter, nastier.
+52:4 line 5 C1 | Only the wobble goes back to C1: from bar 53 the first riff plays under the melody, over the drums and sub of the second drop.
+56:4 line 5 C2 | And the melody's riff again, at bar 57, as open as you left it.
+61 ride 5 CUTOF 10k 3.5k 64:3 | Close it.
+64:4 pattern C3 | The lead and the pad, from bar 65, to the end.
+69 mute 3,4,7 | Only the pad and the sub.
 71:4 stop
 72 end
