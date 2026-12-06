@@ -1,7 +1,7 @@
 // The whole instrument runs here, in the audio thread: the engine, the panel's logic, the LCD and the card. The page only sends what the hands
 // do and shows what comes back (js/machine.js has the other end).
 import { Disk, SAMPLES } from './disk.js';
-import { Performer } from './perform.js';
+import { Performer, WHERE } from './perform.js';
 const INFO_N = 14, FACTORY = 'FACTORY';                                          // the INFO_ of c/web.h, as js/machine.js names them
 
 class Drum extends AudioWorkletProcessor {
@@ -41,6 +41,10 @@ class Drum extends AudioWorkletProcessor {
       case 'preset': x.web_preset(m.trk, m.n); break;
       case 'sample': x.web_sample(m.trk, m.n); break;
       case 'put': x.web_put(m.trk, m.fm, m.n, this.ms); break;
+      // ---- the sound lessons (js/sound.js): where a part starts, and what it looks at
+      case 'sound-from': x.web_sound_from(m.trk, m.from); break;
+      case 'fx-from': x.web_fx_from(m.from); break;
+      case 'look': this.look = m.look; break;
       // ---- the card, for js/files.js
       case 'save': x.web_off(this.ms); this.disk.flush(); this.files(); break;
       case 'files': this.files(); break;
@@ -97,6 +101,8 @@ class Drum extends AudioWorkletProcessor {
     const p = this.perf; if (p.playing || this.perfWas) s.perf = p.playing ? { n: p.piece.n, cue: p.cue, bar: p.bar } : null; this.perfWas = p.playing;       // once more when it is over
     if (p.faders.size) { s.faders = [...p.faders]; p.faders.clear(); }
     if (p.metro) { s.metro = p.metro; p.metro = 0; }
+    if (this.look) { const L = this.look, v = {}; for (const id of L.ids) v[id] = [this.text(x.web_shown(L.trk, id)), id < 0 ? 0 : id >= 48 ? x.web_fx(id - 48) : x.web_param(L.trk, id)];
+      s.look = { trk: L.trk, where: new Uint8Array(mem, x.web_where(), WHERE).slice(), v, apart: x.web_apart(L.trk) }; }
     const out = []; for (let p; (p = x.web_midi_out());) out.push(p >>> 0);
     if (out.length) s.midi = out;
     const seen = new Uint8Array(mem, x.web_map_seen(), 64); if (seen.some(v => v)) { s.seen = seen.slice(); seen.fill(0); }

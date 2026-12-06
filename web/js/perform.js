@@ -7,6 +7,13 @@ export const KEY = { EFFECT: 0x01, TOOL: 0x03, PROJECT: 0x04, ON1: 0x00, RHYTHM:
 export const PG = { SRC1: 0, SRC2: 1, FLT: 2, AMP: 3, FX: 4, LFO: 5, STEP: 6, SET: 7, PROJ: 8, EFF: 9, SMP: 10, SONG: 11 };      // params.h, ui.h
 const I = { PLAYING: 0, BPM10: 1, PATTERN: 2, MUTE: 7, SINCE: 13, N: 14 };                 // c/web.h
 export const ACTS = ['play', 'stop', 'mute', 'fill', 'throw', 'ride', 'tempo', 'hit', 'keys', 'keep', 'back', 'undo', 'clear', 'metro', 'pattern', 'line', 'say', 'end'];
+// Where the panel is (ui_where_t of ui.h, from web_where): page, mixer view, effect shown, keyboard, bank, the effect EFFECT + pad throws into,
+// the line of the page's list, and what the wheel refines after a fader moved (-1: the list)
+export const WHERE = 14;
+export function whereOf(b) {
+  const w = { page: b[0], mix: b[1], eff: b[2], sound: b[3], keys: b[4], scale: b[5], bank: b[6], oct: b[7] << 24 >> 24, send: b[8], list: (b[10] | b[11] << 8) << 16 >> 16, refine: (b[12] | b[13] << 8) << 16 >> 16 };
+  w.inEff = w.mix > 2 || (w.page === PG.EFF && !w.mix); return w;
+}
 const BLK = 32, ONE = 256;                                  // frames a block; score time is in 1/256 steps
 
 // The velocity a pad gives for a strike, as ctl_pad with the panel's usual response (PAD_MID); here the other way round
@@ -15,11 +22,7 @@ export const strike = vel => vel >= 127 ? 108 : Math.max(5, Math.min(107, Math.r
 export class Performer {
   constructor(x, fs = 44100) { this.x = x; this.fs = fs; this.piece = null; this.faders = new Map(); }
   info(i) { return new Int32Array(this.x.memory.buffer, this.x.web_info(), I.N)[i]; }
-  where() {
-    const b = new Uint8Array(this.x.memory.buffer, this.x.web_where(), 9);
-    const w = { page: b[0], mix: b[1], eff: b[2], sound: b[3], keys: b[4], scale: b[5], bank: b[6], oct: b[7] << 24 >> 24, send: b[8] };
-    w.inEff = w.mix > 2 || (w.page === PG.EFF && !w.mix); return w;
-  }
+  where() { return whereOf(new Uint8Array(this.x.memory.buffer, this.x.web_where(), WHERE)); }
   // ---- the hands. What is held is remembered, so that stopping lets go of everything
   key(id, down) { this.x.web_key(id, down ? 1 : 0, this.ms); if (down) this.held.add(id); else this.held.delete(id); }
   tap(id) { this.key(id, 1); this.key(id, 0); }

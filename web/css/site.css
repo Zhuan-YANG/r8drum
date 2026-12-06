@@ -68,6 +68,12 @@ nav a[aria-current] { color: var(--amber-ink); background: var(--amber); }
 .score i.now { top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--rubber); }
 .coach .row { display: flex; gap: 10px; align-items: center; margin-top: 8px; } .coach .row .go { align-self: center; }
 .coach .open { border: 1px solid var(--edge); background: none; border-radius: 4px; padding: 8px 14px; font: 600 15px/1.2 var(--cond); cursor: pointer; } .coach .len { color: var(--soft); font: 600 14px var(--cond); }
+/* a piece: its sounds or how it is played; the sound lesson's parts, a pattern's tracks and its effects */
+.modes { display: flex; gap: 0; margin-bottom: 8px; } .modes button { border: 1px solid var(--edge); background: none; padding: 3px 12px; font: 600 14px/1.4 var(--cond); cursor: pointer; }
+.modes button:first-child { border-radius: 4px 0 0 4px; } .modes button:last-child { border-radius: 0 4px 4px 0; border-left: 0; } .modes button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); } .modes button:disabled { opacity: .4; cursor: default; }
+.parts { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; } .parts .pat { font: 700 13px/24px var(--cond); color: var(--soft); margin: 0 2px 0 6px; } .parts .pat:first-child { margin-left: 0; }
+.parts button { border: 1px solid var(--edge); background: none; border-radius: 3px; padding: 1px 7px; font: 600 13px/1.5 var(--cond); cursor: pointer; max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parts button.done { border-color: var(--go); color: var(--go); } .parts button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .steps { display: flex; gap: 5px; } .steps i { height: 6px; flex: 1; max-width: 60px; border-radius: 3px; background: var(--edge); } .steps i.done { background: var(--go); } .steps i.now { background: var(--amber); }
 
 @media (max-width: 1080px) { #dock { grid-template-columns: auto minmax(0, 1fr); } .desk { grid-column: 1 / -1; flex-flow: row wrap; gap: 8px 20px; } .label { min-width: 0; } }

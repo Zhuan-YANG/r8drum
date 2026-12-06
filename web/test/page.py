@@ -52,7 +52,7 @@ def t_lesson(c, p):
     check('the lesson on throwing follows to its end', a and n() == 4, n())
 def t_pieces(c, p):
     p.open(); c.until('document.querySelectorAll(".lessons button").length > 5'); n = c.js('document.querySelectorAll(".lessons button").length')
-    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.3)
+    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.2); c.js('document.querySelector(".modes [value=play]").click()'); c.sleep(0.2)
     first = c.js('document.querySelector(".coach .say").textContent'); p.shot('piece')
     check(f'the factory pieces are lessons too ({n} buttons), and one that is not in its project says where it is', n == 13 and 'FACTORY' in first, first)
     c.js('document.querySelector(".coach .listen").click()'); c.until('r8.m.perf && r8.m.perf.bar > 1.3', 20); c.until('r8.m.state.project === "FACTORY"', 5)
@@ -65,9 +65,36 @@ def t_pieces(c, p):
     check(f'played by hand, the lesson follows the music and says what comes next ({say[:70]})', 'Next' in c.js('document.querySelector(".coach .say .why")?.textContent || ""'))
     p.click('STOP'); p.open(); c.until('r8.m.state.project', 5)
     check('the next time, the page starts in the player\'s own project, not in FACTORY', c.js('r8.m.state.project') == 'P01', c.js('r8.m.state.project'))
-    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.2); c.js('document.querySelector(".coach .open").click()'); c.until('r8.m.state.project === "FACTORY"', 5)
+    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.2); c.js('document.querySelector(".coach .factory").click()'); c.until('r8.m.state.project === "FACTORY"', 5)
     c.js('document.querySelectorAll(".lessons button")[0].click()'); c.until('r8.m.state.project === "P01"', 5)
     check('Open FACTORY opens it; the 15 second set goes back to P01 and its demo', c.js('r8.m.state.project') == 'P01' and p.info(MUTE) == 0 and p.info(PATTERN) == 0)
+
+# The sound lesson: the moves it asks for are made with the page's own controls (r8.m, as the mouse and the hands make them)
+DO = '''(() => { const S = r8.coach.lesson.sound, v = S.move, m = r8.m; if (!S.started || !v || v.do === 'done') return '';
+  const k = (id, h) => { if (h !== undefined) m.key(h, true); m.key(id, true); m.key(id, false); if (h !== undefined) m.key(h, false); };
+  if (v.do === 'key') k(v.id, v.hold); else if (v.do === 'pad') { m.key(v.hold, true); m.pad(v.pad, 65); m.pad(v.pad, 0); m.key(v.hold, false); }
+  else if (v.do === 'fader') { if (v.nudge) m.fader(v.f, v.to + (v.to < 127 ? 1 : -1)); else if (v.via >= 0) m.fader(v.f, v.via); setTimeout(() => m.fader(v.f, v.to), 40); } else m.wheel(v.d);
+  S.move = null; return v.do; })()'''
+def t_sound(c, p):
+    p.open(); c.until('document.querySelectorAll(".lessons button").length > 5')
+    c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Techno").click()'); c.sleep(0.3)
+    first = c.js('document.querySelector(".coach .say").textContent'); parts = c.js('document.querySelectorAll(".parts button").length')
+    check(f'a piece opens on how its sounds are made, part by part ({parts}), and says where that happens ({first[:50]})', c.js('document.querySelector(".modes [value=sound]").getAttribute("aria-pressed")') == 'true' and parts > 8 and 'FACTORY' in first)
+    c.js('document.querySelector(".coach .factory").click()'); c.until('r8.m.state.project === "FACTORY"', 5); c.sleep(0.3)
+    if p.info(PATTERN) != 0: p.click('RHYTHM', 'right'); p.click('PAD1'); p.click('RHYTHM', 'right'); c.sleep(0.2)
+    intro = c.js('document.querySelector(".coach .say").textContent'); p.shot('sound-intro')
+    check(f'the first part says what the sound is for, and Start is there ({intro[:60]})', 'Kick' in intro and not c.js('document.querySelector(".coach .start").hidden'))
+    c.js('document.querySelector(".coach .start").click()'); c.sleep(0.3); said = c.js('document.querySelector(".coach .say").textContent'); p.shot('sound-step')
+    check(f'Start: the track is back where the part starts, and the lesson says the first move ({said[:60]})', len(said) > 10 and c.js('r8.m.state.look && r8.m.state.look.trk') == 0)
+    moves = []
+    for _ in range(400):
+        if c.js('!!document.querySelector(".parts button.done")'): break
+        d = c.js(DO); moves.append(d) if d else None; c.sleep(0.12)
+    end = c.js('document.querySelector(".coach .say").textContent'); p.shot('sound-done')
+    check(f'done with the page\'s controls ({len(moves)} moves: {",".join(sorted(set(moves)))}), the part is marked done and Next is there ({end[:40]})',
+          c.js('!!document.querySelector(".parts button.done")') and not c.js('document.querySelector(".coach .next").hidden') and c.js('r8.coach.busy') is False, end)
+    c.js('document.querySelector(".coach .next").click()'); c.sleep(0.3)
+    check('Next goes on to the next track', 'Rumble' in c.js('document.querySelector(".coach .say").textContent'), c.js('document.querySelector(".coach .say").textContent')[:60])
 
 GO = '''(i, n) => new Promise(ok => { const h = r8.hands.hands[i], c = r8.P.byName[n], pad = window.fake, go = () => { const X = r8.P.wx(c.x), Z = c.kind === 'fader' ? r8.P.wz(r8.P.faderY(r8.m.faders[c.fader])) : r8.P.wz(c.y),
     dx = X - h.cur[0], dz = Z - h.cur[1], d = Math.hypot(dx, dz), k = d < .12 ? 0 : Math.min(1, .3 + d * .5) / d; pad.axes[2 * i] = dx * k; pad.axes[2 * i + 1] = dz * k; if (k) requestAnimationFrame(go); else setTimeout(ok, 150); }; go(); })'''

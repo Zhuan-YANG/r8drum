@@ -129,6 +129,28 @@ int  EXPORT(web_trig)(int trk, int step) { return step_on(&eng_trk(&E, trk & 7)-
 int  EXPORT(web_fx)(int id) { return id >= 0 && id < FX_N ? E.pat->fx[id] : 0; }
 u8  *EXPORT(web_where)(void) { static ui_where_t w; ui_where(&w); return (u8 *)&w; }       /* ui_where_t: page, mix, eff, eff_sound, keys, scale, bank, oct, send, -, list, refine */
 
+/* ---- the sound lessons (js/sound.js): a track's sound, or the effects, as they are where a lesson starts. Steps and locks stay; RHYTHM + F2
+   takes it back. What the display writes for a value is how a lesson sees that a step is done. */
+void EXPORT(web_sound_from)(int trk, int from)      /* engine and parameters as in pattern from, or with -1 as on a new pattern (pattern_clear, the kit) */
+{
+    static pattern_t b; const track_t *s; track_t *t;
+    if (trk < 0 || trk >= DM_TRACKS || from >= APP_PATTERNS) return;
+    if (from < 0) { pattern_clear(&b); kit_tracks(&b); s = &b.trk[trk]; } else s = &patterns[from].trk[trk];
+    t = eng_trk(&E, trk); pj_keep(ui_pattern_edited());
+    if (s != t) { t->engine = s->engine; for (int i = 0; i < DM_PARAMS; i++) t->param[i] = s->param[i]; }
+    ui_sound(trk);
+}
+void EXPORT(web_fx_from)(int from)                  /* the effects as in pattern from, or with -1 as on a new pattern */
+{
+    u16 d[64];
+    if (from >= APP_PATTERNS) return;
+    if (from < 0) fx_default(d); else for (int i = 0; i < 64; i++) d[i] = patterns[from].fx[i];
+    pj_keep(ui_pattern_now()); for (int i = 0; i < 64; i++) E.pat->fx[i] = d[i];
+    ui_sound(-1);
+}
+int  EXPORT(web_apart)(int trk) { return eng_trk(&E, trk & 7) != &E.pat->trk[trk & 7]; }           /* the track plays its line from another pattern (D39) */
+const char *EXPORT(web_shown)(int trk, int id) { static char d[24]; ui_text(d, trk, id); return d; }      /* id: a track's parameter, DM_PARAMS + an effect's, -1 the preset */
+
 /* ---- the card's samples (pool.h). The factory's are made here when they are read (factory/sounds.h): the same bits as on a computer,
    and nothing to download. The rest are files of js/disk.js. */
 int wav_list(const char *folder, sio_ent *e, int max);

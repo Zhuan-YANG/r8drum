@@ -17,6 +17,15 @@ python3 web/test/page.py # the page, in Chrome without a window; pictures in web
 
 **The Install page** offers files for the card when they have been built before `web/build.sh` runs: `cbuild/drum/out/DRUM.BIN` and `cbuild/chooser/out/APP.BIN` (TI's compiler), and the launcher's patch, which `tools/mkwebpatch.py` makes from `cbuild/launcher/out/launch.out` and your own stock `R8SYS.BIN` (in `fw/`, or named by `R8SYS=`). The patch carries only our own bytes; what the launcher takes over from Zoom's firmware is copied from the visitor's file. Without these files the page still explains everything. `page.py` tries the patch when it finds the same files.
 
+## The factory pieces
+
+The eight pieces of `cbuild/drum/factory` are lessons too, in the project FACTORY, each in two parts (D40), both made by the factory tool into `out/factory/factory.json`:
+
+- **Its sounds:** each track's sound, made again on the panel page by page, from an empty track or from the pattern it grows out of, then the pattern's effects. Start puts the track back where its part starts (notes and locks stay); the lesson says the next key, fader or turn of the wheel and goes on when the display shows the value. At the end the sound is the factory's; RHYTHM + F3 brings that back at once too.
+- **Playing it:** the score, cue by cue, as the music goes. Listen lets R8DRUM play it by itself, through the panel alone.
+
+`test.sh` plays every piece through the panel and compares each bar's loudness with the factory tool's renders; then it does every sound lesson through the panel as a player is told to, and compares every value of every pattern with FACTORY's.
+
 ## Rubber hands
 
 Connect a gamepad and press a button, or choose a look under **Hands**.
@@ -54,6 +63,9 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/handmesh.js` | What they look like: one hand sculpted as a distance field, in three looks, whose skin follows the fingers |
 | `js/gamepad.js` | A gamepad, or the computer's keys in its place |
 | `js/coach.js` | The lessons, which watch what the player does |
+| `js/pieces.js`, `js/perform.js` | A factory piece: its score as a lesson; the score played by itself in the worklet, on the panel alone |
+| `js/sound.js` | A piece's sound lesson: from what the panel shows, the next move |
+| `js/pieces.zh.js` | The pieces' words in Chinese, keyed by the English that the factory tool writes |
 | `js/sounds.js` | The Sounds page. A second instrument plays what one listens to, a third one computes the pictures |
 | `js/files.js` | Projects as files, out of the browser and into it |
 | `js/install.js` | The Install page: the steps, the launcher firmware made from the visitor's own `R8SYS.BIN` and checked against what `tools/utilmenu.py` makes, a zip or a direct write to the card (only the three files, and never onto a card with a boot loader or panel file on it) |
