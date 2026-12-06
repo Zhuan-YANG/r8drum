@@ -94,10 +94,12 @@ def t_sound(c, p):
     check(f'the first part says what the sound is for, and Start is there ({intro[:60]})', 'Kick' in intro and not c.js('document.querySelector(".coach .start").hidden'))
     c.js('document.querySelector(".coach .start").click()'); c.sleep(0.3); said = c.js('document.querySelector(".coach .say").textContent'); p.shot('sound-step')
     check(f'Start: the track is back where the part starts, and the lesson says the first move ({said[:60]})', len(said) > 10 and c.js('r8.m.state.look && r8.m.state.look.trk') == 0)
-    moves = []
+    moves = []; held = None; i = lambda: c.js('r8.coach.lesson.sound.i')
     for _ in range(400):
         if c.js('!!document.querySelector(".parts button.done")'): break
+        if held is None and 'leave it there' in c.js('document.querySelector(".coach .say").textContent'): k = i(); c.sleep(0.5); mid = i(); c.sleep(0.8); held = (k, mid, i())
         d = c.js(DO); moves.append(d) if d else None; c.sleep(0.12)
+    check('a value has to stay a second before the step is done, not only be passed', held and held[0] == held[1] and held[2] > held[0], held)
     end = c.js('document.querySelector(".coach .say").textContent'); p.shot('sound-done')
     check(f'done with the page\'s controls ({len(moves)} moves: {",".join(sorted(set(moves)))}), the part is marked done and Next is there ({end[:40]})',
           c.js('!!document.querySelector(".parts button.done")') and not c.js('document.querySelector(".coach .next").hidden') and c.js('r8.coach.busy') is False, end)

@@ -98,8 +98,9 @@ export function next(part, st, s) {
 }
 
 // ---- the lesson. A part starts when the player asks: the track's sound, or the effects, become what the part starts from (web_sound_from,
-// web_fx_from); steps and locks stay. Each step is done when the display shows its value for a moment; at the end every value is looked at again.
-const HOLD = 300;                                           // ms that a value has to stay
+// web_fx_from); steps and locks stay. Each step is done when the display has shown its value for a second, so that turning through it is not
+// enough; at the end every value is looked at again.
+const HOLD = 1000, HOLD_KEY = 300;                          // ms that a value has to stay; the engine, which a key switches
 export class SoundLesson {
   constructor(piece) { this.p = piece; this.parts = parts(piece); this.k = 0; this.finished = new Set(); this.restart(); }
   restart() { this.i = 0; this.started = false; this.since = 0; this.back = false; }
@@ -153,8 +154,10 @@ export class SoundLesson {
     const st = P.steps[this.i], mv = this.move = next(P, st, sn);                // the move is kept for test/page.py
     if (mv.do === 'done') {
       if (!this.since) this.since = s.ms;
-      if (s.ms - this.since >= HOLD) { this.i++; this.since = 0; this.back = false; }
-      return { say: [`${b(st.param || st.to)} ${st.show || ''} ✓`, `${b(st.param || st.to)} ${st.show || ''} ✓`], why: why(st.why), point: [] };
+      if (s.ms - this.since >= (st.do === 'engine' ? HOLD_KEY : HOLD)) { this.i++; this.since = 0; this.back = false; return this.live(m); }
+      const it = `${b(st.param || st.to)} ${st.show || ''}`;
+      return st.do === 'engine' ? { say: [it + ' ✓', it + ' ✓'], why: why(st.why), point: [] }
+        : { say: [`${it}：停在这里。`, `${it}: leave it there.`], why: ['停一秒，这一步就做好了。', 'A second there, and this step is done.'], point: [] };
     }
     this.since = 0;
     const again = this.back ? ['这个值后来变了：', 'This one changed again: '] : ['', ''];
