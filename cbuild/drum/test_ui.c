@@ -97,8 +97,8 @@ int main(void)
     fresh(); ui_pad(3, 100, ms); press(st(2)); CHECK("a pad selects its track", ui_track() == 3 && on(3, 2) && !on(0, 2));
     { ui_where_t w[5]; fresh(); press(KEY_SOFT1 + 1); ui_where(&w[0]); press(KEY_SOFT1); press(KEY_SOFT1); ui_where(&w[1]); press(KEY_EFFECT); press(KEY_SOFT1 + 2); press(KEY_SOFT1 + 2); ui_where(&w[2]);
       press(KEY_EFFECT); press(KEY_TRACK); ui_where(&w[3]); press(KEY_TRACK); dn(KEY_F1 + 1); turn(3, 0); up(KEY_F1 + 1); press(KEY_DOWN); dn(KEY_RHYTHM); press(st(2)); ui_where(&w[4]); up(KEY_RHYTHM); dn(KEY_F1 + 1); turn(-9, 0); up(KEY_F1 + 1); press(KEY_F1 + 1);
-      CHECK("where the panel is: page, mixer, effect and its sound, KEYS, scale, octave, bank", w[0].page == PG_FLT && !w[0].mix && w[1].page == PG_SRC2 && w[2].page == PG_EFF && w[2].eff == 2 && w[2].eff_sound && !w[2].mix
-            && w[3].mix == 1 && !w[3].keys && w[4].keys && w[4].scale == 3 && w[4].oct == -1 && w[4].bank == 2); }
+      CHECK("where the panel is: page, mixer, effect and its sound, the one to throw into, KEYS, scale, octave, bank", w[0].page == PG_FLT && !w[0].mix && w[1].page == PG_SRC2 && w[2].page == PG_EFF && w[2].eff == 2 && w[2].eff_sound && !w[2].mix
+            && w[3].mix == 1 && !w[3].keys && w[4].keys && w[4].scale == 3 && w[4].oct == -1 && w[4].bank == 2 && w[0].send == 1 && w[2].send == 2); }
 
     fresh(); press(st(0)); u16 before = P.trk[0].param[S_TUNE]; dn(st(0)); ui_fader(0, 100); lcd("lock"); up(st(0));
     CHECK("held step + fader: a lock without pickup, the track's value unchanged, the trig stays, LED orange", P.trk[0].step[0].lock[S_TUNE] == FADER_RAW(100) && P.trk[0].param[S_TUNE] == before && on(0, 0) && led(0) == 3);

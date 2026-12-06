@@ -665,6 +665,28 @@ static int check_hands(const piece_t *pc)
     return bad;
 }
 
+/* A ride holds the panel: its track selected and its page shown until it ends. What selects another track or shows another page meanwhile takes
+   the fader away from it, and a player would first have to go back; so a score must not ask for it. A plain pad selects its track; a throw into
+   another effect than the last one shows that effect (the panel starts with the delay). */
+static int check_rides(const piece_t *pc)
+{
+    int bad = 0, send = 1, keys = 0;
+    for (int j = 0; j < pc->nev; j++) {
+        const ev_t *f = &pc->ev[j]; int change = f->act == A_THROW && f->a != send;
+        if (f->act == A_THROW) send = f->a;
+        if (f->act == A_KEYS) keys = f->a >= 0;
+        int takes = f->act == A_RIDE || f->act == A_CLEAR || (f->act == A_KEYS && f->a >= 0) || f->act == A_PATTERN || f->act == A_SONG || change;
+        for (int i = 0; i < j; i++) {
+            const ev_t *e = &pc->ev[i];
+            if (e->act != A_RIDE || f->at >= e->until) continue;
+            if (takes || (f->act == A_HIT && !keys && e->trk >= 0 && e->a != P_LEVEL && f->c != e->trk)) {
+                fprintf(stderr, "%s:%d: at bar %d: the ride of line %d still needs its track and its page\n", pc->file, f->line, f->at / 16 + 1, e->line); bad++; break;
+            }
+        }
+    }
+    return bad;
+}
+
 /* ---- writing it all */
 static void json_str(FILE *f, const char *s) { fputc('"', f); for (; *s; s++) { if (*s == '"' || *s == '\\') fputc('\\', f); fputc(*s, f); } fputc('"', f); }
 static void write_json(const char *path)
@@ -760,7 +782,7 @@ static int check(void)
     for (const char *const *w = wants; *w; w++) want(*w);
     for (int i = 0; i < npieces; i++) {
         const piece_t *pc = &pieces[i]; char w[8]; snprintf(w, sizeof w, "%d", pc->n);
-        bad += check_hands(pc);
+        bad += check_hands(pc) + check_rides(pc);
         if (pc->n > 8) continue;                         /* the release set */
         u32 live = 0; for (int j = 0; j < pc->nev; j++) if (pc->ev[j].act == A_HIT) live |= 1u << pc->ev[j].trk;
         cover_pattern(&pats[pc->first], w, live); cover_score(pc, w);

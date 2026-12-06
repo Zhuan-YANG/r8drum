@@ -98,8 +98,8 @@ score
 21 mute 8 | Ticks, three steps.
 24:4 keep | This is good: keep a checkpoint of the pattern, sound and all.
 25 clear 3 | Now break it. Clear the hats ...
-27:2 ride 1 SRR 0 80 31 | ... crush the kick's sample rate ...
-29 clear 2 | ... and clear the snare.
+27 clear 2 | ... and the snare ...
+27:2 ride 1 SRR 0 80 31 | ... and crush the kick's sample rate.
 32:4 back | Back to the checkpoint, at once: the hats, the snare and the clean kick.
 36:4 undo | Undo: the broken one again.
 38:4 undo | Undo again, which is redo: back to the checkpoint.
