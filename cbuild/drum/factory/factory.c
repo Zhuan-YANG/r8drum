@@ -1,5 +1,5 @@
 /* The factory pieces (D34-D38): reads the .txt files in pieces/ (README.md says how they are written) and makes from them
-     build OUT        OUT/card/R8DRUM/PROJECTS/FACTORY.R8D, the samples beside it, OUT/factory.json (the scores, for the web), OUT/PIECES.md
+     build OUT        OUT/card/R8DRUM/PROJECTS/FACTORY.R8D, the samples beside it, OUT/factory.json (the scores and the sound lessons, for the web), OUT/PIECES.md
      render OUT N..   OUT/render/NN.wav: piece N played as its score says, on the line out; prints what it measured
      check            coverage of the instrument by the first eight pieces, and whether two hands can play each score
    Everything runs on a computer with the engine of the R8 (no panel code), so what is heard is what the R8 plays. */
@@ -52,6 +52,11 @@ typedef struct {
     char pabout[4][600], xname[4][DM_TRACKS][96];        /* each pattern: what it is; the parts that patterns 2-4 name anew */
 } piece_t;
 static piece_t pieces[16]; static int npieces;
+/* For the sound lessons (D40): why each value is what it is (the "#" comment of the line that set it), what each track's sound is for (its track line's
+   "| text"), and what a pattern was copied from. Texts are numbers into txt[], 0: none. */
+static const char *txt[4096]; static int ntxt = 1;
+typedef struct { u16 name, idea, eng, par[DM_PARAMS], step[DM_STEPS]; s8 preset; } twhy_t;    /* eng: the line that chose the engine, sample or preset */
+static struct { s8 from; twhy_t t[DM_TRACKS]; u16 fx[FX_N]; } pw[NPAT];
 static pattern_t pats[NPAT], blank, ckpt[NPAT];
 static int pat_owner[NPAT];                              /* piece number, 0: unused */
 static pj_state_t ST;
@@ -148,6 +153,10 @@ static piece_t *P_; static int cur_pat = -1, cur_trk = -1, in_score, song_n;
 static int heard[DM_TRACKS];                             /* while reading a score: the pattern each track plays its line from (pattern and line actions) */
 static void defined(int p, const char *s) { if (p < P_->first || p > P_->last) BAD("this piece's patterns are its own four", s); if (pat_owner[p] != P_->n) BAD("this pattern is not defined before the score", s); }
 static track_t *T_(void) { if (cur_pat < 0 || cur_trk < 0) BAD("no track chosen", 0); return &pats[cur_pat].trk[cur_trk]; }
+static int intern(const char *s) { if (!s || !*s) return 0; for (int i = 1; i < ntxt; i++) if (!strcmp(txt[i], s)) return i; if (ntxt == 4096) BAD("too many texts", 0); txt[ntxt] = strdup(s); return ntxt++; }
+static const char *cm_now;                               /* the comment of the line being read */
+static int cw(void) { return intern(cm_now); }
+static twhy_t *W_(void) { return &pw[cur_pat].t[cur_trk]; }
 static void put(char *d, size_t n, const char *s) { if (strlen(s) >= n) BAD("this text is too long for the tool: make it shorter or the tool's room larger", 0); strcpy(d, s); }
 static int split(char *s, char **tok, int max) { int n = 0; for (char *t = strtok(s, " \t"); t && n < max; t = strtok(0, " \t")) tok[n++] = t; return n; }
 static int pos_of(const char *s)                         /* "9", "9:3", "9:3:2" -> steps from the start */
@@ -155,7 +164,7 @@ static int pos_of(const char *s)                         /* "9", "9:3", "9:3:2" 
     int b = 1, be = 1, st = 1; if (sscanf(s, "%d:%d:%d", &b, &be, &st) < 1 || b < 1 || be < 1 || be > 4 || st < 1 || st > 4) BAD("a time is bar[:beat[:step]]", s);
     return (b - 1) * 16 + (be - 1) * 4 + st - 1;
 }
-static void set_param(track_t *t, u16 *dst, const char *kv)  /* NAME=VALUE into dst (the track's parameters or a step's locks) */
+static int set_param(track_t *t, u16 *dst, const char *kv)   /* NAME=VALUE into dst (the track's parameters or a step's locks); the parameter */
 {
     char k[32]; const char *eq = strchr(kv, '='); if (!eq || eq - kv >= 31) BAD("expected NAME=VALUE", kv);
     memcpy(k, kv, (size_t)(eq - kv)); k[eq - kv] = 0;
@@ -166,7 +175,7 @@ static void set_param(track_t *t, u16 *dst, const char *kv)  /* NAME=VALUE into 
         int i = snd_find(nm); if (i < 0) BAD("no such sample", nm); r = param_raw_enum(FIRST_SLOT + i, 128); }
     else r = raw_param(t->engine, id, eq + 1);
     if (r < 0 || r > PARAM_MAX) BAD("value not understood", kv);
-    dst[id] = (u16)r;
+    dst[id] = (u16)r; return id;
 }
 static void steps_of(const char *s, int *list, int *n)  /* "5", "1-16", "1-16/4" */
 {
@@ -180,6 +189,7 @@ static void do_step(char **tok, int nt)
     track_t *t = T_(); int list[64], n, i = 1, all[64], na = 0;
     for (; i < nt && strchr(tok[i], '=') == 0; i++) { steps_of(tok[i], list, &n); for (int j = 0; j < n; j++) all[na++] = list[j]; }
     if (!na) BAD("which step?", 0);
+    if (cm_now) for (int j = 0; j < na; j++) W_()->step[all[j]] = (u16)cw();
     for (int j = 0; j < na; j++) {
         step_t *st = &t->step[all[j]]; int fresh = 1;
         for (int k = i; k < nt; k++) {
@@ -277,7 +287,8 @@ static void read_piece(const char *path)
     char buf[1024];
     while (fgets(buf, sizeof buf, f)) {
         line++; if (!strchr(buf, '\n') && !feof(f)) BAD("a line longer than the tool reads", 0);
-        char *hash = strchr(buf, '#'); if (hash) *hash = 0;
+        char *hash = strchr(buf, '#'); cm_now = 0;
+        if (hash) { *hash = 0; char *c = hash + 1; c[strcspn(c, "\r\n")] = 0; while (*c == ' ' || *c == '\t') c++; size_t l = strlen(c); while (l && (c[l - 1] == ' ' || c[l - 1] == '\t')) c[--l] = 0; if (*c) cm_now = c; }
         char *bar = strstr(buf, " | "), *text = 0; if (bar) { *bar = 0; text = bar + 3; text[strcspn(text, "\r\n")] = 0; }
         buf[strcspn(buf, "\r\n")] = 0;
         char *s = buf; while (*s == ' ' || *s == '\t') s++;
@@ -291,28 +302,29 @@ static void read_piece(const char *path)
         else if (!strcasecmp(k, "pattern")) {
             if (nt < 2 || (cur_pat = pat_index(tok[1])) < P_->first || cur_pat > P_->last) BAD("this piece's patterns are its own four", tok[1]);
             if (pat_owner[cur_pat]) BAD("pattern defined twice", tok[1]);
-            pat_owner[cur_pat] = P_->n; pats[cur_pat] = blank; cur_trk = -1; if (text) put(P_->pabout[cur_pat - P_->first], sizeof P_->pabout[0], text);
-            if (nt >= 4 && !strcasecmp(tok[2], "from")) { int src = pat_index(tok[3]); if (src < 0 || !pat_owner[src]) BAD("copy from a pattern defined before", tok[3]); pats[cur_pat] = pats[src]; }
+            pat_owner[cur_pat] = P_->n; pats[cur_pat] = blank; cur_trk = -1; memset(&pw[cur_pat], 0, sizeof pw[0]); pw[cur_pat].from = -1; for (int t = 0; t < DM_TRACKS; t++) pw[cur_pat].t[t].preset = -1; if (text) put(P_->pabout[cur_pat - P_->first], sizeof P_->pabout[0], text);
+            if (nt >= 4 && !strcasecmp(tok[2], "from")) { int src = pat_index(tok[3]); if (src < 0 || !pat_owner[src]) BAD("copy from a pattern defined before", tok[3]); pats[cur_pat] = pats[src]; pw[cur_pat] = pw[src]; pw[cur_pat].from = (s8)src; }
         }
         else if (cur_pat < 0) BAD("a pattern first", k);
         else if (!strcasecmp(k, "tempo")) pattern_set_tempo(&pats[cur_pat], (u32)lrintf(10 * strtof(tok[1], 0)));
         else if (!strcasecmp(k, "swing")) pats[cur_pat].swing = (u8)atoi(tok[1]);
         else if (!strcasecmp(k, "master")) pats[cur_pat].master = (u16)(!strcasecmp(tok[1], "INF") ? 0 : atoi(tok[1]));
-        else if (!strcasecmp(k, "track")) { cur_trk = atoi(tok[1]) - 1; if (cur_trk < 0 || cur_trk > 7) BAD("track 1-8", 0); if (nt > 2) put(cur_pat == P_->first ? P_->tname[cur_trk] : P_->xname[cur_pat - P_->first][cur_trk], sizeof P_->tname[0], strstr(copy, tok[2])); }
-        else if (!strcasecmp(k, "fm")) { char *pn = strstr(copy, tok[1]); int i = -1; for (int q = 0; q < FM_PRESETS; q++) if (!strcasecmp(pn, fm_preset_name[q])) i = q; if (i < 0) BAD("no such FM preset", pn); fm_preset(T_(), i); }
-        else if (!strcasecmp(k, "engine")) { track_t *t = T_(); int e = !strcasecmp(tok[1], "fm") ? ENG_FM : ENG_SAMPLE; if (t->engine != e) { u16 keep[32]; memcpy(keep, t->param + 16, sizeof keep); params_default(t->param, e); memcpy(t->param + 16, keep, sizeof keep); t->engine = (u8)e; } }
+        else if (!strcasecmp(k, "track")) { cur_trk = atoi(tok[1]) - 1; if (cur_trk < 0 || cur_trk > 7) BAD("track 1-8", 0); if (nt > 2) { put(cur_pat == P_->first ? P_->tname[cur_trk] : P_->xname[cur_pat - P_->first][cur_trk], sizeof P_->tname[0], strstr(copy, tok[2])); W_()->name = (u16)intern(strstr(copy, tok[2])); }
+                                            W_()->idea = (u16)intern(text); }
+        else if (!strcasecmp(k, "fm")) { char *pn = strstr(copy, tok[1]); int i = -1; for (int q = 0; q < FM_PRESETS; q++) if (!strcasecmp(pn, fm_preset_name[q])) i = q; if (i < 0) BAD("no such FM preset", pn); fm_preset(T_(), i); twhy_t *w = W_(); memset(w->par, 0, sizeof w->par); w->eng = (u16)cw(); w->preset = (s8)i; }
+        else if (!strcasecmp(k, "engine")) { track_t *t = T_(); int e = !strcasecmp(tok[1], "fm") ? ENG_FM : ENG_SAMPLE; W_()->eng = (u16)cw(); if (t->engine != e) { memset(W_()->par, 0, 16 * sizeof(u16)); W_()->preset = -1; u16 keep[32]; memcpy(keep, t->param + 16, sizeof keep); params_default(t->param, e); memcpy(t->param + 16, keep, sizeof keep); t->engine = (u8)e; } }
         else if (!strcasecmp(k, "sample")) { track_t *t = T_(); int i = snd_find(strstr(copy, tok[1])); if (i < 0) BAD("no such sample", tok[1]);
-                                             if (t->engine != ENG_SAMPLE) { u16 keep[32]; memcpy(keep, t->param + 16, sizeof keep); params_default(t->param, ENG_SAMPLE); memcpy(t->param + 16, keep, sizeof keep); t->engine = ENG_SAMPLE; }
-                                             t->param[S_SAMPLE] = param_raw_enum(FIRST_SLOT + i, 128); }
-        else if (!strcasecmp(k, "kit")) { track_t *t = T_(); int i = -1; for (int q = 0; q < 8; q++) if (!strcasecmp(tok[1], kit_name[q])) i = q; if (i < 0) BAD("no such kit sound", tok[1]); t->param[S_SAMPLE] = param_raw_enum(i, 128); }
+                                             if (t->engine != ENG_SAMPLE) { memset(W_()->par, 0, 16 * sizeof(u16)); W_()->preset = -1; W_()->eng = (u16)cw(); u16 keep[32]; memcpy(keep, t->param + 16, sizeof keep); params_default(t->param, ENG_SAMPLE); memcpy(t->param + 16, keep, sizeof keep); t->engine = ENG_SAMPLE; }
+                                             t->param[S_SAMPLE] = param_raw_enum(FIRST_SLOT + i, 128); W_()->par[S_SAMPLE] = (u16)cw(); }
+        else if (!strcasecmp(k, "kit")) { track_t *t = T_(); int i = -1; for (int q = 0; q < 8; q++) if (!strcasecmp(tok[1], kit_name[q])) i = q; if (i < 0) BAD("no such kit sound", tok[1]); t->param[S_SAMPLE] = param_raw_enum(i, 128); W_()->par[S_SAMPLE] = (u16)cw(); }
         else if (!strcasecmp(k, "len")) T_()->len = (u8)atoi(tok[1]);
         else if (!strcasecmp(k, "share")) T_()->rsv[0] = (u8)(127 - atoi(tok[1]));
-        else if (!strcasecmp(k, "set")) { track_t *t = T_(); for (int i = 1; i < nt; i++) set_param(t, t->param, tok[i]); }
+        else if (!strcasecmp(k, "set")) { track_t *t = T_(); for (int i = 1; i < nt; i++) { int id = set_param(t, t->param, tok[i]); W_()->par[id] = (u16)cw(); if (id == S_FINE) W_()->par[S_TUNE] = W_()->par[id]; } }
         else if (!strcasecmp(k, "grid")) do_grid(tok, nt);
         else if (!strcasecmp(k, "step")) do_step(tok, nt);
-        else if (!strcasecmp(k, "clearsteps")) { for (int i = 0; i < DM_STEPS; i++) step_clear(&T_()->step[i]); }
+        else if (!strcasecmp(k, "clearsteps")) { for (int i = 0; i < DM_STEPS; i++) step_clear(&T_()->step[i]); memset(W_()->step, 0, sizeof W_()->step); }
         else if (!strcasecmp(k, "fx")) { for (int i = 1; i < nt; i++) { char nm[32]; const char *eq = strchr(tok[i], '='); if (!eq) BAD("fx NAME=VALUE", tok[i]); snprintf(nm, sizeof nm, "%.*s", (int)(eq - tok[i]), tok[i]);
-                                         int id = fx_id(nm), r = id < 0 ? -1 : raw_fx(id, eq + 1); if (id < 0) BAD("no such effect parameter", nm); if (r < 0) BAD("value not understood", tok[i]); pats[cur_pat].fx[id] = (u16)r; } }
+                                         int id = fx_id(nm), r = id < 0 ? -1 : raw_fx(id, eq + 1); if (id < 0) BAD("no such effect parameter", nm); if (r < 0) BAD("value not understood", tok[i]); pats[cur_pat].fx[id] = (u16)r; pw[cur_pat].fx[id] = (u16)cw(); } }
         else if (!strcasecmp(k, "song")) { if (P_->song < 0) BAD("pieces 9-16 have no song slot", 0); pj_song_t *sg = &ST.song[P_->song]; sg->n = 0; sg->loop = nt > 1 && !strcasecmp(tok[1], "loop"); song_n = P_->song; }
         else if (!strcasecmp(k, "row")) {                 /* row PATTERN TIMES [MUTED] [src=TRACK:PATTERN,...]: a scene (D39) */
             if (song_n < 0) BAD("row outside a song", 0); pj_song_t *sg = &ST.song[song_n]; if (sg->n == PJ_ROWS) BAD("64 rows at most", 0);
@@ -378,16 +390,33 @@ static void wav(const char *path, const s16 *d, u32 n, int ch)
 }
 
 /* ---- the gestures: what to press for each action, said in words and as the controls to point at */
-static int fader_of(int engine, int id, int *page2)       /* which fader works a parameter on its page (ui.c's tables, the shared groups and the first source pages) */
+/* The panel (SPEC.md section 7, ui.c's tables fsrc, fpage, lsrc, lpage, fxf, fxl): which page, fader or wheel list works a parameter */
+static const s8 fsrc[2][2][8] = {
+    { { S_TUNE, S_START, S_END, S_LOOP, S_PENV, S_PDEC, S_FADEIN, S_VSTART }, { S_XFADE, S_VTUNE, S_JITTER, S_WIDTH, -1, -1, -1, -1 } },
+    { { F_RATIOC, F_RATIOA, F_RATIOB, F_DETUNE, F_FEEDBK, F_LEVELA, F_LEVELB, -1 }, { F_AATK, F_ADEC, F_AEND, F_BATK, F_BDEC, F_BEND, F_PENV, F_PDEC } } };
+static const s8 fpage[4][8] = { { P_CUTOFF, P_RESO, P_FENV, -1, P_FATK, P_FDEC, P_FSUS, P_FREL }, { P_ATK, P_DEC, P_SUS, P_REL, P_LEVEL, P_PAN, P_VEL, -1 },
+                                { P_DRIVE, P_BITS, P_SRR, P_CHO, P_DLY, P_REV, -1, -1 }, { P_LSPEED, P_LDEPTH, P_LPHASE, P_LFADE, -1, -1, -1, -1 } };
+#define L_PRESET 99                                      /* the FM source page's first list: a preset, which is not a parameter */
+static const s8 lsrc[2][4] = { { S_SAMPLE, S_MODE, -1, -1 }, { L_PRESET, F_ALGO, -1, -1 } };     /* SRC 2 shows the same lists */
+static const s8 lpage[4][4] = { { P_FTYPE, -1, -1, -1 }, { P_VOICE, -1, -1, -1 }, { P_ROUTE, P_CHOKE, -1, -1 }, { P_LDEST, P_LWAVE, P_LTRIG, P_LSYNC } };
+static const u8 fxf[4][8] = {                            /* chorus, delay, reverb, compressor: the keys under the display in the effects */
+    { FXH_RATE, FXH_DEPTH, FXH_FDBK, FXH_WIDTH, FXH_LOCUT, FX_N, FXH_REV, FXH_LEVEL }, { FXD_FDBK, FXD_WIDTH, FX_N, FX_N, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL },
+    { FXR_DEC, FXR_SIZE, FXR_PRE, FXR_MOD, FXR_LOCUT, FXR_HICUT, FX_N, FXR_LEVEL }, { FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_HPF, FX_N, FXC_MAKE, FXC_MIX } };
+static const u8 fxl[4][2] = { { FX_N, FX_N }, { FXD_TIME, FXD_MODE }, { FX_N, FX_N }, { FXC_SRC, FX_N } };
+static const char *const pgname[6] = { "SRC1", "SRC2", "FLT", "AMP", "FX", "LFO" }, *const effname[4] = { "CHO", "DLY", "REV", "CMP" };
+static int page_id(int engine, int pg, int f) { return pg < PG_FLT ? fsrc[engine == ENG_FM][pg][f] : fpage[pg - PG_FLT][f]; }           /* fader f (0-7) */
+static int list_id(int engine, int pg, int l) { return pg == PG_SRC2 ? -1 : pg == PG_SRC1 ? lsrc[engine == ENG_FM][l] : lpage[pg - PG_FLT][l]; }    /* list l (0-3) */
+static int place(int engine, int id, int *pg, int *list) /* the fader (1-8) that works a track parameter, or 0 and its wheel list (1-4); *pg -1: none. A sample's FINE is the wheel after TUNE's fader */
 {
-    static const s8 shared[32] = { 0, 1, 2, 3, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 0, 0, 1, 2, 0, 0, 0, 3, 0, 4 };
-    static const s8 smp[16] = { 0, 1, 1, 2, 3, 0, 5, 6, 7, 4, 1, 8, 2, 3, 4, 0 }, smp2[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0 };
-    static const s8 fm[16] = { 0, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 8 }, fm2[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1 };
-    *page2 = 0;
-    if (id >= 16) return shared[id - 16];
-    if (engine == ENG_FM) { *page2 = fm2[id]; return fm[id]; }
-    *page2 = smp2[id]; return smp[id];
+    *list = 0; if (engine != ENG_FM && id == S_FINE) id = S_TUNE;
+    for (int p = 0; p < 6; p++) for (int i = 0; i < 8; i++) {
+        if (page_id(engine, p, i) == id) { *pg = p; return i + 1; }
+        if (i < 4 && list_id(engine, p, i) == id) { *pg = p; *list = i + 1; return 0; }
+    }
+    *pg = -1; return 0;
 }
+static int eff_of(int id) { int g = fx_group(id); return g == 2 ? 0 : g == 1 ? 1 : g == 0 ? 2 : 3; }
+static int fx_place(int id, int *list) { int e = eff_of(id); *list = 0; for (int i = 0; i < 8; i++) if (fxf[e][i] == id) return i + 1; for (int i = 0; i < 2; i++) if (fxl[e][i] == id) *list = i + 1; return 0; }
 static const char *note_name(int p) { static char t[12]; static const char *const nm[12] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }; if (p) snprintf(t, sizeof t, "%s %+d", nm[((p % 12) + 12) % 12], p); else snprintf(t, sizeof t, "C");    /* the name, and the pitch as the display shows it */
     return t; }
 /* Where a ride is done: the page (PG_ of params.h and ui.h; PG_EFF for an effect, -1 for the mixer), the fader 1-8, and for an effect which one
@@ -396,15 +425,11 @@ static void ride_place(const piece_t *pc, const ev_t *e, int *pg, int *f, int *e
 {
     *eff = -1;
     if (e->trk < 0) {
-        static const u8 fxf[4][8] = { { FXH_RATE, FXH_DEPTH, FXH_FDBK, FXH_WIDTH, FXH_LOCUT, FX_N, FXH_REV, FXH_LEVEL }, { FXD_FDBK, FXD_WIDTH, FX_N, FX_N, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL },
-                                      { FXR_DEC, FXR_SIZE, FXR_PRE, FXR_MOD, FXR_LOCUT, FXR_HICUT, FX_N, FXR_LEVEL }, { FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_HPF, FX_N, FXC_MAKE, FXC_MIX } };
-        int g = fx_group(e->a); *eff = g == 2 ? 0 : g == 1 ? 1 : g == 0 ? 2 : 3; *f = 0; *pg = PG_EFF;
-        for (int i = 0; i < 8; i++) if (fxf[*eff][i] == e->a) *f = i + 1;
+        int l; *eff = eff_of(e->a); *pg = PG_EFF; *f = fx_place(e->a, &l);
         return;
     }
     if (e->a == P_LEVEL) { *pg = -1; *f = e->trk + 1; return; }
-    int two, g = group_of(e->a); *f = fader_of(pats[e->src].trk[e->trk].engine, e->a, &two); (void)pc;
-    *pg = g == 0 ? (two ? PG_SRC2 : PG_SRC1) : g == 1 ? PG_FLT : g == 2 ? PG_AMP : g == 3 ? PG_FX : PG_LFO;
+    int l; *f = place(pats[e->src].trk[e->trk].engine, e->a, pg, &l); (void)pc;
 }
 static int stopped(const piece_t *pc, const ev_t *e)     /* nothing plays when this cue comes: a pattern or a line changes at once */
 {
@@ -718,6 +743,224 @@ static int check_rides(const piece_t *pc)
     return bad;
 }
 
+/* ---- the sound lessons (D40): each track from where it starts to its sound, a control at a time, as the panel does it. A step names the page,
+   the fader (with the position to put it at and the wheel's clicks after it, to land on what the display shows) or the wheel's list, and why.
+   The steps are replayed here on a copy of the track as ui.c would change it; whatever the display would not show as it is in the pattern is
+   a problem of the check. */
+static void json_str(FILE *f, const char *s);
+static int lesson_bad;                                   /* steps the panel cannot do as written */
+static const u8 first_preset[DM_TRACKS] = { 0, 2, 3, 4, 6, 5, 12, 8 };          /* ui.c switch_engine: what FUNC + SRC loads into a track that was SAMPLE */
+static const char *slot_text(int slot) { static char b[16]; if (slot < 8) return kit_name[slot]; if (slot - FIRST_SLOT < snd_count()) return snd_name(slot - FIRST_SLOT); snprintf(b, sizeof b, "SLOT %d", slot + 1); return b; }
+static void vtext(char *d, int engine, const u16 *p, int id)            /* a value as the display shows it (ui.c value_text) */
+{
+    if (engine != ENG_FM && id == S_SAMPLE) { strcpy(d, slot_text(param_enum(engine, id, p[id]))); return; }
+    if (engine != ENG_FM && (id == S_TUNE || id == S_FINE)) {           /* semitones and cents, one control */
+        int c = 100 * param_enum(engine, S_TUNE, p[S_TUNE]) + param_enum(engine, S_FINE, p[S_FINE]), a = abs(c);
+        sprintf(d, "%s%d", c < 0 ? "-" : c ? "+" : "", a / 100); if (a % 100) sprintf(d + strlen(d), ".%02d", a % 100); return; }
+    if (id == P_LSPEED && param_enum(engine, P_LSYNC, p[P_LSYNC])) {
+        static const char *const len[LFO_RATES] = { "16BAR", "8BAR", "4BAR", "3BAR", "2BAR", "1.5BR", "1BAR", "3/4", "1/2", "3/8", "1/4", "3/16", "1/8", "3/32", "1/16", "1/32" };
+        strcpy(d, len[lfo_rate(p[id])]); return; }
+    param_text(d, engine, id, p[id]);
+}
+static void wheel(int engine, u16 *p, int id, int d)    /* the wheel, slowly, after the fader of id has moved (ui.c ui_wheel) */
+{
+    const param_t *pi = param_info(engine, id);
+    if (engine != ENG_FM && id == S_TUNE) {
+        int c = 100 * param_enum(engine, S_TUNE, p[S_TUNE]) + param_enum(engine, S_FINE, p[S_FINE]) + d; c = c > 2450 ? 2450 : c < -2450 ? -2450 : c;
+        int n = (c + 2450) / 100 - 24; if (n > 24) n = 24;
+        p[S_TUNE] = param_raw_int(engine, S_TUNE, n); p[S_FINE] = param_raw_int(engine, S_FINE, c - 100 * n);
+    } else if (id == P_LSPEED && param_enum(engine, P_LSYNC, p[P_LSYNC])) { int n = lfo_rate(p[id]) + d; p[id] = param_raw_enum(n < 0 ? 0 : n >= LFO_RATES ? LFO_RATES - 1 : n, LFO_RATES); }
+    else if (pi->kind == K_ENUM) { int n = param_enum(engine, id, p[id]) + d, c = id == P_LDEST ? lfo_dests(engine) : (int)pi->hi; p[id] = param_raw_enum(n < 0 ? 0 : n >= c ? c - 1 : n, (int)pi->hi); }
+    else { int v = p[id] + 16 * d; p[id] = (u16)(v < 0 ? 0 : v > PARAM_MAX ? PARAM_MAX : v); }
+}
+/* The fader sets FADER_RAW(position), 129 apart; the wheel then moves 16 per click (a list's entry, cents, a synced speed's length: one per click).
+   So every stored value can be reached: the position and the clicks that make the display show want, with as few clicks as can be. */
+static int reach_any(void (*wh)(const void *, u16 *, int, int), void (*tx)(const void *, char *, const u16 *, int), const void *ctx, u16 *p, int id, const char *want, int target, int *pos, int *clicks)
+{
+    char t[16]; u16 q[64]; int bv = -1, bk = 0, v0 = (target + 64) / 129; if (v0 > 127) v0 = 127;
+    for (int v = 0; v < 128; v++) {
+        int k0 = (int)lrint((target - FADER_RAW(v)) / 16.0);
+        for (int d = -3; d <= 3; d++) {
+            int ks[2] = { k0 + d, d }, nk = 2;               /* the steps of 16 that land near the target, and a few clicks of a list or of cents */
+            for (int j = 0; j < nk; j++) {
+                int k = ks[j]; if (abs(k) > 400 || (bv >= 0 && (abs(k) > abs(bk) || (abs(k) == abs(bk) && abs(v - v0) >= abs(bv - v0))))) continue;
+                memcpy(q, p, sizeof q); q[id] = (u16)FADER_RAW(v); if (k) wh(ctx, q, id, k); tx(ctx, t, q, id);
+                if (!strcmp(t, want)) { bv = v; bk = k; }
+            }
+        }
+    }
+    if (bv < 0) {                                         /* cents or a list from the nearest position, further away */
+        for (int k = 4; k <= 400 && bv < 0; k++) for (int sg = -1; sg <= 1 && bv < 0; sg += 2) { memcpy(q, p, sizeof q); q[id] = (u16)FADER_RAW(v0); wh(ctx, q, id, sg * k); tx(ctx, t, q, id); if (!strcmp(t, want)) { bv = v0; bk = sg * k; } }
+        if (bv < 0) return 0;
+    }
+    memcpy(q, p, sizeof q); q[id] = (u16)FADER_RAW(bv); if (bk) wh(ctx, q, id, bk); memcpy(p, q, sizeof q);
+    *pos = bv; *clicks = bk; return 1;
+}
+static void trk_wheel(const void *e, u16 *p, int id, int d) { wheel(*(const int *)e, p, id, d); }
+static void trk_text(const void *e, char *t, const u16 *p, int id) { vtext(t, *(const int *)e, p, id); }
+static int reach(int engine, u16 *p, int id, const char *want, int target, int *pos, int *clicks)
+{
+    u16 q[64]; memcpy(q, p, DM_PARAMS * sizeof(u16)); int r = reach_any(trk_wheel, trk_text, &engine, q, id, want, target, pos, clicks); if (r) memcpy(p, q, DM_PARAMS * sizeof(u16)); return r;
+}
+static void fx_wheel(u16 *fx, int id, int d) { const param_t *p = fx_info(id); if (p->kind == K_ENUM) { int n = fx_enum(id, fx[id]) + d, c = (int)p->hi; fx[id] = param_raw_enum(n < 0 ? 0 : n >= c ? c - 1 : n, c); } else { int v = fx[id] + 16 * d; fx[id] = (u16)(v < 0 ? 0 : v > PARAM_MAX ? PARAM_MAX : v); } }
+static void fx_wh(const void *c, u16 *fx, int id, int d) { (void)c; fx_wheel(fx, id, d); }
+static void fx_tx(const void *c, char *t, const u16 *fx, int id) { (void)c; fx_text(t, id, fx[id]); }
+static int fx_reach(u16 *fx, int id, const char *want, int target, int *pos, int *clicks)
+{
+    u16 q[64]; memcpy(q, fx, FX_N * sizeof(u16)); int r = reach_any(fx_wh, fx_tx, 0, q, id, want, target, pos, clicks); if (r) memcpy(fx, q, FX_N * sizeof(u16)); return r;
+}
+static int differ(int engine, const u16 *a, const u16 *b)    /* values that the display shows differently, or that no control can change */
+{
+    int n = 0; char x[16], y[16];
+    for (int id = 0; id < DM_PARAMS; id++) {
+        int pg, l; place(engine, id, &pg, &l);
+        if (pg < 0) { n += a[id] != b[id]; continue; }
+        vtext(x, engine, a, id); vtext(y, engine, b, id); n += strcmp(x, y) != 0;
+    }
+    return n;
+}
+static void problem(const piece_t *pc, int p, int t, const char *what, const char *name)
+{
+    char pn[4]; pat_text(pn, p); fprintf(stderr, "%s: %s track %d%s%s: %s\n", pc->file, pn, t + 1, name ? ", " : "", name ? name : "", what); lesson_bad++;
+}
+/* A lesson as data: written as JSON for the web, and as a recipe in PIECES.md */
+enum { LS_ENGINE, LS_PRESET, LS_PARAM, LS_FX };
+typedef struct { u8 kind, page, fader, list, eff, fm; s16 lock, pos, wheel, id, loads; u16 raw, why; char show[16]; const char *param; } lstep_t;
+typedef struct { int track, name, idea, isnew, from, n, nl; lstep_t st[64], lk[1024]; } lesson_t;
+static lstep_t *add(lstep_t *a, int *n, int max) { if (*n == max) { fprintf(stderr, "a lesson with more than %d steps\n", max); exit(1); } lstep_t *s = &a[(*n)++]; memset(s, 0, sizeof *s); s->lock = -1; s->loads = -1; return s; }
+static void par_step(const piece_t *pc, int p, int t, int engine, u16 *cur, const u16 *want, int id, int why, lstep_t *s)    /* one value, by its fader or its list */
+{
+    int pg, l, f = place(engine, id, &pg, &l); vtext(s->show, engine, want, id);
+    s->kind = LS_PARAM; s->id = (s16)id; s->raw = want[id]; s->why = (u16)why; s->param = param_info(engine, id)->name;
+    if (pg < 0) { problem(pc, p, t, "no control sets this", s->param); return; }
+    s->page = (u8)pg;
+    if (f) { int pos, k; if (!reach(engine, cur, id, s->show, want[id], &pos, &k)) { problem(pc, p, t, "the fader and the wheel cannot show this", s->param); pos = k = 0; } s->fader = (u8)f; s->pos = (s16)pos; s->wheel = (s16)k; }
+    else { s->list = (u8)l; cur[id] = want[id]; }
+}
+static int make_lesson(const piece_t *pc, int p, int t, lesson_t *L)      /* 0: the track has none in this pattern */
+{
+    const track_t *T = &pats[p].trk[t]; int from = pw[p].from; const track_t *S = from >= 0 ? &pats[from].trk[t] : &blank.trk[t]; const twhy_t *W = &pw[p].t[t];
+    int locks = 0; for (int k = 0; k < DM_STEPS; k++) for (int id = 0; id < DM_PARAMS; id++) if (T->step[k].lock[id] != LOCK_NONE && (from < 0 || T->step[k].lock[id] != S->step[k].lock[id])) locks = 1;
+    int sound = T->engine != S->engine || differ(T->engine, S->param, T->param);
+    if (!sound && !locks) return 0;
+    int q = p - pc->first;
+    L->track = t; L->name = W->name; L->idea = W->idea; L->isnew = (q ? pc->xname[q][t] : pc->tname[t])[0] != 0; L->from = from; L->n = L->nl = 0;
+    int words = 0; track_t cur = *S;
+    /* the engine, and for FM the preset to start from: the file's, after a change of engine, else the one that leaves fewest values to set */
+    int pre = -1, fresh = T->engine != cur.engine;
+    if (T->engine == ENG_FM) {
+        track_t base = cur; if (fresh) fm_preset(&base, first_preset[t]);
+        if (fresh && W->preset >= 0) pre = W->preset == first_preset[t] ? -1 : W->preset;
+        else { int cost = differ(ENG_FM, base.param, T->param); for (int n = 0; n < FM_PRESETS; n++) { track_t x = base; fm_preset(&x, n); int c = differ(ENG_FM, x.param, T->param) + 1; if (c < cost) { cost = c; pre = n; } } }
+    }
+    if (fresh) {
+        lstep_t *s = add(L->st, &L->n, 64); s->kind = LS_ENGINE; s->fm = T->engine == ENG_FM;
+        if (s->fm) { s->loads = first_preset[t]; fm_preset(&cur, first_preset[t]); }
+        else { u16 d[DM_PARAMS]; params_default(d, ENG_SAMPLE); for (int i = 0; i < DM_PARAMS; i++) if (i < P_LEVEL || i == P_VEL || i == P_VOICE || (i >= P_DRIVE && i <= P_SRR)) cur.param[i] = d[i];
+               cur.param[S_SAMPLE] = param_raw_enum(t, SMP_SLOTS); cur.engine = ENG_SAMPLE; }
+        if (pre < 0) s->why = W->eng;
+        words |= 2;                                       /* a new source: what it is for must be said */
+    }
+    if (pre >= 0) {
+        lstep_t *s = add(L->st, &L->n, 64); s->kind = LS_PRESET; s->page = PG_SRC1; s->list = 1; s->id = -1; s->raw = (u16)pre; s->why = W->eng; s->param = "PRESET"; snprintf(s->show, sizeof s->show, "%s", fm_preset_name[pre]);
+        words |= 2; fm_preset(&cur, pre);
+    }
+    /* the pages in the panel's order, on each the lists before the faders: a filter's type before its cutoff, a sync before a speed */
+    int e = T->engine; char a[16], b[16];
+    for (int pg = 0; pg < 6; pg++) for (int i = 0; i < 12; i++) {
+        int id = i < 4 ? list_id(e, pg, i) : page_id(e, pg, i - 4); if (id < 0 || id == L_PRESET) continue;
+        vtext(a, e, cur.param, id); vtext(b, e, T->param, id); if (!strcmp(a, b)) continue;
+        int why = W->par[id]; words |= why != 0; if (id == S_SAMPLE) words |= 2; par_step(pc, p, t, e, cur.param, T->param, id, why, add(L->st, &L->n, 64));
+    }
+    for (int id = 0; id < DM_PARAMS; id++) { int pg, l; place(e, id, &pg, &l); if (pg < 0 && cur.param[id] != T->param[id]) problem(pc, p, t, "no control sets this", param_info(e, id)->name); }
+    if (differ(e, cur.param, T->param)) problem(pc, p, t, "the steps do not end at the sound", 0);
+    if (L->n && !W->idea && (from < 0 || (words & 2) || !(words & 1))) problem(pc, p, t, "the lesson needs to say what this sound is for: \"track N Name | what it is for\"", 0);   /* a change of a part can say it by its reasons */
+    if (locks) for (int k = 0; k < DM_STEPS; k++) for (int id = 0; id < DM_PARAMS; id++) {
+        u16 lk = T->step[k].lock[id]; if (lk == LOCK_NONE || (e != ENG_FM && id == S_FINE && T->step[k].lock[S_TUNE] != LOCK_NONE)) continue;
+        u16 q2[DM_PARAMS], w2[DM_PARAMS]; memcpy(q2, T->param, sizeof q2); memcpy(w2, T->param, sizeof w2); w2[id] = lk;
+        if (e != ENG_FM && id == S_TUNE && T->step[k].lock[S_FINE] != LOCK_NONE) w2[S_FINE] = T->step[k].lock[S_FINE];
+        lstep_t *s = add(L->lk, &L->nl, 1024); s->lock = (s16)k; par_step(pc, p, t, e, q2, w2, id, W->step[k], s);
+    }
+    return 1;
+}
+static void make_fx(const piece_t *pc, int p, lesson_t *L)   /* the pattern's effects from where they start */
+{
+    int from = pw[p].from; u16 cur[FX_N]; const u16 *T = pats[p].fx; memcpy(cur, from >= 0 ? pats[from].fx : blank.fx, sizeof cur); char a[16]; L->n = 0; L->from = from;
+    for (int ef = 0; ef < 4; ef++) for (int i = 0; i < 10; i++) {
+        int id = i < 2 ? fxl[ef][i] : fxf[ef][i - 2]; if (id >= FX_N) continue;
+        lstep_t *s = add(L->st, &L->n, 64); fx_text(a, id, cur[id]); fx_text(s->show, id, T[id]); if (!strcmp(a, s->show)) { L->n--; continue; }
+        s->kind = LS_FX; s->page = PG_EFF; s->eff = (u8)ef; s->id = (s16)id; s->raw = T[id]; s->why = pw[p].fx[id]; s->param = fx_info(id)->name;
+        if (i < 2) { s->list = (u8)(i + 1); cur[id] = T[id]; }
+        else { int pos, k; if (!fx_reach(cur, id, s->show, T[id], &pos, &k)) { problem(pc, p, -1, "the fader and the wheel cannot show this", s->param); pos = k = 0; } s->fader = (u8)(i - 1); s->pos = (s16)pos; s->wheel = (s16)k; }
+    }
+    for (int id = 0; id < FX_N; id++) { int l; if (!fx_place(id, &l) && !l && cur[id] != T[id]) problem(pc, p, -1, "no control sets this effect value", fx_info(id)->name); }
+}
+static int check_lessons(const piece_t *pc)              /* problems; a piece's first pattern must make sounds of its own */
+{
+    static lesson_t L; int n = 0; lesson_bad = 0;
+    for (int p = pc->first; p <= pc->last; p++) { if (!pat_owner[p]) continue; for (int t = 0; t < DM_TRACKS; t++) n += make_lesson(pc, p, t, &L) && p == pc->first; make_fx(pc, p, &L); }
+    if (!n) { fprintf(stderr, "%s: no sound lesson: the first pattern makes no sound of its own\n", pc->file); lesson_bad++; }
+    return lesson_bad;
+}
+static void json_text(FILE *f, const char *k, int i) { if (i) { fprintf(f, ", \"%s\": ", k); json_str(f, txt[i]); } }
+static void json_steps(FILE *f, const lstep_t *st, int n)
+{
+    for (int i = 0; i < n; i++) {
+        const lstep_t *s = &st[i]; fprintf(f, "%s\n          {", i ? "," : "");
+        if (s->kind == LS_ENGINE) { fprintf(f, "\"do\": \"engine\", \"from\": \"%s\", \"to\": \"%s\", \"keys\": \"MASTER SRC\"", s->fm ? "SAMPLE" : "FM", s->fm ? "FM" : "SAMPLE");
+                                    if (s->loads >= 0) { fprintf(f, ", \"loads\": "); json_str(f, fm_preset_name[s->loads]); } }
+        else {
+            if (s->lock >= 0) fprintf(f, "\"step\": %d, ", s->lock + 1);
+            if (s->kind == LS_FX) fprintf(f, "\"page\": \"EFFECT\", \"effect\": \"%s\", ", effname[s->eff]); else fprintf(f, "\"page\": \"%s\", ", pgname[s->page]);
+            if (s->fader) { fprintf(f, "\"fader\": %d, \"pos\": %d, ", s->fader, s->pos); if (s->wheel) fprintf(f, "\"wheel\": %d, ", s->wheel); } else fprintf(f, "\"list\": %d, ", s->list);
+            fprintf(f, "\"param\": "); json_str(f, s->param); if (s->kind != LS_PRESET) fprintf(f, ", \"id\": %d", s->id); fprintf(f, ", \"raw\": %d, \"show\": ", s->raw); json_str(f, s->show);
+        }
+        json_text(f, "why", s->why); fprintf(f, "}");
+    }
+}
+static void json_lessons(FILE *f, const piece_t *pc)     /* the piece's "sound": one entry per pattern */
+{
+    static lesson_t L; fprintf(f, ", \"sound\": [");
+    for (int p = pc->first, np = 0; p <= pc->last; p++) {
+        if (!pat_owner[p]) continue; char pn[4], fp[4]; pat_text(pn, p); if (pw[p].from >= 0) pat_text(fp, pw[p].from);
+        fprintf(f, "%s\n    {\"pattern\": \"%s\", \"from\": ", np++ ? "," : "", pn); if (pw[p].from >= 0) fprintf(f, "\"%s\"", fp); else fprintf(f, "null");
+        fprintf(f, ", \"tracks\": [");
+        for (int t = 0, nt = 0; t < DM_TRACKS; t++) {
+            if (!make_lesson(pc, p, t, &L)) continue;
+            fprintf(f, "%s\n      {\"track\": %d", nt++ ? "," : "", t + 1); json_text(f, "name", L.name); json_text(f, "idea", L.idea);
+            fprintf(f, ", \"new\": %s, \"start\": \"%s\", \"steps\": [", L.isnew ? "true" : "false", L.from >= 0 ? fp : "empty");
+            json_steps(f, L.st, L.n); fprintf(f, "\n        ], \"locks\": ["); json_steps(f, L.lk, L.nl); fprintf(f, "\n        ]}");
+        }
+        make_fx(pc, p, &L); fprintf(f, "\n    ], \"effects\": ["); json_steps(f, L.st, L.n); fprintf(f, "\n    ]}");
+    }
+    fprintf(f, "\n  ]");
+}
+static void md_steps(FILE *f, const lstep_t *st, int n)  /* a recipe: "FUNC + SRC: FM · SRC: preset PLUCK, ALGO 4 · FLT: HP, CUTOF 900" */
+{
+    int pg = -1;
+    for (int i = 0; i < n; i++) {
+        const lstep_t *s = &st[i];
+        if (s->kind == LS_ENGINE) { fprintf(f, "%sFUNC + SRC: %s", i ? " · " : "", s->fm ? "FM" : "SAMPLE"); if (s->loads >= 0) fprintf(f, " (it loads %s)", fm_preset_name[s->loads]); pg = -1; continue; }
+        int np = s->kind == LS_FX ? 100 + s->eff : s->page; const char *nm = s->kind == LS_FX ? effname[s->eff] : pgname[s->page];
+        if (np != pg) fprintf(f, "%s%s: ", i ? " · " : "", nm); else fprintf(f, ", ");
+        pg = np;
+        if (s->kind == LS_PRESET) fprintf(f, "preset %s", s->show); else if (s->list && (!strcmp(s->param, "SMPL") || s->id == P_FTYPE)) fprintf(f, "%s", s->show); else fprintf(f, "%s %s", s->param, s->show);
+    }
+}
+static void md_lessons(FILE *f, const piece_t *pc)
+{
+    static lesson_t L; char pn[4], fp[4];
+    fprintf(f, "\n| Sound | How it is made (each value as the display shows it) |\n| --- | --- |\n");
+    for (int p = pc->first; p <= pc->last; p++) {
+        if (!pat_owner[p]) continue; pat_text(pn, p); if (pw[p].from >= 0) pat_text(fp, pw[p].from);
+        for (int t = 0; t < DM_TRACKS; t++) {
+            if (!make_lesson(pc, p, t, &L) || !L.n) continue;
+            fprintf(f, "| %s %d %s | ", pn, t + 1, L.name ? txt[L.name] : ""); if (L.from >= 0) fprintf(f, "From %s: ", fp); md_steps(f, L.st, L.n); fprintf(f, " |\n");
+        }
+        make_fx(pc, p, &L); if (L.n) { fprintf(f, "| %s effects | ", pn); if (L.from >= 0) fprintf(f, "From %s: ", fp); md_steps(f, L.st, L.n); fprintf(f, " |\n"); }
+    }
+}
+
 /* ---- writing it all */
 static void json_str(FILE *f, const char *s) { fputc('"', f); for (; *s; s++) { if (*s == '"' || *s == '\\') fputc('\\', f); fputc(*s, f); } fputc('"', f); }
 static void write_json(const char *path)
@@ -746,7 +989,7 @@ static void write_json(const char *path)
             if (e->act == A_LINE || e->act == A_PATTERN) { char p2[4]; pat_text(p2, e->a); fprintf(f, ", \"pattern\": \"%s\"", p2); }
             fprintf(f, "}"); first = 0;
         }
-        fprintf(f, "\n  ]}%s\n", i + 1 < npieces ? "," : "");
+        fprintf(f, "\n  ]"); json_lessons(f, pc); fprintf(f, "}%s\n", i + 1 < npieces ? "," : "");
     }
     fprintf(f, "]}\n"); fclose(f);
 }
@@ -764,13 +1007,15 @@ static void write_md(const char *path)
         int lastp = pc->first; for (int q = pc->first; q <= pc->last; q++) if (pat_owner[q]) lastp = q; char pl2[4]; pat_text(pl2, lastp);
         fprintf(f, "## %d. %s\n\n%s %s%s%s, %u.%u BPM, %d bars, about %d:%02d.\n\n%s\n\n", pc->n, pc->title, lastp > pc->first ? "Patterns" : "Pattern", p, lastp > pc->first ? "-" : "", lastp > pc->first ? pl2 : "",
                 b / 10, b % 10, pc->bars, (int)secs / 60, (int)secs % 60, pc->about);
-        fprintf(f, "| Track | |\n| --- | --- |\n"); for (int t = 0; t < 8; t++) if (pc->tname[t][0]) fprintf(f, "| %d | %s |\n", t + 1, pc->tname[t]);
+        fprintf(f, "| Track | | What it is for |\n| --- | --- | --- |\n");
+        for (int t = 0; t < 8; t++) if (pc->tname[t][0]) fprintf(f, "| %d | %s | %s |\n", t + 1, pc->tname[t], pw[pc->first].t[t].idea ? txt[pw[pc->first].t[t].idea] : "");
         if (pc->pabout[0][0] || pc->pabout[1][0]) {
             fprintf(f, "\n| Pattern | |\n| --- | --- |\n");
             for (int q = 0; q < 4; q++) { if (!pat_owner[pc->first + q]) continue; char pn[4]; pat_text(pn, pc->first + q); fprintf(f, "| %s | %s", pn, pc->pabout[q]);
                 for (int t = 0, k = 0; t < 8; t++) if (pc->xname[q][t][0]) fprintf(f, "%s track %d: %s", k++ ? ";" : " New:", t + 1, pc->xname[q][t]);
                 fprintf(f, " |\n"); }
         }
+        md_lessons(f, pc);
         fprintf(f, "\n| Bar | Do | Hear |\n| --- | --- | --- |\n");
         for (int j = 0; j < pc->nev; j++) {
             const ev_t *e = &pc->ev[j]; char d[400], k[80], at[16]; if (e->act == A_END) continue; gesture(d, sizeof d, pc, e, k, sizeof k); bar_text(at, e->at);
@@ -827,6 +1072,7 @@ static int check(void)
     for (int i = 0; i < npieces; i++) {
         const piece_t *pc = &pieces[i]; char w[8]; snprintf(w, sizeof w, "%d", pc->n);
         bad += check_hands(pc) + check_rides(pc);
+        bad += check_lessons(pc);
         if (pc->n > 8) continue;                         /* the release set */
         u32 live = 0; for (int j = 0; j < pc->nev; j++) if (pc->ev[j].act == A_HIT) live |= 1u << pc->ev[j].trk;
         cover_pattern(&pats[pc->first], w, live); cover_score(pc, w);

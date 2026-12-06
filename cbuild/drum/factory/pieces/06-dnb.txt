@@ -8,7 +8,7 @@ tempo 174
 swing 50
 master 32
 
-track 1 Break
+track 1 Break | A break built by R8DRUM from its own hits, tuned up 40 cents so that a break made at 170 fits 174, and spread wide.
 sample BRK 170A
 set FINE=+40 WIDTH=55 LEVEL=114 TYPE=LP12 CUTOF=12k        # the top of the break: crisp, without the sizzle above it
 len 32
@@ -20,25 +20,25 @@ step 15 n=0:90 START=12.5 cond=1:2              # one snare more
 step 27 n=0:100 MODE=<ONE START=37.5 END=44 cond=4:4    # a snare backwards, swelling into the next one
 step 31 n=0:100 START=87.5 rep=2 span=1 cond=2:4
 
-track 2 Kick
+track 2 Kick | A punchy, short kick under the break, so that its downbeats hit harder.
 sample BD PUNCH
 set LEVEL=104 DEC=250m SUS=0
 len 32
 grid x.........x.......x.......x.....
 
-track 3 Snare
+track 3 Snare | A tight snare a semitone up, doubling the break's backbeat.
 sample SD TIGHT
 set LEVEL=104 REVRB=25 TUNE=+1
 len 32
 grid ....x.......x.......x.......x...
 
-track 4 Ride
+track 4 Ride | A ride on the left, the shimmer over the break.
 sample RIDE
 set LEVEL=100 PAN=25L DEC=600m SUS=0 VEL=60 TYPE=LP12 CUTOF=6.5k       # crisp, not sizzling: the top above the hat's body is cut
 grid x...x...x...x...
 step 3 7 11 15 n=0:60 prob=45
 
-track 5 Reese
+track 5 Reese | The Reese bass: two detuned voices that beat against each other, through a low-pass that an LFO moves slowly over two bars.
 engine fm
 set ALGO=7 RATC=0.5 RATA=0.5 RATB=0.5 DETUN=35 FDBK=55 LEVA=55 LEVB=80 A.END=90 B.END=100     # two voices about 18 cents apart
 set TYPE=LP24 CUTOF=500 RESO=25 DRIVE=30 ATK=5m SUS=100 REL=60m VCE=MONO LEVEL=90 CHORS=35
@@ -63,7 +63,7 @@ step 57 n=-8:104:0:16
 step 61 n=-5:100:0:8
 step 63 n=-6:104:0:8 PENV=-1 PDEC=50m
 
-track 6 Pad
+track 6 Pad | A dark pad whose filter opens once per chord.
 fm PAD
 set CUTOF=600 LEVEL=74 REVRB=45 DELAY=15 PAN=10R
 set DEST=CUTOF DEPTH=+45 WAVE=SAW TRIG=ONE SYNC=ON SPEED=32st       # once per chord: the filter opens over two bars
@@ -71,7 +71,7 @@ len 64
 step 1 n=-5:76:0:124 n=-1:72:0:124 n=2:70:0:124 n=6:68:0:124       # E minor 9
 step 33 n=-8:76:0:124 n=-5:72:0:124 n=-1:70:0:124 n=2:68:0:124     # C major 9
 
-track 7 Pluck
+track 7 Pluck | A short synth pluck for the melody, into the delay.
 engine fm                                        # a pluck as an analog synth makes it: a bright start that a filter envelope closes
 set ALGO=2 RATC=1 RATA=1 RATB=2 DETUN=4 FDBK=0 LEVA=45 LEVB=18 A.DEC=220m A.END=15 B.DEC=60m B.END=0
 set TYPE=LP24 CUTOF=1.2k RESO=25 ENV=+4 F.DEC=160m ATK=1m DEC=420m SUS=0 REL=150m VCE=POLY LEVEL=104 PAN=15L DELAY=45 REVRB=20
@@ -87,7 +87,7 @@ step 23 n=9:84
 step 27 n=7:76 cond=1:2
 step 27 n=2:76 cond=2:2
 
-track 8 Sub
+track 8 Sub | A sine an octave down under the Reese: the Reese is all motion, the sub all weight.
 engine fm
 set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO LEVEL=80
 len 64                                           # the Reese's line, an octave down
@@ -203,7 +203,7 @@ pattern C7 from C5 | Half time: the break at half speed, an octave lower, the ki
 
 track 1 Break at half speed
 clearsteps
-set TYPE=HP CUTOF=150
+set TYPE=HP CUTOF=150                                # the slowed break without its low end, which the held sub has
 step 1 n=-12:110 START=0
 step 17 n=-12:110 START=50
 
@@ -237,7 +237,7 @@ step 29 n=0:100 MODE=<ONE START=87.5 END=94
 step 31 n=0:100 START=87.5 rep=4 span=1 ramp=+40
 
 track 5
-set SPEED=16st DEPTH=+35
+set SPEED=16st DEPTH=+35                             # the filter moves faster and further at the peak
 
 track 7 Pluck, an octave up
 clearsteps

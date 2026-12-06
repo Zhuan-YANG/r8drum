@@ -8,13 +8,13 @@ tempo 140
 swing 50
 master 32
 
-track 1 Kick
+track 1 Kick | A deep kick with a long tail and a little drive.
 sample BD DEEP
 set LEVEL=106 DEC=500m SUS=0 DRIVE=10
 grid x.........x.....
 step 15 n=0:90 cond=2:2
 
-track 2 Sub (line out only)
+track 2 Sub (line out only) | A sine an octave down, one voice, held: the sub under the wobble. Nothing else in the piece goes so low, and it goes to the line out only.
 engine fm
 set ALGO=1 RATC=0.5 LEVA=0 LEVB=0 ATK=3m SUS=100 REL=40m VCE=MONO ROUTE=MAIN LEVEL=74
 len 32
@@ -23,7 +23,7 @@ step 11 n=-19:100:0:20
 step 17 n=-23:110:0:32
 step 26 n=-12:100:0:12
 
-track 3 Snare
+track 3 Snare | A fat snare on beat three (half time) with a long reverb.
 sample SD FAT
 set LEVEL=104 REVRB=45 DEC=600m SUS=0
 len 32
@@ -34,14 +34,14 @@ step 26-32 n=0:90 cond=FILL rep=8 span=1 ramp=+80 TUNE=+5
 step 9 25 n=0:110                                # the backbone, also inside the roll
 step 25 REVRB=100                                # the last snare of the two bars into the full reverb
 
-track 4 Hats
+track 4 Hats | Short hats on the right that keep the double time over the half-time beat.
 sample HH CLOSED
 set LEVEL=100 DEC=70m SUS=0 PAN=10R VEL=60
 grid ..x...x.x.x...x.
 step 13 n=0:80 rep=3 span=2 cond=!FILL           # the triplet steps aside while FILL rolls the snare
 step 16 n=0:60 cond=1:4 rep=4 span=1/2 ramp=-80
 
-track 5 Wobble
+track 5 Wobble | The wobble: a growling FM bass. Its LFO moves the modulator's level, so the sound itself gets brighter and darker, and the drive and fewer bits after it make it nasty.
 engine fm
 set ALGO=3 RATC=0.5 RATA=0.5 RATB=1 DETUN=22 FDBK=70 LEVA=45 LEVB=60 A.END=100 B.END=90       # two voices further apart: it beats and spreads
 set TYPE=LP24 CUTOF=5.5k RESO=15 DRIVE=50 BITS=8 ATK=2m SUS=100 REL=30m VCE=MONO LEVEL=75 CHORS=60 REVRB=18 DELAY=8     # open at the top, wide through the chorus, in the same room as the lead
@@ -57,19 +57,19 @@ step 26 n=-12:110:0:12 SPEED=1.5st                # C, in triplets
 step 29 n=-11:100:0:8 SPEED=1st
 step 31 n=-8:110:0:8 SPEED=0.5st PENV=-12 PDEC=120m      # E, swooping up into the F that begins the next bar
 
-track 6 Pad
+track 6 Pad | A soft pad behind everything, darkened and in the reverb.
 fm PAD
 set CUTOF=1.4k LEVEL=58 REVRB=50 CHORS=40
 len 32
 step 1 n=-7:80:0:62 n=-4:76:0:62 n=0:74:0:62        # F minor
 step 17 n=-11:80:0:62 n=-7:76:0:62 n=-4:74:0:62     # D flat major
 
-track 7 Crash
+track 7 Crash | A crash for the drop.
 sample CRASH
 set LEVEL=92 REVRB=30 PAN=15L
 step 1 n=0:110 cond=1ST                          # only on the first time round after PLAY
 
-track 8 Click (headphones only)
+track 8 Click (headphones only) | A woodblock that only you hear, in the headphones: it keeps the time through the silence before the drop.
 sample WOOD
 set ROUTE=PHONE LEVEL=110
 grid x...x...x...x...
@@ -89,7 +89,7 @@ step 7 n=0:90 cond=2:2
 
 track 2 Sub (F, D flat)
 clearsteps
-set LEVEL=70
+set LEVEL=70                                         # a little lower: the wobble comes down into its range
 step 1 n=-19:110:0:64
 step 17 n=-23:110:0:64
 
@@ -100,7 +100,7 @@ step 16 n=0:60 rep=6 span=1 ramp=-60 cond=1:2
 
 track 5 Wobble, the melody's riff
 clearsteps
-set LEVEL=70 CUTOF=3.5k
+set LEVEL=70 CUTOF=3.5k                              # darker and lower, under the lead's melody
 step 1 n=0:110:0:16 SPEED=2st                     # the lead's melody, two octaves down: C ...
 step 5 n=-4:100:0:8 SPEED=1st                     # A flat
 step 7 n=-5:100:0:8 SPEED=1st                     # G
@@ -113,7 +113,7 @@ step 25 n=-7:110:0:16 SPEED=1.5st
 step 29 n=-5:104:0:8 SPEED=1st
 step 31 n=-4:104:0:8 SPEED=0.5st PENV=+12 PDEC=60m   # A flat, diving
 
-track 7 Lead (the melody, over the drop)
+track 7 Lead (the melody, over the drop) | The lead that sings the melody: a bell-like FM tone with a slow decay and a vibrato that comes in late, in the delay and the reverb.
 fm BELL
 set ALGO=7 RATC=1 RATA=3 RATB=1 DETUN=10 FDBK=20 LEVA=30 LEVB=20 A.DEC=300m A.END=10 B.DEC=1.2s B.END=40
 set TYPE=LP12 CUTOF=3.5k ATK=4m DEC=1.4s SUS=20 REL=500m VCE=POLY LEVEL=92 PAN=8R DELAY=50 REVRB=45 CHORS=30
@@ -156,7 +156,7 @@ clearsteps
 track 6
 set LEVEL=68                                     # the pad in front in the break
 
-track 7 Lead (over the pad)
+track 7 Lead (over the pad) | The same lead, a little quieter, alone over the pad in the break.
 fm BELL
 set ALGO=7 RATC=1 RATA=3 RATB=1 DETUN=10 FDBK=20 LEVA=30 LEVB=20 A.DEC=300m A.END=10 B.DEC=1.2s B.END=40
 set TYPE=LP12 CUTOF=3.5k ATK=4m DEC=1.4s SUS=20 REL=500m VCE=POLY LEVEL=86 PAN=8R DELAY=50 REVRB=45 CHORS=30
@@ -196,7 +196,7 @@ grid x.x.x.x.x.x.x.x.
 
 track 5 Wobble, speeding up
 clearsteps
-set LEVEL=72
+set LEVEL=72                                         # a little lower: its faster LFO makes it denser
 step 1 n=-7:100:0:32 SPEED=4st
 step 9 n=-7:100:0:32 SPEED=2st
 step 17 n=-7:104:0:32 SPEED=1st

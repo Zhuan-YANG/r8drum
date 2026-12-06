@@ -8,13 +8,13 @@ tempo 82
 swing 62
 master 64
 
-track 1 Kick
+track 1 Kick | A dusty kick, crushed to fewer bits and a lower rate, then darkened: it sounds sampled from an old record.
 sample BD DUST
 set LEVEL=108 BITS=30 SRR=20 TYPE=LP12 CUTOF=1.8k
 grid x......x..x.....
 step 16 n=0:50 prob=35
 
-track 2 Snare
+track 2 Snare | A dusty snare, crushed the same way, cut shorter at its end, with a little room.
 sample SD DUST
 set LEVEL=106 BITS=30 SRR=20 END=70 REVRB=12 TYPE=LP12 CUTOF=6k
 grid ....x.......x...
@@ -22,19 +22,19 @@ step 5 13 micro=+30                              # late, about 20 ms: the lazy b
 step 10 n=0:34:+30 prob=50
 step 15 n=0:28:+30 cond=2:4
 
-track 3 Hats
+track 3 Hats | Soft hats, crushed like the drums.
 sample HH DUST
 set LEVEL=115 BITS=30 SRR=20 PAN=10R DEC=90m SUS=0 VEL=60 TYPE=LP12 CUTOF=5.5k     # the filter after the crushing takes its sharpness away
 grid x.ox x.o. x.ox x.oo
 
-track 4 Rim
+track 4 Rim | A rim click on the left, crushed like the drums.
 sample RIM
 set LEVEL=110 BITS=30 SRR=20 PAN=25L REVRB=20
 grid ......o.......x.
 step 7 prob=60
 step 15 cond=!1ST
 
-track 5 Bass
+track 5 Bass | A soft, round bass under the chords.
 fm BASS
 set LEVA=14 LEVB=0 CUTOF=400 RESO=0 ATK=14m REL=120m LEVEL=106     # soft: little FM, a slow start, a dark filter
 len 64
@@ -51,7 +51,7 @@ step 49 n=-15:110:0:24
 step 59 n=-15:80:0:4
 step 63 n=-11:90:0:4
 
-track 6 E piano
+track 6 E piano | The E-piano that plays the four chords, as if from an old, worn record.
 fm E PIANO
 set TYPE=LP12 CUTOF=1.9k RESO=10 DRIVE=25 BITS=20 SRR=30 LEVEL=108 PAN=8L REVRB=35 CHORS=40     # saturated, coarser, darker: an old record
 set DEST=PITCH WAVE=TRI SPEED=0.45 DEPTH=+1 TRIG=FREE    # the tape's wow
@@ -64,13 +64,13 @@ step 33 n=-8:88:0:56 n=-5:80:+16:52 n=-1:76:+32:48 n=2:72:+48:44            # C 
 step 43 n=-8:52:+8:8 n=-5:48:+20:8 n=-1:46:+32:8 n=2:44:+44:8 cond=1:2
 step 49 n=-5:88:0:56 n=1:80:+16:52 n=4:76:+32:48 n=10:72:+48:44             # A 7 with a flat 9: back to D
 
-track 7 Melody (yours)
+track 7 Melody (yours) | A vibraphone for you to play on the pads in KEYS mode.
 engine fm                                        # a vibraphone: a mallet's bright start (A at 4 times the pitch, gone in 70 ms) and its fourth partial (B)
 set ALGO=7 RATC=1 RATA=4 RATB=4 DETUN=6 FDBK=0 LEVA=30 LEVB=20 A.DEC=70m A.END=4 B.DEC=400m B.END=0
 set TYPE=LP12 CUTOF=3.2k ATK=1m DEC=1.8s SUS=0 REL=500m VCE=POLY BITS=15 LEVEL=104 PAN=10R DELAY=30 REVRB=40
 set DEST=LEVEL WAVE=SINE SPEED=4.8 DEPTH=-20 TRIG=TRIG LFO.FADE=400m     # its motor: a tremolo that comes in while the note rings
 
-track 8 Record
+track 8 Record | The noise of a record, looped under everything: the crackle without the rumble.
 sample VINYL
 set MODE=LOOP LOOP=30 XFADE=60 TYPE=HP CUTOF=400 LEVEL=112 SUS=100
 len 64
@@ -102,7 +102,7 @@ step 49 n=-15:110:0:24
 step 59 n=-15:80:0:4
 step 63 n=-17:90:0:4
 
-track 6 Tape strings (G minor 9, C 9, F major 9, A 7)
+track 6 Tape strings (G minor 9, C 9, F major 9, A 7) | Tape strings, as on an old Mellotron: a looped saw an octave up, slow to start, narrow and wobbling.
 sample SAW C3
 set MODE=LOOP LOOP=20 XFADE=70 TUNE=+12 ATK=70m DEC=20s SUS=100 REL=400m VCE=POLY CUTOF=1.5k RESO=0 DRIVE=15 BITS=25 SRR=35 LEVEL=76     # tape strings, as an old Mellotron: a saw, slow to start, narrow, wobbling with the tape
 clearsteps
@@ -135,14 +135,14 @@ step 15 n=0:80
 
 track 5 Bass, held (B flat, A)
 clearsteps
-set LEVEL=97
+set LEVEL=97                                         # a held bass sounds louder than a played one
 step 1 n=-14:104:0:60
 step 17 n=-15:104:0:60
 step 33 n=-14:104:0:60
 step 49 n=-15:104:0:44
 step 61 n=-10:84:0:12
 
-track 6 Tape strings (B flat major 9, A 7)
+track 6 Tape strings (B flat major 9, A 7) | The tape strings again, now rocking between two chords.
 sample SAW C3
 set MODE=LOOP LOOP=20 XFADE=70 TUNE=+12 ATK=70m DEC=20s SUS=100 REL=400m VCE=POLY CUTOF=1.5k RESO=0 DRIVE=15 BITS=25 SRR=35 LEVEL=76     # tape strings, as an old Mellotron: a saw, slow to start, narrow, wobbling with the tape
 clearsteps

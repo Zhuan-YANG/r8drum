@@ -8,35 +8,35 @@ tempo 123
 swing 60
 master 32
 
-track 1 Kick
+track 1 Kick | A punchy kick whose tail is cut short, so that the bass has room between the kicks.
 sample BD PUNCH
 set LEVEL=112 DEC=450m SUS=0
 grid x...x...x...x...
 
-track 2 Clap
+track 2 Clap | The clap on two and four, in a little room.
 sample CLAP
 set LEVEL=101 REVRB=30 V>ST=+10                  # a soft clap starts later in its sample: a flam without the attack
 grid ....X.......X...
 step 16 n=0:50 prob=40
 step 8 n=0:40 cond=2:2
 
-track 3 Closed hat
+track 3 Closed hat | Tight closed hats a little to the left, in choke group 1 with the open hat.
 sample HH CLOSED
 set LEVEL=108 PAN=8L DEC=45m SUS=0 CHOKE=1 VEL=70
 grid og.gog.gog.gog.g
 
-track 4 Open hat
+track 4 Open hat | The open hat on the offbeats, the heart of house. The closed hat chokes it.
 sample HH OPEN
 set LEVEL=104 PAN=8L DEC=190m SUS=0 CHOKE=1 REVRB=8
 grid ..x...x...x...x.
 
-track 5 Shaker
+track 5 Shaker | A shaker on the right that never hits twice the same.
 sample SHAKER
 set LEVEL=96 PAN=22R V>TUN=+3 JITTR=10 VEL=85   # louder is higher; each hit starts a little elsewhere in the sample
 grid goxogoxogoxogoxo                            # the accent with the open hat, on the offbeats
 
 
-track 6 Bass
+track 6 Bass | A round FM bass, plucked by a small filter envelope, between the kicks.
 fm BASS
 set LEVEL=96 CUTOF=700 RESO=25 ENV=+2 F.DEC=140m
 len 32
@@ -53,7 +53,7 @@ step 27 n=-7:104:0:6
 step 30 n=-4:96:0:4
 step 31 n=-5:90:0:4
 
-track 7 Organ
+track 7 Organ | An organ from FM algorithm 8: all four operators are heard, at one, two and three times the pitch. With chorus, it plays the piece's chords.
 engine fm
 set ALGO=8 RATC=1 RATA=2 RATB=3 DETUN=8 LEVA=45 LEVB=22 A.DEC=600m A.END=60 B.DEC=250m B.END=20
 set TYPE=LP12 CUTOF=2.8k ATK=2m DEC=400m SUS=50 REL=160m VCE=POLY LEVEL=84 PAN=12R CHORS=70 REVRB=25 DELAY=15
@@ -65,7 +65,7 @@ step 19 n=-4:96:0:10 n=0:90:0:10 n=3:88:0:10 n=7:86:0:10         # F minor 9
 step 24 n=-4:80:0:6 n=0:76:0:6 n=3:74:0:6 n=7:72:0:6
 step 27 n=-4:90:0:18 n=0:86:0:18 n=3:84:0:18 n=7:82:0:18 prob=75
 
-track 8 Voice
+track 8 Voice | A sung "ah" through a band-pass, gated so that each note lasts as long as its step says, thrown into the delay.
 sample VOX AH
 set MODE=GATE ATK=8m REL=140m LEVEL=104 PAN=15L DELAY=55 REVRB=35 TYPE=BP CUTOF=1.4k RESO=20
 len 32
@@ -145,7 +145,7 @@ clearsteps
 track 7 Organ, held (four bars)
 len 64
 clearsteps
-set CUTOF=1.6k
+set CUTOF=1.6k                                       # darker, so that you can open it by hand in the breakdown
 step 1 n=-9:92:0:60 n=-5:88:0:60 n=-2:86:0:60 n=2:84:0:60           # C minor 9
 step 17 n=-4:92:0:60 n=0:88:0:60 n=3:86:0:60 n=7:84:0:60            # F minor 9
 step 33 n=-5:92:0:60 n=-2:88:0:60 n=0:86:0:60 n=3:84:0:60           # A flat major 9

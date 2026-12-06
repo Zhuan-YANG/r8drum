@@ -10,16 +10,16 @@ Patterns A1-A4, 130.0 BPM, 96 bars, about 2:57.
 
 Warehouse techno at 130: a deep kick, the rumble behind it, hats that never play the same bar twice, and two short loops of five and seven steps that turn against the bar. The compressor listens to track 8, a kick nobody hears, so the rumble and the stab keep breathing when you mute the real kick in the break. Four patterns: A1 the groove, A2 the stab in chords over four bars, A3 the break with a rising noise, A4 the peak with an acid line. The stab moves to A2 on its own before the rest follows, and the metal comes back under the peak. 
 
-| Track | |
-| --- | --- |
-| 1 | Kick |
-| 2 | Rumble |
-| 3 | Hats |
-| 4 | Open hat |
-| 5 | Metal (5 steps) |
-| 6 | Clap |
-| 7 | Stab (7 steps) |
-| 8 | Ghost kick (heard by the compressor only) |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Kick | The deep kick that carries the piece, with a little drive so that it has a front even on small speakers. |
+| 2 | Rumble | The same kick again, tuned down, through a low-pass and deep into the reverb: the dark rumble that breathes between the beats. |
+| 3 | Hats | Short closed hats a little to the right. Soft and loud hits differ a lot, so chance and accents keep them moving. |
+| 4 | Open hat | The open hat on the offbeats. It shares choke group 1 with the closed hat, so every closed hat cuts it short. |
+| 5 | Metal (5 steps) | A metallic FM ping: partials that are no harmonics, thinned by a high-pass and sent into the delay. |
+| 6 | Clap | The clap on two and four, with some reverb around it. |
+| 7 | Stab (7 steps) | A short chord through a resonant low-pass that clicks at its start. A slow LFO on the cutoff makes each round of seven steps sound a little different. |
+| 8 | Ghost kick (heard by the compressor only) | A kick nobody hears (level 0). The compressor listens to this track, so the rumble and the stab keep pumping when you mute the real kick. |
 
 | Pattern | |
 | --- | --- |
@@ -27,6 +27,24 @@ Warehouse techno at 130: a deep kick, the rumble behind it, hats that never play
 | A2 | The second groove: the stab leaves its loop of seven and moves between C minor and F minor over four bars, the metal turns in threes, the swing is a little longer. New: track 5: Metal (3 steps); track 7: Stab (64 steps): C minor, F minor, G minor |
 | A3 | The break: no kick and no clap, the hats thin out, the stab rings out in long chords, and in the second round a noise rises for four bars. FILL brings the kick back, muffled, opening up beat by beat. New: track 1: Kick, filtered (only with FILL); track 5: Riser (noise, second round); track 7: Stab, long |
 | A4 | The peak: an acid line in place of the metal, one bar that you open by hand; the stab of A2, brighter; a roll in the hats every fourth bar. New: track 5: Acid (16 steps) |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| A1 1 Kick | SRC1: BD DEEP · FX: DRIVE 15 |
+| A1 2 Rumble | SRC1: BD DEEP, TUNE -5 · FLT: LP24, CUTOF 180, RESO 15 · AMP: DEC 300m, SUS 0, LEVEL 108 · FX: REVRB 80 |
+| A1 3 Hats | SRC1: HH CLOSED · AMP: DEC 70m, SUS 0, LEVEL 104, PAN 12R, VEL 60 |
+| A1 4 Open hat | SRC1: HH OPEN · AMP: DEC 200m, SUS 0, LEVEL 105, PAN 12R · FX: REVRB 20 |
+| A1 5 Metal (5 steps) | FUNC + SRC: FM (it loads CLANG) · SRC1: preset OPEN HAT, ALGO 4, RAT C 1, DETUN 20, FDBK 10, LEV A 70, LEV B 45 · SRC2: A.DEC 90m, A.END 0, B.DEC 40m, B.END 0, PDEC 22m · FLT: CUTOF 900 · AMP: DEC 160m, PAN 30L · FX: DELAY 55 |
+| A1 6 Clap | SRC1: CLAP · AMP: LEVEL 109 · FX: REVRB 40 |
+| A1 7 Stab (7 steps) | FUNC + SRC: FM (it loads PLUCK) · FLT: LP24, CUTOF 500, RESO 35, ENV +3, F.DEC 180m · AMP: DEC 220m, REL 200m, LEVEL 96, PAN 15L · FX: DELAY 60, REVRB 40 · LFO: DEST CUTOF, WAVE TRI, SYNC ON, SPEED 8BAR, DEPTH +40 |
+| A1 8 Ghost kick (heard by the compressor only) | SRC1: BD DEEP · AMP: LEVEL 0 |
+| A1 effects | DLY: LO 300, HI 4.5k · REV: DEC 4.0s, SIZE 85, LO 30, HI 25 · CMP: KEY T8, THR -14, ATK 8.0m, REL 150m |
+| A2 7 Stab (64 steps): C minor, F minor, G minor | From A1: FLT: CUTOF 1.1k |
+| A3 1 Kick, filtered (only with FILL) | From A1: FLT: LP24, RESO 20 |
+| A3 5 Riser (noise, second round) | From A1: FUNC + SRC: SAMPLE · SRC1: NOISE, MODE LOOP · SRC2: XFADE 60 · FLT: BP, CUTOF 300, RESO 45 · AMP: ATK 1.5s, DEC 20s, REL 300m, LEVEL 84, PAN C · FX: DELAY 0, REVRB 35 · LFO: DEST CUTOF, WAVE SAW, TRIG ONE, SYNC ON, SPEED 4BAR, DEPTH +85 |
+| A3 7 Stab, long | From A1: FLT: CUTOF 800 · AMP: DEC 1.8s, REL 900m, LEVEL 104 · FX: DELAY 35, REVRB 75 |
+| A4 5 Acid (16 steps) | From A2: SRC1: preset BASS HARD, ALGO 2, RAT A 0.5, RAT B 1, DETUN 0, LEV A 50, LEV B 35 · SRC2: A.END 40, B.END 60 · FLT: CUTOF 400, RESO 65, ENV +5, F.DEC 140m · AMP: ATK 1.0m, DEC 200m, SUS 60, REL 20m, LEVEL 84, PAN C, VEL 80 · FX: DRIVE 40, DELAY 20 |
+| A4 7 Stab (64 steps): C minor, F minor, G minor | From A2: FLT: CUTOF 1.5k |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -63,16 +81,16 @@ Patterns A5-A8, 123.0 BPM, 96 bars, about 3:07.
 
 Deep house at 123 in C minor, with a long swing: organ chords that leave the beat free, a bass that answers them, closed and open hats that cut each other off, and a shaker; congas join it later and answer the bass. You build it up in the mixer, play the bass yourself on the pads for a while, and take it apart again. Four patterns: A5 the groove, A6 a second part in A flat and G, A7 a breakdown of four held chords, A8 the peak with the whole round of chords. Kick and bass come back into the breakdown one at a time, from other patterns. 
 
-| Track | |
-| --- | --- |
-| 1 | Kick |
-| 2 | Clap |
-| 3 | Closed hat |
-| 4 | Open hat |
-| 5 | Shaker |
-| 6 | Bass |
-| 7 | Organ |
-| 8 | Voice |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Kick | A punchy kick whose tail is cut short, so that the bass has room between the kicks. |
+| 2 | Clap | The clap on two and four, in a little room. |
+| 3 | Closed hat | Tight closed hats a little to the left, in choke group 1 with the open hat. |
+| 4 | Open hat | The open hat on the offbeats, the heart of house. The closed hat chokes it. |
+| 5 | Shaker | A shaker on the right that never hits twice the same. |
+| 6 | Bass | A round FM bass, plucked by a small filter envelope, between the kicks. |
+| 7 | Organ | An organ from FM algorithm 8: all four operators are heard, at one, two and three times the pitch. With chorus, it plays the piece's chords. |
+| 8 | Voice | A sung "ah" through a band-pass, gated so that each note lasts as long as its step says, thrown into the delay. |
 
 | Pattern | |
 | --- | --- |
@@ -80,6 +98,19 @@ Deep house at 123 in C minor, with a long swing: organ chords that leave the bea
 | A6 | The second part: A flat major 9 and G 7 with a flat 9, which leads back to C; the bass climbs with the chords and drops an octave between them. New: track 5: Shaker and congas; track 6: Bass (A flat, G); track 7: Organ (A flat major 9, G 7 flat 9) |
 | A7 | The breakdown, four bars: no kick, no clap, no hats, no bass; the organ holds the four chords, C minor 9, F minor 9, A flat major 9, G 7, and the voice sings over them. FILL rolls the clap in the last bar. New: track 7: Organ, held (four bars); track 8: Voice, a phrase |
 | A8 | The peak, four bars: the whole round of chords in the organ's rhythm, the bass through all four, and the voice once a bar. New: track 6: Bass (four bars); track 7: Organ (four bars); track 8: Voice (four bars) |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| A5 1 Kick | SRC1: BD PUNCH · AMP: DEC 450m, SUS 0, LEVEL 112 |
+| A5 2 Clap | SRC1: CLAP, V>ST +10 · AMP: LEVEL 101 · FX: REVRB 30 |
+| A5 3 Closed hat | SRC1: HH CLOSED · AMP: DEC 45m, SUS 0, LEVEL 108, PAN 8L, VEL 70 |
+| A5 4 Open hat | SRC1: HH OPEN · AMP: DEC 190m, SUS 0, LEVEL 104, PAN 8L · FX: REVRB 8 |
+| A5 5 Shaker | SRC1: SHAKER · SRC2: V>TUN +3, JITTR 10 · AMP: LEVEL 96, PAN 22R, VEL 85 |
+| A5 6 Bass | FUNC + SRC: FM (it loads TOM) · SRC1: preset BASS · FLT: CUTOF 700, RESO 25, ENV +2, F.DEC 140m · AMP: LEVEL 96 |
+| A5 7 Organ | FUNC + SRC: FM (it loads PLUCK) · SRC1: ALGO 8, FDBK 0, LEV A 45, LEV B 22 · SRC2: A.DEC 600m, A.END 60, B.DEC 250m, B.END 20, PDEC 22m · FLT: CUTOF 2.8k · AMP: ATK 2.0m, SUS 50, REL 160m, LEVEL 84, PAN 12R · FX: CHORS 70, DELAY 15, REVRB 25 |
+| A5 8 Voice | SRC1: VOX AH, MODE GATE · FLT: BP, CUTOF 1.4k, RESO 20 · AMP: ATK 8.0m, REL 140m, LEVEL 104, PAN 15L · FX: DELAY 55, REVRB 35 |
+| A5 effects | CHO: SPD 0.40, DEP 60 · DLY: TIME 1/4., FB 38, LO 250, HI 5.0k · REV: DEC 2.2s, SIZE 65, PRE 20m · CMP: THR -20, RAT 2.0, ATK 10.0m, REL 120m, UP +2 |
+| A7 7 Organ, held (four bars) | From A5: FLT: CUTOF 1.6k |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -123,16 +154,16 @@ Patterns B1-B4, 82.0 BPM, 63 bars, about 3:04.
 
 Lofi hip hop at 82: dusty drums through fewer bits and a lower rate, a snare like crumpled paper that comes late, E-piano chords strummed one note after the other, saturated and wobbling like an old tape, and the crackle of a record that never ends. The chords go round D minor 9, G 13, C major 9, A 7. You play the melody yourself on the pads, on a vibraphone made from FM, in the major pentatonic scale, where no note is wrong. Four patterns: B1 the loop, B2 a second round of chords in F major and B3 a half-time interlude, both on tape strings, B4 the loop with a tune the R8 plays itself. At the end the vibraphone takes its empty line from B1 again: the tune stops and the melody is yours. 
 
-| Track | |
-| --- | --- |
-| 1 | Kick |
-| 2 | Snare |
-| 3 | Hats |
-| 4 | Rim |
-| 5 | Bass |
-| 6 | E piano |
-| 7 | Melody (yours) |
-| 8 | Record |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Kick | A dusty kick, crushed to fewer bits and a lower rate, then darkened: it sounds sampled from an old record. |
+| 2 | Snare | A dusty snare, crushed the same way, cut shorter at its end, with a little room. |
+| 3 | Hats | Soft hats, crushed like the drums. |
+| 4 | Rim | A rim click on the left, crushed like the drums. |
+| 5 | Bass | A soft, round bass under the chords. |
+| 6 | E piano | The E-piano that plays the four chords, as if from an old, worn record. |
+| 7 | Melody (yours) | A vibraphone for you to play on the pads in KEYS mode. |
+| 8 | Record | The noise of a record, looped under everything: the crackle without the rumble. |
 
 | Pattern | |
 | --- | --- |
@@ -140,6 +171,21 @@ Lofi hip hop at 82: dusty drums through fewer bits and a lower rate, a snare lik
 | B2 | The second part: G minor 9, C 9, F major 9, A 7, a round in F major that comes back to D minor, on tape strings like an old Mellotron. The kick skips differently. New: track 5: Bass (G, C, F, A); track 6: Tape strings (G minor 9, C 9, F major 9, A 7) |
 | B3 | The interlude, in half time: the snare only on beat three, the hats in eighths, and the tape strings rock between B flat major 9 and A 7, over a bass that holds. New: track 5: Bass, held (B flat, A); track 6: Tape strings (B flat major 9, A 7) |
 | B4 | The last round, with a tune: the vibraphone plays a melody of its own over D minor 9, G 13, C major 9, A 7, and the snare has more ghosts. New: track 7: Vibraphone tune |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| B1 1 Kick | SRC1: BD DUST · FLT: CUTOF 1.8k · AMP: LEVEL 108 · FX: BITS 30, SRR 20 |
+| B1 2 Snare | SRC1: SD DUST, END 70 · FLT: CUTOF 6.0k · AMP: LEVEL 106 · FX: BITS 30, SRR 20, REVRB 12 |
+| B1 3 Hats | SRC1: HH DUST · FLT: CUTOF 5.5k · AMP: DEC 90m, SUS 0, LEVEL 115, PAN 10R, VEL 60 · FX: BITS 30, SRR 20 |
+| B1 4 Rim | SRC1: RIM · AMP: LEVEL 110, PAN 25L · FX: BITS 30, SRR 20, REVRB 20 |
+| B1 5 Bass | FUNC + SRC: FM (it loads CLANG) · SRC1: preset BASS, LEV A 14, LEV B 0 · FLT: CUTOF 400 · AMP: ATK 14m, REL 120m, LEVEL 106 |
+| B1 6 E piano | FUNC + SRC: FM (it loads TOM) · SRC1: preset E PIANO · FLT: CUTOF 1.9k, RESO 10 · AMP: DEC 4.0s, SUS 35, REL 300m, LEVEL 94, PAN 8L · FX: DRIVE 25, BITS 20, SRR 30, CHORS 40, REVRB 35 · LFO: DEST PITCH, WAVE TRI, SPEED 0.4, DEPTH +1 |
+| B1 7 Melody (yours) | FUNC + SRC: FM (it loads PLUCK) · SRC1: preset E PIANO, RAT A 4, RAT B 4, DETUN 6, LEV A 30, LEV B 20 · SRC2: A.DEC 70m, A.END 4, B.DEC 400m, B.END 0, PDEC 22m · FLT: CUTOF 3.2k · AMP: ATK 1.0m, REL 500m, LEVEL 104, PAN 10R · FX: BITS 15, DELAY 30, REVRB 40 · LFO: DEST LEVEL, TRIG TRIG, SPEED 4.8, DEPTH -20, FADE 400m |
+| B1 8 Record | SRC1: VINYL, MODE LOOP, LOOP 30 · SRC2: XFADE 60 · FLT: HP, CUTOF 400 · AMP: LEVEL 112 |
+| B1 effects | CHO: SPD 0.30, DEP 40 · DLY: TIME 1/4, MODE STEREO, FB 30, HI 3.0k · REV: DEC 1.6s, SIZE 50, HI 40 · CMP: THR -18, RAT 3.0, ATK 20m, REL 200m |
+| B2 6 Tape strings (G minor 9, C 9, F major 9, A 7) | From B1: FUNC + SRC: SAMPLE · SRC1: SAW C3, MODE LOOP, TUNE +12, LOOP 20 · SRC2: XFADE 70 · FLT: CUTOF 1.5k · AMP: VCE POLY, ATK 70m, DEC 20s, REL 400m, LEVEL 76 · FX: DRIVE 15, BITS 25, SRR 35 |
+| B3 5 Bass, held (B flat, A) | From B1: AMP: LEVEL 97 |
+| B3 6 Tape strings (B flat major 9, A 7) | From B1: FUNC + SRC: SAMPLE · SRC1: SAW C3, MODE LOOP, TUNE +12, LOOP 20 · SRC2: XFADE 70 · FLT: CUTOF 1.5k · AMP: VCE POLY, ATK 70m, DEC 20s, REL 400m, LEVEL 76 · FX: DRIVE 15, BITS 25, SRR 35 |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -176,16 +222,16 @@ Patterns B5-B8, 140.0 BPM, 72 bars, about 2:03.
 
 Trap at 140, felt at half the speed: the snare on beat three, an 808 bass that slides between its notes and is cut off by the kick, and hi-hats that stutter in rolls of two, three, six and eight, faster and slower, higher and lower. Over it a bell melody in C minor and a low choir. You play the 808 yourself for four bars, and FILL turns the hats and the claps into a roll. Four patterns: B5 the beat, B6 a second part in F minor and G with hats in triplets, B7 the break, B8 the peak. Under the peak the hats borrow B6's triplet flow for four bars. 
 
-| Track | |
-| --- | --- |
-| 1 | Kick |
-| 2 | 808 |
-| 3 | Clap |
-| 4 | Hats (a hat with a body, so that the rolls cut through) |
-| 5 | Open hat |
-| 6 | Bell |
-| 7 | Choir |
-| 8 | Roll (only with FILL) |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Kick | A punchy kick in choke group 2 with the 808: when it hits, the 808's tail stops, so the two never blur. |
+| 2 | 808 | An 808 from the FM KICK preset: a long tail, a drop of pitch at its start, and drive so that small speakers can carry it. The kick chokes it. |
+| 3 | Clap | A loud clap, a semitone down, with reverb. |
+| 4 | Hats | A hat with a body, so that the rolls cut through: short, almost in the middle, in choke group 1 with the open hat. |
+| 5 | Open hat | The open hat. The closed hat cuts it short (choke group 1). |
+| 6 | Bell | An FM bell that plays the tune, into the delay and the reverb. |
+| 7 | Choir | A sung "oo" held as chords: gated, slow to come and to go, behind a low-pass, with reverb and chorus. |
+| 8 | Roll (only with FILL) | A rim that plays only while you hold FILL: the roll into the next part. |
 
 | Pattern | |
 | --- | --- |
@@ -193,6 +239,20 @@ Trap at 140, felt at half the speed: the snare on beat three, an 808 bass that s
 | B6 | The second part: F minor and G major, the darker turn of C minor; the 808 follows, the bell answers, the kick skips elsewhere and the hats flow in triplets. New: track 2: 808 (F, G); track 4: Hats in triplets; track 6: Bell (F minor, G); track 7: Choir (F minor, G major) |
 | B7 | The break: no kick, no hats; the bell slower and further away, the choir alone, and at the end the 808 falls an octave into the drop. FILL brings the clap and the rim roll. New: track 6: Bell, slower |
 | B8 | The peak: the bell doubled an octave up, more rolls in the hats, an extra kick and more slides in the 808. New: track 2: 808 (more slides); track 6: Bell, doubled |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| B5 1 Kick | SRC1: BD PUNCH · AMP: DEC 300m, SUS 0, LEVEL 114 · FX: CHOKE 2 |
+| B5 2 808 | FUNC + SRC: FM (it loads SNARE) · SRC1: preset KICK · SRC2: A.DEC 40m, PENV +12, PDEC 35m · FLT: LP24, CUTOF 1.8k · AMP: DEC 1.4s, REL 80m, LEVEL 112 · FX: CHOKE 2, DRIVE 40 |
+| B5 3 Clap | SRC1: CLAP, TUNE -1 · AMP: LEVEL 118 · FX: REVRB 40 |
+| B5 4 Hats | SRC1: HH TIGHT · AMP: DEC 70m, SUS 0, LEVEL 106, PAN 3R, VEL 45 |
+| B5 5 Open hat | SRC1: HH OPEN · AMP: DEC 300m, SUS 0, LEVEL 104, PAN 6R · FX: CHOKE 1 |
+| B5 6 Bell | FUNC + SRC: FM (it loads TOM) · SRC1: preset BELL · AMP: DEC 900m, LEVEL 84, PAN 15L · FX: DELAY 40, REVRB 30 |
+| B5 7 Choir | SRC1: VOX OO, MODE GATE, FADE 5 · FLT: CUTOF 2.4k · AMP: VCE POLY, ATK 350m, REL 600m, LEVEL 84, PAN 10R · FX: CHORS 30, REVRB 60 |
+| B5 8 Roll (only with FILL) | SRC1: RIM · AMP: LEVEL 100, PAN 20L · FX: REVRB 20 |
+| B5 effects | CHO: SPD 0.25 · DLY: TIME 1/4T, FB 40, HI 4.0k · REV: DEC 2.6s, SIZE 75 · CMP: THR -16, RAT 3.0, ATK 5.0m, REL 150m |
+| B7 6 Bell, slower | From B5: FX: DELAY 55, REVRB 60 |
+| B7 7 Choir | From B5: AMP: LEVEL 94 |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -232,16 +292,16 @@ Patterns C1-C4, 140.0 BPM, 71 bars, about 2:01.
 
 Dubstep at 140, half time: the snare on beat three with a long, late reverb, a sub bass alone at the bottom, and a wobble bass whose FM gets brighter and darker with an LFO that starts again with every note, at a speed locked step by step, through drive and fewer bits. In the break, a click only you hear in the headphones keeps the time; a stop and a PLAY make the silence before the drop. Four patterns: C1 the first drop, C3 the break, C4 the build, C2 the second drop. One melody holds them together: the lead sings it in the intro (a line from C3) and in the break, and in the second drop the wobble plays it too, two octaves down. 
 
-| Track | |
-| --- | --- |
-| 1 | Kick |
-| 2 | Sub (line out only) |
-| 3 | Snare |
-| 4 | Hats |
-| 5 | Wobble |
-| 6 | Pad |
-| 7 | Crash |
-| 8 | Click (headphones only) |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Kick | A deep kick with a long tail and a little drive. |
+| 2 | Sub (line out only) | A sine an octave down, one voice, held: the sub under the wobble. Nothing else in the piece goes so low, and it goes to the line out only. |
+| 3 | Snare | A fat snare on beat three (half time) with a long reverb. |
+| 4 | Hats | Short hats on the right that keep the double time over the half-time beat. |
+| 5 | Wobble | The wobble: a growling FM bass. Its LFO moves the modulator's level, so the sound itself gets brighter and darker, and the drive and fewer bits after it make it nasty. |
+| 6 | Pad | A soft pad behind everything, darkened and in the reverb. |
+| 7 | Crash | A crash for the drop. |
+| 8 | Click (headphones only) | A woodblock that only you hear, in the headphones: it keeps the time through the silence before the drop. |
 
 | Pattern | |
 | --- | --- |
@@ -249,6 +309,24 @@ Dubstep at 140, half time: the snare on beat three with a long, late reverb, a s
 | C2 | The second drop: the wobble plays the lead's melody two octaves down, in triplets and swoops, and the lead sings it above; the sub holds F and D flat, the kick and the hats move. New: track 2: Sub (F, D flat); track 5: Wobble, the melody's riff; track 7: Lead (the melody, over the drop) |
 | C3 | The break: no kick and no wobble; the sub holds F and D flat, a lead sings over the pad, the snare is far away in the reverb. FILL still rolls the snare. New: track 7: Lead (over the pad) |
 | C4 | The build, two bars: the kick on every beat, the snare rolling faster and higher without FILL, and the wobble on one note whose LFO speeds up. New: track 5: Wobble, speeding up |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| C1 1 Kick | SRC1: BD DEEP · AMP: DEC 500m, SUS 0, LEVEL 106 · FX: DRIVE 10 |
+| C1 2 Sub (line out only) | FUNC + SRC: FM (it loads SNARE) · SRC1: preset KICK, RAT C 0.5, LEV A 0 · SRC2: A.DEC 112m, B.DEC 112m, PENV 0, PDEC 22m · AMP: ATK 3.0m, DEC 2.8s, SUS 100, REL 40m, LEVEL 74 · FX: ROUTE MAIN, DRIVE 0 |
+| C1 3 Snare | SRC1: SD FAT · AMP: DEC 600m, SUS 0, LEVEL 104 · FX: REVRB 45 |
+| C1 4 Hats | SRC1: HH CLOSED · AMP: DEC 70m, SUS 0, LEVEL 100, PAN 10R, VEL 60 |
+| C1 5 Wobble | FUNC + SRC: FM (it loads CLANG) · SRC1: preset BASS, ALGO 3, RAT A 0.5, DETUN 22, FDBK 70, LEV A 45, LEV B 60 · SRC2: A.DEC 112m, A.END 100, B.DEC 112m, B.END 90, PDEC 22m · FLT: CUTOF 5.5k, RESO 15 · AMP: ATK 2.0m, DEC 2.8s, SUS 100, REL 30m, LEVEL 75 · FX: DRIVE 50, BITS 8, CHORS 60, DELAY 8, REVRB 18 · LFO: DEST LEV A, WAVE TRI, TRIG TRIG, SYNC ON, SPEED 1/4, DEPTH +62 |
+| C1 6 Pad | FUNC + SRC: FM (it loads TOM) · SRC1: preset PAD · FLT: CUTOF 1.4k · AMP: LEVEL 58 · FX: CHORS 40, REVRB 50 |
+| C1 7 Crash | SRC1: CRASH · AMP: LEVEL 92, PAN 15L · FX: REVRB 30 |
+| C1 8 Click (headphones only) | SRC1: WOOD · AMP: LEVEL 110 · FX: ROUTE PHONE |
+| C1 effects | CHO: SPD 0.20 · DLY: FB 40 · REV: DEC 3.8s, SIZE 85, PRE 70m, LO 150, HI 45 · CMP: KEY T1, THR -14, ATK 3.0m, REL 120m |
+| C2 2 Sub (F, D flat) | From C1: AMP: LEVEL 70 |
+| C2 5 Wobble, the melody's riff | From C1: FLT: CUTOF 3.5k · AMP: LEVEL 70 |
+| C2 7 Lead (the melody, over the drop) | From C1: FUNC + SRC: FM (it loads PLUCK) · SRC1: preset BELL, ALGO 7, RAT A 3, RAT B 1, DETUN 10, FDBK 20, LEV A 30, LEV B 20 · SRC2: A.DEC 300m, A.END 10, B.DEC 1.2s, B.END 40 · FLT: CUTOF 3.5k · AMP: ATK 4.0m, DEC 1.4s, SUS 20, REL 500m, PAN 8R · FX: CHORS 30, DELAY 50, REVRB 45 · LFO: DEST PITCH, TRIG TRIG, SPEED 5.0, DEPTH +1, FADE 300m |
+| C3 6 Pad | From C1: AMP: LEVEL 68 |
+| C3 7 Lead (over the pad) | From C1: FUNC + SRC: FM (it loads PLUCK) · SRC1: preset BELL, ALGO 7, RAT A 3, RAT B 1, DETUN 10, FDBK 20, LEV A 30, LEV B 20 · SRC2: A.DEC 300m, A.END 10, B.DEC 1.2s, B.END 40 · FLT: CUTOF 3.5k · AMP: ATK 4.0m, DEC 1.4s, SUS 20, REL 500m, LEVEL 86, PAN 8R · FX: CHORS 30, DELAY 50, REVRB 45 · LFO: DEST PITCH, TRIG TRIG, SPEED 5.0, DEPTH +1, FADE 300m |
+| C4 5 Wobble, speeding up | From C1: AMP: LEVEL 72 |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -283,16 +361,16 @@ Patterns C5-C8, 174.0 BPM, 99 bars, about 2:16.
 
 Drum and bass at 174 in E minor: a two-bar break of our own, cut into four pieces that are started again on time, with the second bar taken from another break and a snare played backwards into the next one. Under it a Reese bass that rolls through E minor, two detuned voices that beat against each other, and a pad whose filter opens once with every chord. The break is tuned up 40 cents so that a break played at 170 fits 174, and its room is made narrower, so that the sides belong to the pad and the echoes. A gentle low-pass takes off the air above its hats and the ride's: they stay crisp without hissing. Four patterns: C5 the roller, C6 a second part in A minor and B 7 with a new edit of the break, C7 half time, C8 the last drop. The breaks change on their own: C6's edit under C5's bass, C5's under the last drop. 
 
-| Track | |
-| --- | --- |
-| 1 | Break |
-| 2 | Kick |
-| 3 | Snare |
-| 4 | Ride |
-| 5 | Reese |
-| 6 | Pad |
-| 7 | Pluck |
-| 8 | Sub |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Break | A break built by R8DRUM from its own hits, tuned up 40 cents so that a break made at 170 fits 174, and spread wide. |
+| 2 | Kick | A punchy, short kick under the break, so that its downbeats hit harder. |
+| 3 | Snare | A tight snare a semitone up, doubling the break's backbeat. |
+| 4 | Ride | A ride on the left, the shimmer over the break. |
+| 5 | Reese | The Reese bass: two detuned voices that beat against each other, through a low-pass that an LFO moves slowly over two bars. |
+| 6 | Pad | A dark pad whose filter opens once per chord. |
+| 7 | Pluck | A short synth pluck for the melody, into the delay. |
+| 8 | Sub | A sine an octave down under the Reese: the Reese is all motion, the sub all weight. |
 
 | Pattern | |
 | --- | --- |
@@ -300,6 +378,20 @@ Drum and bass at 174 in E minor: a two-bar break of our own, cut into four piece
 | C6 | The second part: A minor 9 for two bars, then B 7, which pulls back to E. The Reese climbs through both, the pluck answers, and the break is cut in a new order, with a piece of the other break and a stutter. New: track 1: Break, a new edit; track 5: Reese (A minor, B 7); track 6: Pad (A minor 9, B 7); track 7: Pluck (four bars); track 8: Sub (A minor, B 7) |
 | C7 | Half time: the break at half speed, an octave lower, the kick on one, the snare on three, and the Reese holding E and C under the pad. New: track 1: Break at half speed; track 5: Reese, held; track 8: Sub, held |
 | C8 | The last drop: the break with more cuts and a backwards snare in every bar, the Reese's filter moving twice as fast, the pluck an octave up. New: track 1: Break, the last edit; track 7: Pluck, an octave up |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| C5 1 Break | SRC1: BRK 170A, TUNE +0.40 · SRC2: WIDTH 55 · FLT: CUTOF 12k · AMP: LEVEL 114 |
+| C5 2 Kick | SRC1: BD PUNCH · AMP: DEC 250m, SUS 0, LEVEL 104 |
+| C5 3 Snare | SRC1: SD TIGHT, TUNE +1 · AMP: LEVEL 104 · FX: REVRB 25 |
+| C5 4 Ride | SRC1: RIDE · FLT: CUTOF 6.5k · AMP: DEC 600m, SUS 0, LEVEL 100, PAN 25L, VEL 60 |
+| C5 5 Reese | FUNC + SRC: FM (it loads CLANG) · SRC1: preset BASS HARD, ALGO 7, RAT A 0.5, DETUN 35, LEV A 55, LEV B 80 · SRC2: A.DEC 112m, A.END 90, B.DEC 112m, B.END 100, PDEC 22m · FLT: CUTOF 500, RESO 25 · AMP: ATK 5.0m, DEC 2.8s, SUS 100, LEVEL 90 · FX: DRIVE 30, CHORS 35 · LFO: DEST CUTOF, SYNC ON, SPEED 2BAR, DEPTH +25 |
+| C5 6 Pad | FUNC + SRC: FM (it loads TOM) · SRC1: preset PAD · FLT: CUTOF 600 · AMP: LEVEL 74, PAN 10R · FX: DELAY 15, REVRB 45 · LFO: DEST CUTOF, WAVE SAW, TRIG ONE, SYNC ON, SPEED 2BAR, DEPTH +45 |
+| C5 7 Pluck | FUNC + SRC: FM (it loads PLUCK) · SRC1: RAT A 1, RAT B 2, DETUN 4, FDBK 0, LEV A 45, LEV B 18 · SRC2: A.DEC 220m, A.END 15, B.DEC 60m, PDEC 22m · FLT: LP24, CUTOF 1.2k, RESO 25, ENV +4, F.DEC 160m · AMP: ATK 1.0m, DEC 420m, LEVEL 104, PAN 15L · FX: DELAY 45, REVRB 20 |
+| C5 8 Sub | FUNC + SRC: FM (it loads BELL) · SRC1: preset KICK, RAT C 0.5, LEV A 0 · SRC2: A.DEC 112m, B.DEC 112m, PENV 0, PDEC 22m · AMP: ATK 3.0m, DEC 2.8s, SUS 100, REL 40m, LEVEL 80 · FX: DRIVE 0 |
+| C5 effects | CHO: SPD 0.35, DEP 55 · DLY: WID 100, HI 5.0k · REV: DEC 2.8s, SIZE 80 · CMP: THR -16, RAT 3.0, ATK 5.0m, REL 100m |
+| C7 1 Break at half speed | From C5: FLT: HP, CUTOF 150 |
+| C8 5 Reese | From C5: LFO: SPEED 1BAR, DEPTH +35 |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -333,16 +425,16 @@ Patterns D1-D4, 100.0 BPM, 87 bars, about 3:28.
 
 Cold IDM at 100 in D minor: loops of 13, 11, 7, 5, 9 and 3 steps over two lines of 64, and a master length of INF, so that they never line up again. Steps decide by chance whether they play, and others follow those decisions, on their own track or on the track before. Flams of four notes, glitches that fall away in half a step, samples played backwards, a notch filter that lands somewhere else with every note. Everything is kept cold and far apart: a struck pipe instead of a melody, clicks of noise, a bass that is almost a sine and holds each note for two bars, the E-piano dark and far away in a large, dull room. You keep a checkpoint, break the pattern on purpose, and bring it back. Four patterns: D1 and D2 are two states of the same machine, D3 almost nothing but the street, D4 the drums at their densest with only the bass under them. D1 turns into D2 one track at a time: the bass, the keys, the hats, the kick, the snare. 
 
-| Track | |
-| --- | --- |
-| 1 | Kick (13) |
-| 2 | Snare (11) |
-| 3 | Hats (7) |
-| 4 | Glitch (5) |
-| 5 | Pipe (9) |
-| 6 | Bass (64) |
-| 7 | Keys (64) |
-| 8 | Clicks (3) |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Kick (13) | A driven kick with a knock of pitch, on a loop of 13 steps. |
+| 2 | Snare (11) | A crunchy snare on a loop of 11, in a long room. |
+| 3 | Hats (7) | Thin, short hats on a loop of seven, each starting a little elsewhere in the sample. |
+| 4 | Glitch (5) | A glitch through a notch filter that jumps to a random place on every note. |
+| 5 | Pipe (9) | A struck metal pipe that rings in the room, on a loop of nine. |
+| 6 | Bass (64) | A low, almost pure bass that holds one note for two bars: cold, not cute. |
+| 7 | Keys (64) | A minor-seventh chord of the E-piano, far away in the reverb; some chords play backwards. |
+| 8 | Clicks (3) | Tiny clicks of filtered noise on the left, on a loop of three. |
 
 | Pattern | |
 | --- | --- |
@@ -350,6 +442,21 @@ Cold IDM at 100 in D minor: loops of 13, 11, 7, 5, 9 and 3 steps over two lines 
 | D2 | The second state: the short loops get new lengths, 10, 9, 6, 7, 11 and 4, and the harmony moves: the bass to B flat and F, the keys A minor 7 over B flat, a B flat major 7 with a sharp eleventh, and C minor 7 over F. New: track 1: Kick (10); track 2: Snare (9); track 3: Hats (6); track 4: Glitch (7); track 5: Pipe (11); track 6: Bass (64): B flat, then F; track 7: Keys (64): over B flat, over F; track 8: Clicks (4) |
 | D3 | Almost nothing: the kick and the snare stop, a few hats by chance, the bass holds B flat and F, the keys only swell in backwards, far away, and under them the street hums. New: track 6: Bass, held; track 7: Keys, backwards; track 8: The street (noise) |
 | D4 | The drums at their densest: D1's loops with ratchets and flams on every drum and the glitch on every step it has, the clicks on every step; nothing above them, only the bass under them. |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| D1 1 Kick (13) | SRC1: BD BREAK, PENV +5, PDEC 25m · AMP: LEVEL 105 · FX: DRIVE 40 |
+| D1 2 Snare (11) | SRC1: SD TIGHT, TUNE -1 · FLT: CUTOF 8.0k · AMP: LEVEL 105, PAN 6L · FX: DRIVE 35, REVRB 40 |
+| D1 3 Hats (7) | SRC1: HH CLOSED · SRC2: JITTR 35 · FLT: HP, CUTOF 3.0k · AMP: DEC 45m, SUS 0, LEVEL 116, PAN 18R, VEL 50 |
+| D1 4 Glitch (5) | SRC1: GLITCH · FLT: NOTCH, CUTOF 1.5k, RESO 60 · AMP: LEVEL 104, PAN 20L · FX: DELAY 25 · LFO: DEST CUTOF, WAVE RND, TRIG HOLD, DEPTH +60 |
+| D1 5 Pipe (9) | FUNC + SRC: FM (it loads CLANG) · SRC1: ALGO 4, RAT A 1.41, RAT B 2.76, DETUN 12, FDBK 15, LEV B 35 · SRC2: A.DEC 300m, A.END 10, B.DEC 80m, PDEC 22m · FLT: HP, CUTOF 500 · AMP: DEC 450m, REL 200m, LEVEL 100, PAN 25R · FX: DELAY 35, REVRB 55 |
+| D1 6 Bass (64) | FUNC + SRC: FM (it loads TOM) · SRC1: RAT B 1, LEV A 16, LEV B 0 · SRC2: A.DEC 400m, A.END 20, B.DEC 112m, PENV 0, PDEC 22m · FLT: LP24, CUTOF 350 · AMP: ATK 8.0m, DEC 1000m, SUS 100, REL 250m, LEVEL 84 · FX: DRIVE 12 |
+| D1 7 Keys (64) | SRC1: EP CHORD · FLT: CUTOF 1.1k · AMP: VCE POLY, LEVEL 118 · FX: BITS 15, DELAY 12, REVRB 70 |
+| D1 8 Clicks (3) | SRC1: NOISE · FLT: BP, CUTOF 5.0k, RESO 20 · AMP: DEC 18m, SUS 0, LEVEL 127, PAN 30L |
+| D1 effects | DLY: TIME 1/16., FB 50, LO 400, HI 4.0k, REV 30 · REV: DEC 5.0s, SIZE 90, PRE 30m, MOD 10, LO 300, HI 35 · CMP: THR -16, RAT 3.0, ATK 5.0m, REL 150m |
+| D3 6 Bass, held | From D2: FLT: CUTOF 280 · AMP: LEVEL 80 |
+| D3 7 Keys, backwards | From D2: FLT: CUTOF 900 · FX: REVRB 85 |
+| D3 8 The street (noise) | From D2: SRC1: MODE LOOP · SRC2: XFADE 60 · FLT: LP24, CUTOF 350, RESO 10 · AMP: ATK 2.0s, DEC 20s, SUS 100, REL 1.5s, LEVEL 112, PAN C · FX: REVRB 30 · LFO: DEST CUTOF, SYNC ON, SPEED 4BAR, DEPTH +30 |
 
 | Bar | Do | Hear |
 | --- | --- | --- |
@@ -391,16 +498,16 @@ Patterns D5-D8, 165.0 BPM, 88 bars, about 2:08.
 
 Braindance at 165 in A minor: a break cut into new orders, snares that drill eight times in half a step, rising, and an acid bass whose filter you open by hand, over a sweet, detuned pad and a simple tune. Its tempo is part of the piece: in the first part you take it down to 120 with the wheel and back up; later D7 slows to 120 by itself, with a tempo of its own. Four patterns: D5 the drill, D6 a second part in D minor and G, D7 a slower part with its own tempo of 120, D8 the peak. The tempo jumps with the patterns, and under the peak the break borrows D6's order. 
 
-| Track | |
-| --- | --- |
-| 1 | Break |
-| 2 | Kick |
-| 3 | Drill snare |
-| 4 | Hats |
-| 5 | Acid |
-| 6 | Pad |
-| 7 | Tune |
-| 8 | Voice (for the pads) |
+| Track | | What it is for |
+| --- | --- | --- |
+| 1 | Break | A break made by R8DRUM, tuned down 52 cents so that a break made at 170 sits at 165, spread very wide. |
+| 2 | Kick | A driven kick under the break. |
+| 3 | Drill snare | A tight snare for the drills: eight hits in half a step, each a little higher. |
+| 4 | Hats | Short hats on the right. |
+| 5 | Acid | The acid bass: a resonant low-pass that screams, a filter envelope, heavy drive, one voice. You open its filter by hand. |
+| 6 | Pad | A sweet, detuned pad that holds the chords. |
+| 7 | Tune | A music box on a worn tape that plays the simple tune. |
+| 8 | Voice (for the pads) | A short sung "oo" for you to play on the pads. |
 
 | Pattern | |
 | --- | --- |
@@ -408,6 +515,19 @@ Braindance at 165 in A minor: a break cut into new orders, snares that drill eig
 | D6 | The second part: D minor with a ninth, then G with a sixth, over two bars; the acid runs through both, the tune answers, and the break is cut in another order. New: track 1: Break, another order; track 5: Acid (D, G); track 6: Pad (D minor 9, G 6); track 7: Tune (D, G) |
 | D7 | Slower: this pattern has its own tempo, 120, so everything slows at once when it starts. The acid rests, the drills become rolls you can count, the tune plays in thirds. New: track 7: Tune in thirds |
 | D8 | The peak: more cuts in the break, a backwards piece at the end of each bar, the acid with more accents and higher notes, the tune with a bell an octave above it. New: track 5: Acid, higher; track 7: Tune, with a bell above |
+
+| Sound | How it is made (each value as the display shows it) |
+| --- | --- |
+| D5 1 Break | SRC1: BRK 170B, TUNE -0.52 · SRC2: WIDTH 80 |
+| D5 2 Kick | SRC1: BD BREAK · AMP: LEVEL 94 · FX: DRIVE 25 |
+| D5 3 Drill snare | SRC1: SD TIGHT · AMP: LEVEL 94, PAN 8L · FX: REVRB 15 |
+| D5 4 Hats | SRC1: HH CLOSED · AMP: DEC 40m, SUS 0, LEVEL 100, PAN 15R, VEL 80 |
+| D5 5 Acid | FUNC + SRC: FM (it loads CLANG) · SRC1: preset BASS, ALGO 2, RAT A 0.5, DETUN 0, FDBK 75, LEV A 60, LEV B 40 · SRC2: A.DEC 180m, A.END 40, B.DEC 112m, B.END 60, PDEC 22m · FLT: CUTOF 300, RESO 78, ENV +6, F.DEC 170m · AMP: ATK 1.0m, DEC 200m, SUS 60, REL 20m, LEVEL 104, VEL 80 · FX: DRIVE 72, DELAY 10 |
+| D5 6 Pad | FUNC + SRC: FM (it loads TOM) · SRC1: preset PAD, RAT B 2, DETUN 30, FDBK 35, LEV B 55 · FLT: CUTOF 6.0k · AMP: REL 350m, LEVEL 48 · FX: CHORS 55, REVRB 50 |
+| D5 7 Tune | FUNC + SRC: FM (it loads PLUCK) · SRC1: preset BELL, ALGO 7, RAT B 4, DETUN 12, LEV A 36, LEV B 22 · SRC2: A.DEC 250m, PDEC 22m · FLT: CUTOF 10k · AMP: ATK 1.0m, DEC 1.2s, LEVEL 84, PAN 12L · FX: CHORS 40, DELAY 40, REVRB 40 · LFO: DEST PITCH, WAVE TRI, SPEED 0.6, DEPTH +1 |
+| D5 8 Voice (for the pads) | SRC1: VOX OO · AMP: DEC 250m, SUS 0, LEVEL 96, PAN 20R · FX: DELAY 30, REVRB 40 |
+| D5 effects | CHO: SPD 0.60 · DLY: TIME 1/8T, FB 40 · REV: DEC 2.2s, SIZE 65 · CMP: KEY T2, THR -15, RAT 3.0, ATK 4.0m, REL 100m |
+| D8 7 Tune, with a bell above | From D5: AMP: DEC 750m, REL 250m |
 
 | Bar | Do | Hear |
 | --- | --- | --- |

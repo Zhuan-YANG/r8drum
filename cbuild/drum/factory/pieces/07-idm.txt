@@ -8,7 +8,7 @@ tempo 100
 swing 53
 master INF
 
-track 1 Kick (13)
+track 1 Kick (13) | A driven kick with a knock of pitch, on a loop of 13 steps.
 sample BD BREAK
 set LEVEL=105 DRIVE=40 PENV=+5 PDEC=25m     # driven, with a knock of pitch at its start
 len 13
@@ -16,7 +16,7 @@ grid x..x....x.x..
 step 4 prob=60
 step 11 n=0:80 cond=PRE                          # only when step 4 played
 
-track 2 Snare (11)
+track 2 Snare (11) | A crunchy snare on a loop of 11, in a long room.
 sample SD TIGHT
 set LEVEL=105 REVRB=40 PAN=6L DRIVE=35 TUNE=-1 TYPE=LP12 CUTOF=8k     # crunchier, and without the brittle top
 len 11
@@ -26,7 +26,7 @@ step 7 n=0:60 cond=!PRE                          # when step 6 did not play
 step 8 n=0:60 cond=PRE                           # when it did
 step 10 n=0:90 rep=6 span=1/2 ramp=-80           # a glitch that falls away in half a step
 
-track 3 Hats (7)
+track 3 Hats (7) | Thin, short hats on a loop of seven, each starting a little elsewhere in the sample.
 sample HH CLOSED
 set LEVEL=116 DEC=45m SUS=0 PAN=18R JITTR=35 VEL=50 TYPE=HP CUTOF=3k     # thin and short
 len 7
@@ -34,7 +34,7 @@ step 1 n=0:96 n=0:56:+18 n=0:40:+36 n=0:28:+54  # a flam of four
 step 3 n=0:70
 step 6 n=0:80 rep=3 span=1/2 ramp=-60
 
-track 4 Glitch (5)
+track 4 Glitch (5) | A glitch through a notch filter that jumps to a random place on every note.
 sample GLITCH
 set LEVEL=104 TYPE=NOTCH CUTOF=1.5k RESO=60 PAN=20L DELAY=25
 set DEST=CUTOF DEPTH=+60 WAVE=RND TRIG=HOLD     # a random place for the notch, held for the note
@@ -43,7 +43,7 @@ step 1 n=0:100 prob=80
 step 3 n=0:80 prob=60 MODE=<ONE BITS=80 SRR=70  # backwards, with fewer bits and a lower rate
 step 4 n=-5:70 prob=40 START=40
 
-track 5 Pipe (9)
+track 5 Pipe (9) | A struck metal pipe that rings in the room, on a loop of nine.
 engine fm                                        # a struck pipe: partials that are no harmonics, a high-pass, a long room
 set ALGO=4 RATC=1 RATA=1.41 RATB=2.76 DETUN=12 FDBK=15 LEVA=55 LEVB=35 A.DEC=300m A.END=10 B.DEC=80m B.END=0
 set TYPE=HP CUTOF=500 DEC=450m SUS=0 REL=200m LEVEL=100 PAN=25R DELAY=35 REVRB=55
@@ -52,7 +52,7 @@ step 1 n=2:90 cond=NEI                           # when the glitch's last chance
 step 4 n=2:56 prob=50
 step 8 n=-4:70 cond=!NEI                         # a tritone below, when it did not
 
-track 6 Bass (64)
+track 6 Bass (64) | A low, almost pure bass that holds one note for two bars: cold, not cute.
 engine fm                                        # almost a sine: one modulator an octave up adds a little body at the start, then fades
 set ALGO=1 RATC=0.5 RATA=1 RATB=1 DETUN=0 FDBK=0 LEVA=16 LEVB=0 A.DEC=400m A.END=20 PENV=0
 set TYPE=LP24 CUTOF=350 RESO=0 ENV=0 ATK=8m DEC=1s SUS=100 REL=250m VCE=MONO DRIVE=12 BITS=0 LEVEL=84
@@ -62,7 +62,7 @@ step 29 n=-10:60:0:6 prob=50                     # sometimes once more, quietly
 step 33 n=-14:110:0:100                          # B flat
 step 61 n=-14:60:0:6 prob=50
 
-track 7 Keys (64)
+track 7 Keys (64) | A minor-seventh chord of the E-piano, far away in the reverb; some chords play backwards.
 sample EP CHORD
 set VCE=POLY TYPE=LP12 CUTOF=1.1k LEVEL=118 REVRB=70 DELAY=12 BITS=15     # a minor seventh chord of the E-piano, made by R8DRUM itself, dark and far away
 len 64
@@ -71,7 +71,7 @@ step 19 n=0:100 TUNE=-6 MODE=<ONE                # B flat minor 7 backwards: it 
 step 33 n=0:120 TUNE=-6                          # ... B flat minor 7
 step 46 n=0:100 TUNE=-2 MODE=<ONE                # D minor 7 backwards, into the next round
 
-track 8 Clicks (3)
+track 8 Clicks (3) | Tiny clicks of filtered noise on the left, on a loop of three.
 sample NOISE
 set TYPE=BP CUTOF=5k RESO=20 DEC=18m SUS=0 LEVEL=127 PAN=30L
 len 3
@@ -159,17 +159,17 @@ step 10 prob=20
 
 track 6 Bass, held
 clearsteps
-set LEVEL=80 CUTOF=280
+set LEVEL=80 CUTOF=280                               # held, so a little quieter and darker
 step 1 n=-14:90:0:120
 step 33 n=-7:90:0:120
 
 track 7 Keys, backwards
 clearsteps
-set CUTOF=900 REVRB=85
+set CUTOF=900 REVRB=85                               # darker and further away
 step 1 n=0:110 TUNE=-7 MODE=<ONE
 step 33 n=0:110 TUNE=-4 MODE=<ONE
 
-track 8 The street (noise)
+track 8 The street (noise) | Noise as distant traffic: looped, darkened, slow to come in, its filter rising and falling over four bars. The city under the chords.
 len 64
 clearsteps
 set MODE=LOOP LOOP=0 XFADE=60 TYPE=LP24 CUTOF=350 RESO=10 ATK=2s DEC=20s SUS=100 REL=1.5s LEVEL=112 PAN=0 REVRB=30

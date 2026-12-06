@@ -8,13 +8,13 @@ tempo 140
 swing 50
 master 32
 
-track 1 Kick
+track 1 Kick | A punchy kick in choke group 2 with the 808: when it hits, the 808's tail stops, so the two never blur.
 sample BD PUNCH
 set LEVEL=114 CHOKE=2 DEC=300m SUS=0
 len 32
 grid x.........x.....x......x..x.....
 
-track 2 808
+track 2 808 | An 808 from the FM KICK preset: a long tail, a drop of pitch at its start, and drive so that small speakers can carry it. The kick chokes it.
 fm KICK
 set A.DEC=40m PENV=+12 PDEC=35m DEC=1.4s SUS=0 REL=80m DRIVE=40 TYPE=LP24 CUTOF=1.8k CHOKE=2 LEVEL=112
 len 32
@@ -27,14 +27,14 @@ step 24 n=-4:84
 step 27 n=-2:110
 step 31 n=-5:100 PENV=+5 PDEC=220m                 # slides down from C to G
 
-track 3 Clap
+track 3 Clap | A loud clap, a semitone down, with reverb.
 sample CLAP
 set LEVEL=118 REVRB=40 TUNE=-1
 grid ........x.......
 step 16 n=0:60 cond=FILL rep=4 span=1 ramp=+80
 step 13 n=0:50 cond=FILL rep=3 span=2 ramp=+60
 
-track 4 Hats (a hat with a body, so that the rolls cut through)
+track 4 Hats | A hat with a body, so that the rolls cut through: short, almost in the middle, in choke group 1 with the open hat.
 sample HH TIGHT
 set LEVEL=106 DEC=70m SUS=0 CHOKE=1 PAN=3R VEL=45
 len 32
@@ -47,13 +47,13 @@ step 25 rep=6 span=4 ramp=+70                      # a beat of triplet sixteenth
 step 31 rep=8 span=1/2 ramp=+50 TUNE=+5            # a zip
 step 29 cond=1:2 rep=3 span=1
 
-track 5 Open hat
+track 5 Open hat | The open hat. The closed hat cuts it short (choke group 1).
 sample HH OPEN
 set LEVEL=104 DEC=300m SUS=0 CHOKE=1 PAN=6R
 len 32
 grid ..............x...........x.....
 
-track 6 Bell
+track 6 Bell | An FM bell that plays the tune, into the delay and the reverb.
 fm BELL
 set LEVEL=84 PAN=15L DELAY=40 REVRB=30 DEC=900m SUS=0
 len 32
@@ -71,14 +71,14 @@ step 27 n=2:84 cond=1:2
 step 27 n=5:84 cond=2:2
 step 30 n=0:80
 
-track 7 Choir
+track 7 Choir | A sung "oo" held as chords: gated, slow to come and to go, behind a low-pass, with reverb and chorus.
 sample VOX OO
 set MODE=GATE SRC.FADE=5 ATK=350m REL=600m TYPE=LP12 CUTOF=2.4k VCE=POLY LEVEL=84 PAN=10R REVRB=60 CHORS=30
 len 32
 step 1 n=0:80:0:62 n=3:76:0:62 n=7:74:0:62           # C minor
 step 17 n=-4:80:0:62 n=0:76:0:62 n=3:74:0:62         # A flat major
 
-track 8 Roll (only with FILL)
+track 8 Roll (only with FILL) | A rim that plays only while you hold FILL: the roll into the next part.
 sample RIM
 set LEVEL=100 PAN=20L REVRB=20
 step 9-16 n=0:70 cond=FILL rep=2 span=1 ramp=+40
@@ -155,14 +155,14 @@ clearsteps
 
 track 6 Bell, slower
 clearsteps
-set REVRB=60 DELAY=55
+set REVRB=60 DELAY=55                                # further away, in the break
 step 1 n=7:90
 step 9 n=3:80
 step 17 n=8:90
 step 25 n=7:80
 
 track 7
-set LEVEL=94
+set LEVEL=94                                         # alone in the break, so a little louder
 
 pattern B8 from B5 | The peak: the bell doubled an octave up, more rolls in the hats, an extra kick and more slides in the 808.
 
