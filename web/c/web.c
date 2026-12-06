@@ -2,6 +2,7 @@
    compare the two (test/native.c). The card (pio_ in project.h) is made of JavaScript: js/disk.js. */
 #include "app.h"
 #include "pool.h"
+#include "factory/sounds.h"
 #include "../forth/font.h"
 #ifdef __wasm__
 #define EXPORT(name) __attribute__((export_name(#name))) name
@@ -75,18 +76,19 @@ s32 *EXPORT(web_info)(void)
     info[INFO_VOICES] = (s32)E.active; info[INFO_PROJECT] = pj_status(); info[INFO_GHOSTS] = (s32)ui_ghosts(); info[INFO_MUTE] = (s32)E.mute;
     info[INFO_STEP] = E.seq.running ? seq_step(&E.seq, ui_track()) : -1;
     info[INFO_POS] = E.seq.running && E.seq.now >= E.seq.start ? (s32)((E.seq.now - E.seq.start) >> 40) : -1;               /* steps since the pattern began its round */
+    info[INFO_SINCE] = E.seq.running ? (s32)((E.seq.now - SEQ_ONE) >> 32) : -1;                                            /* 1/256 steps since PLAY */
     info[INFO_REC] = E.rec; info[INFO_FM] = info[INFO_THROWN] = 0;
     for (int t = 0; t < DM_TRACKS; t++) { info[INFO_FM] |= (E.pat->trk[t].engine == ENG_FM) << t; info[INFO_THROWN] |= (E.thrown[t] != 0) << t; }       /* thrown: into an effect (EFFECT + pad) */
     return info;
 }
 const char *EXPORT(web_project)(void) { return pj_name(); }
-const char *EXPORT(web_sample_name)(int i) { return i >= 0 && i < APP_NAMES && app_name[i] ? app_name[i] : ""; }
+const char *EXPORT(web_sample_name)(int i) { const char *n = i >= 0 && i < APP_NAMES && pool_has(i) ? pool_name(i) : 0; return n ? n : ""; }       /* the kit and what the project has loaded */
 const char *EXPORT(web_preset_name)(int i) { return i >= 0 && i < FM_PRESETS ? fm_preset_name[i] : ""; }
 int  EXPORT(web_presets)(void) { return FM_PRESETS; }
 void EXPORT(web_preset)(int trk, int n) { if (trk >= 0 && trk < DM_TRACKS && n >= 0 && n < FM_PRESETS) fm_preset(&E.pat->trk[trk], n); }       /* on the pattern shown */
 void EXPORT(web_sample)(int trk, int slot)         /* the track plays this sample */
 {
-    if (trk < 0 || trk >= DM_TRACKS || slot < 0 || slot >= APP_NAMES || !app_name[slot]) return;
+    if (trk < 0 || trk >= DM_TRACKS || slot < 0 || slot >= APP_NAMES || !pool_has(slot)) return;
     E.pat->trk[trk].engine = ENG_SAMPLE; params_default(E.pat->trk[trk].param, ENG_SAMPLE); E.pat->trk[trk].param[S_SAMPLE] = param_raw_enum(slot, SMP_SLOTS);
 }
 /* The page's own way to give a track a sound: level, pan, sends, LFO and steps stay, RHYTHM + F2 takes it back. The locks of the source pages mean
@@ -94,7 +96,7 @@ void EXPORT(web_sample)(int trk, int slot)         /* the track plays this sampl
 void EXPORT(web_put)(int trk, int fm, int n, u32 ms)
 {
     char m[32], *d = m; const char *s; track_t *t; u16 def[DM_PARAMS]; u32 mute = (u32)E.mute;
-    if (trk < 0 || trk >= DM_TRACKS || n < 0 || n >= (fm ? FM_PRESETS : APP_NAMES) || (!fm && !app_name[n])) return;
+    if (trk < 0 || trk >= DM_TRACKS || n < 0 || n >= (fm ? FM_PRESETS : APP_NAMES) || (!fm && !pool_has(n))) return;
     t = &E.pat->trk[trk]; pj_keep(ui_pattern_now());
     if (t->engine != (fm ? ENG_FM : ENG_SAMPLE)) for (int k = 0; k < DM_STEPS; k++) for (int i = 0; i < 16; i++) t->step[k].lock[i] = LOCK_NONE;
     if (fm) fm_preset(t, n);
@@ -104,7 +106,7 @@ void EXPORT(web_put)(int trk, int fm, int n, u32 ms)
         t->param[S_SAMPLE] = param_raw_enum(n, SMP_SLOTS); t->engine = ENG_SAMPLE;
     }
     ui_pattern(); E.mute = mute;                                                         /* the faders have to pick up again; the mutes stay */
-    *d++ = 'T'; *d++ = (char)('1' + trk); *d++ = ':'; *d++ = ' '; for (s = fm ? fm_preset_name[n] : app_name[n]; *s && d < m + 21; ) *d++ = *s++; *d = 0; ui_message(m, ms);
+    *d++ = 'T'; *d++ = (char)('1' + trk); *d++ = ':'; *d++ = ' '; for (s = fm ? fm_preset_name[n] : pool_name(n); *s && d < m + 21; ) *d++ = *s++; *d = 0; ui_message(m, ms);
 }
 int  EXPORT(web_algo)(int trk) { const track_t *t = &E.pat->trk[trk & 7]; return t->engine == ENG_FM ? param_enum(ENG_FM, F_ALGO, t->param[F_ALGO]) : -1; }
 const char *EXPORT(web_text)(int trk, int id) { static char d[8]; const track_t *t = &E.pat->trk[trk & 7]; param_text(d, t->engine, id % DM_PARAMS, t->param[id % DM_PARAMS]); return d; }      /* a parameter as the display writes it */
@@ -122,3 +124,74 @@ void EXPORT(web_note)(int trk, int note, int pitch, int vel) { if (vel > 0) ctl_
 int  EXPORT(web_param)(int trk, int id) { return E.pat->trk[trk & 7].param[id % DM_PARAMS]; }
 int  EXPORT(web_lock)(int trk, int step, int id) { return E.pat->trk[trk & 7].step[step & 63].lock[id % DM_PARAMS]; }          /* LOCK_NONE: none */
 int  EXPORT(web_trig)(int trk, int step) { return step_on(&E.pat->trk[trk & 7].step[step & 63]); }
+int  EXPORT(web_fx)(int id) { return id >= 0 && id < FX_N ? E.pat->fx[id] : 0; }
+u8  *EXPORT(web_where)(void) { static ui_where_t w; ui_where(&w); return (u8 *)&w; }       /* ui_where_t: page, mix, eff, eff_sound, keys, scale, bank, oct */
+
+/* ---- the card's samples (pool.h). The factory's are made here when they are read (factory/sounds.h): the same bits as on a computer,
+   and nothing to download. The rest are files of js/disk.js. */
+int wav_list(const char *folder, sio_ent *e, int max);
+int wav_read(const char *path, void *dst, u32 max, u32 *got);
+int wav_new(const char *folder, char *path, const void *buf, u32 size);
+static int up(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
+static const char *after(const char *s, const char *p)  /* s begins with folder p (case ignored): what follows its slash; 0 if not */
+{
+    while (*p && up(*s) == up(*p)) { s++; p++; }
+    return *p ? 0 : *s == '/' ? s + 1 : 0;
+}
+static int same(const char *a, const char *b) { while (*a && up(*a) == up(*b)) { a++; b++; } return !*a && !*b; }
+static int before(const sio_ent *a, const sio_ent *b)   /* folders first, then by name, as card.c */
+{
+    if (a->dir != b->dir) return a->dir;
+    const char *x = a->name, *y = b->name;
+    for (; *x && up(*x) == up(*y); x++, y++) ;
+    return up(*x) < up(*y);
+}
+static void put(sio_ent *e, int *n, int max, const char *name, int len, u32 size, int dir)       /* in its place; the same folder once */
+{
+    sio_ent x; int i = 0;
+    for (; i < len && i < SIO_NAME - 1; i++) x.name[i] = name[i];
+    x.name[i] = 0; for (i = 0; i < 13; i++) x.n83[i] = (char)(i < 12 && x.name[i] ? up(x.name[i]) : 0);
+    x.size = size; x.dir = (u8)dir;
+    for (int k = 0; k < *n; k++) if (dir && e[k].dir && same(e[k].name, x.name)) return;
+    if (*n == max && !before(&x, &e[max - 1])) return;
+    int k = *n < max ? (*n)++ : max - 1;
+    while (k && before(&x, &e[k - 1])) { e[k] = e[k - 1]; k--; }
+    e[k] = x;
+}
+static u32 wav_bytes(int i) { return 44 + snd_frames(i, 44100) * (u32)snd_channels(i) * 2; }
+int sio_list(const char *folder, sio_ent *e, int max)
+{
+    static const char F[] = "FACTORY";
+    if (!folder[0]) { int n = wav_list(folder, e, max); if (n < 0) n = 0; put(e, &n, max, F, 7, 0, 1); return n; }
+    if (!same(folder, F) && !after(folder, F)) return wav_list(folder, e, max);
+    int n = 0;
+    for (int i = 0; i < snd_count(); i++) {
+        const char *r = after(snd_path(i), folder), *s = r; if (!r) continue;
+        while (*s && *s != '/') s++;
+        put(e, &n, max, r, (int)(s - r), *s ? 0 : wav_bytes(i), *s == '/');
+    }
+    return n;
+}
+static void le(u8 *d, u32 v, int n) { for (int i = 0; i < n; i++) d[i] = (u8)(v >> (8 * i)); }
+int sio_read(const char *path, void *dst, u32 max, u32 *got, void (*poll)(int))
+{
+    int i = 0;
+    if (!after(path, "FACTORY")) return wav_read(path, dst, max, got);
+    while (i < snd_count() && !same(path, snd_path(i))) i++;
+    if (i == snd_count()) return PJ_NOFILE;
+    u32 n = wav_bytes(i), ch = (u32)snd_channels(i), w = (n + 3) & ~3u;
+    if (w + snd_work(i, 44100) > max) return PJ_FULL;
+    u8 *d = (u8 *)dst; static const char h[] = "RIFF....WAVEfmt ";
+    for (int k = 0; k < 16; k++) d[k] = (u8)h[k];
+    le(d + 4, n - 8, 4); le(d + 16, 16, 4); le(d + 20, 1, 2); le(d + 22, ch, 2); le(d + 24, 44100, 4); le(d + 28, 44100 * 2 * ch, 4); le(d + 32, 2 * ch, 2); le(d + 34, 16, 2);
+    d[36] = 'd'; d[37] = 'a'; d[38] = 't'; d[39] = 'a'; le(d + 40, n - 44, 4);
+    snd_make(i, (s16 *)(d + 44), 44100, d + w);
+    if (poll) poll(100);
+    *got = n; return PJ_OK;
+}
+int sio_new(const char *folder, char *path, const void *buf, u32 size) { return wav_new(folder, path, buf, size); }
+/* For the tests: the file at web_path, as pool.c would read it, into free sample memory (web_wav_at); its size, 0 if not */
+static char wpath[PJ_PATH];
+char *EXPORT(web_path)(void) { return wpath; }
+u8  *EXPORT(web_wav_at)(void) { u32 n; return (u8 *)pool_mem(&n); }
+u32  EXPORT(web_wav)(void) { u32 room, got = 0; void *m = pool_mem(&room); return sio_read(wpath, m, room, &got, 0) == PJ_OK ? got : 0; }

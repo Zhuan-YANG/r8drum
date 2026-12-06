@@ -1,7 +1,7 @@
 // The card for project.c (the pio_ functions in project.h): files of 512-byte blocks, kept in pieces that exist once something has been
 // written to them. A write is done at once in memory; `changed(name, piece, bytes)` lets the page store it for good.
-// Its samples for pool.c (the sio_ functions in pool.h): whole files below R8DRUM/SAMPLES, by path ("REC/REC001.WAV"). A new one is handed
-// to `changed` as SAMPLES/ and its path, piece -1. The factory's samples are not here: web.c makes them when they are read.
+// Its samples for pool.c (the sio_ functions in pool.h, through web.c's wav_ ones): whole files below R8DRUM/SAMPLES, by path ("REC/REC001.WAV").
+// A new one is handed to `changed` as SAMPLES/ and its path, piece -1. The factory's samples are not here: web.c makes them when they are read.
 export const PIECE = 64 * 512;                              // bytes
 const OK = 0, NOFILE = 2, EXISTS = 3, FULL = 4, NAME = 9;   // PJ_OK .., PJ_NAME
 export const SAMPLES = 'SAMPLES/';                          // the prefix of a sample's name for `changed`
@@ -63,7 +63,7 @@ export class Disk {
         return n;
       },
       pio_busy: () => 0,
-      sio_list: (folder, out, max) => {                     // folders first, then WAV files, by name
+      wav_list: (folder, out, max) => {                     // folders first, then WAV files, by name
         const f = this.text(folder, PATH), pre = f ? f.toUpperCase() + '/' : '', seen = new Map();
         for (const p of this.wavs.keys()) {
           if (!p.toUpperCase().startsWith(pre)) continue;
@@ -77,11 +77,11 @@ export class Disk {
         });
         return e.length;
       },
-      sio_read: (path, dst, max, got) => {
+      wav_read: (path, dst, max, got) => {
         const d = this.wav(this.text(path, PATH)); if (!d) return NOFILE; if (d.length > max) return FULL;
         this.bytes(dst, d.length).set(d); new DataView(this.memory.buffer).setUint32(got, d.length, true); return OK;
       },
-      sio_new: (folder, path, buf, size) => {               // RECnnn.WAV, the next number in that folder
+      wav_new: (folder, path, buf, size) => {               // RECnnn.WAV, the next number in that folder
         const f = this.text(folder, PATH), pre = f ? f + '/' : ''; let top = 1;
         for (const p of this.wavs.keys()) { const m = p.toUpperCase().startsWith(pre.toUpperCase()) && /^REC(\d+)\.WAV$/i.exec(p.slice(pre.length)); if (m && +m[1] >= top) top = +m[1] + 1; }
         if (top > 999) return FULL;

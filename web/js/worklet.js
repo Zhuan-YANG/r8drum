@@ -1,7 +1,8 @@
 // The whole instrument runs here, in the audio thread: the engine, the panel's logic, the LCD and the card. The page only sends what the hands
 // do and shows what comes back (js/machine.js has the other end).
 import { Disk, SAMPLES } from './disk.js';
-const INFO_N = 13;                                          // the INFO_ of c/web.h, as js/machine.js names them
+import { Performer } from './perform.js';
+const INFO_N = 14, FACTORY = 'FACTORY';                                          // the INFO_ of c/web.h, as js/machine.js names them
 
 class Drum extends AudioWorkletProcessor {
   constructor({ processorOptions: o }) {
@@ -9,9 +10,10 @@ class Drum extends AudioWorkletProcessor {
     this.disk = new Disk({ changed: (name, blocks, i, data) => this.port.postMessage({ t: 'piece', name, blocks, i, data }, [data.buffer]) });
     for (const [name, blocks, pieces] of o.files || [])
       if (name.startsWith(SAMPLES)) this.disk.wavs.set(name.slice(SAMPLES.length), pieces[0][1]); else this.disk.add(name, blocks, pieces);
+    if (o.factory && !this.disk.files.has(FACTORY)) this.disk.put(FACTORY, new Uint8Array(o.factory));                  // the pieces' project, the first time
     // the bytes are sent, not the module: not every browser can send those into a worklet
     this.x = new WebAssembly.Instance(new WebAssembly.Module(o.wasm), { env: this.disk.imports() }).exports;
-    this.disk.attach(this.x.memory);
+    this.disk.attach(this.x.memory); this.perf = new Performer(this.x, sampleRate);
     this.x.web_init(sampleRate);
     this.frames = 0; this.n = 0; this.busy = 0; this.cpu = 0; this.told = 0; this.level = [0, 0];
     for (const [f, v] of (o.faders || []).entries()) this.x.web_fader(f, v);
@@ -45,16 +47,24 @@ class Drum extends AudioWorkletProcessor {
       case 'file': { const f = this.disk.files.get(m.name), p = f ? [...f.pieces].map(([i, d]) => [i, d.slice()]) : []; this.port.postMessage({ t: 'file', name: m.name, blocks: f?.blocks || 0, pieces: p }, p.map(q => q[1].buffer)); break; }
       case 'add': this.disk.add(m.name, m.blocks, m.pieces); this.files(); break;
       case 'drop': if (m.name !== this.text(x.web_project())) this.disk.files.delete(m.name); this.files(); break;
-      case 'open': { if (x.web_info() && new Int32Array(x.memory.buffer, x.web_info(), 1)[0]) { x.web_key(0x20, 1, this.ms); x.web_key(0x20, 0, this.ms); x.web_render(); } new Uint8Array(x.memory.buffer, x.web_name(), 9).set([...m.name.padEnd(9, '\0')].map(c => c.charCodeAt(0))); const ok = x.web_open(this.ms); this.disk.flush(); this.files(ok); break; }
+      case 'open': this.files(this.open(m.name)); break;
+      // ---- a factory piece played by itself (js/perform.js), in its project
+      case 'listen': this.perf.stop(); if (m.piece && (this.text(x.web_project()) === FACTORY || this.open(FACTORY))) this.perf.start(m.piece, this.ms); this.perfWas = true; break;
       case 'off': x.web_off(this.ms); this.disk.flush(); this.port.postMessage({ t: 'off' }); this.dead = true; break;
     }
+  }
+  open(name) {                                              // stopped first; the project that was open is saved
+    const x = this.x;
+    if (new Int32Array(x.memory.buffer, x.web_info(), 1)[0]) { x.web_key(0x20, 1, this.ms); x.web_key(0x20, 0, this.ms); x.web_render(); }
+    new Uint8Array(x.memory.buffer, x.web_name(), 9).set([...name.padEnd(9, '\0')].map(c => c.charCodeAt(0)));
+    const ok = x.web_open(this.ms); this.disk.flush(); return ok;
   }
   files(ok = 1) { this.port.postMessage({ t: 'files', ok, open: this.text(this.x.web_project()), list: [...this.disk.files.values()].map(f => [f.name, f.blocks, f.pieces.size]) }); }
   process(_, outputs) {
     if (this.dead) return false;
     const t0 = Date.now(), [main, phones] = outputs, n = main[0].length;
     for (let o = 0; o + 32 <= n; o += 32) {
-      this.x.web_poll(this.ms);
+      this.perf.block(this.ms); this.x.web_poll(this.ms);
       const b = new Float32Array(this.x.memory.buffer, this.x.web_render(), 128);
       for (let c = 0; c < 2; c++) {
         main[c].set(b.subarray(32 * c, 32 * c + 32), o);
@@ -72,6 +82,9 @@ class Drum extends AudioWorkletProcessor {
     const x = this.x, rows = this.n % 12 === 0 ? x.web_draw(Math.min(99, this.cpu)) : 0, mem = x.memory.buffer;
     const s = { t: 'state', ms: this.ms, lights: new Uint8Array(mem, x.web_lights(this.ms), 10).slice(), info: new Int32Array(mem, x.web_info(), INFO_N).slice(), level: this.level.slice(), cpu: this.cpu };
     if (rows) s.screen = new Uint8Array(mem, x.web_screen(), 1024).slice();
+    const p = this.perf; if (p.playing || this.perfWas) s.perf = p.playing ? { n: p.piece.n, cue: p.cue, bar: p.bar } : null; this.perfWas = p.playing;       // once more when it is over
+    if (p.faders.size) { s.faders = [...p.faders]; p.faders.clear(); }
+    if (p.metro) { s.metro = p.metro; p.metro = 0; }
     const out = []; for (let p; (p = x.web_midi_out());) out.push(p >>> 0);
     if (out.length) s.midi = out;
     const seen = new Uint8Array(mem, x.web_map_seen(), 64); if (seen.some(v => v)) { s.seen = seen.slice(); seen.fill(0); }

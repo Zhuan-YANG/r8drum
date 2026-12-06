@@ -12,7 +12,7 @@ elif command -v rustc >/dev/null; then LD=$(ls "$(rustc --print sysroot)"/lib/ru
 else echo "error: no wasm linker (install LLVM's lld or Rust, or set WASM_LD)" >&2; exit 1; fi
 case $LD in *rust-lld) FLAVOR="-flavor wasm" ;; *) FLAVOR= ;; esac
 mkdir -p out/obj; rm -f out/obj/*.bc
-SRC="c/web.c"
+SRC="c/web.c $D/factory/sounds.c"
 for f in $(cat "$D/core.files"); do SRC="$SRC $D/$f"; done
 for f in $SRC; do                               # contract=off: a*b+c is rounded twice everywhere, so that every build sounds the same to the last bit
     $CC --target=wasm32-unknown-unknown -std=c99 -O2 -Wall -Wextra -Wno-misleading-indentation -ffreestanding -nostdinc -ffp-contract=off -mbulk-memory -flto -I"$D" -Ic \
@@ -20,6 +20,12 @@ for f in $SRC; do                               # contract=off: a*b+c is rounded
 done
 "$LD" $FLAVOR --no-entry --stack-first -z stack-size=262144 --lto-O2 -O2 --strip-all --import-undefined -o out/drum.wasm out/obj/*.bc
 ls -l out/drum.wasm | awk '{ print "out/drum.wasm: " $5 " bytes" }'
+
+# The factory pieces (cbuild/drum/factory) for the lessons that play them: their project, which the page puts on the browser's card, and their
+# scores. Built with this computer's C compiler; the samples are made in the browser
+"$D/factory/build.sh"; (cd "$D/factory" && ./out/factory build out >/dev/null)
+mkdir -p out/factory; gzip -9n < "$D/factory/out/card/R8DRUM/PROJECTS/FACTORY.R8D" > out/factory/FACTORY.R8D.gz; cp "$D/factory/out/factory.json" out/factory/
+ls -l out/factory/FACTORY.R8D.gz | awk '{ print "out/factory: the project, " $5 " bytes gzipped, and the scores" }'
 
 # For the Install page, what has been built of the rest (the R8's programs need TI's compiler, the launcher's patch your own R8SYS.BIN, in
 # fw/ or named by R8SYS): out/files. Without them the page still explains everything, but offers less

@@ -8,7 +8,7 @@ function machine(disk) {
   if (!told++ || !need.every(n => n in env)) check('the engine needs nothing but a card: ' + need.join(' '), need.every(n => n in env));
   const x = new WebAssembly.Instance(mod, { env }).exports; disk.attach(x.memory); x.web_init(44100); return x;
 }
-const none = new Disk(); Object.assign(none, { imports: () => ({ ...new Disk().imports(), pio_ready: () => 0, pio_open: () => 1, pio_create: () => 1, pio_list: () => -1, pio_read: () => -1, pio_write: () => -1, pio_busy: () => -1, pj_random: () => 1, sio_list: () => -1, sio_read: () => 1, sio_new: () => 1 }) });
+const none = new Disk(); Object.assign(none, { imports: () => ({ ...new Disk().imports(), pio_ready: () => 0, pio_open: () => 1, pio_create: () => 1, pio_list: () => -1, pio_read: () => -1, pio_write: () => -1, pio_busy: () => -1, pj_random: () => 1, wav_list: () => -1, wav_read: () => 1, wav_new: () => 1 }) });
 const x = machine(none), total = +script[0], ev = script.slice(1).map(l => l.split(' ')); let at = 0, bad = -1, w = 0, peak = 0;
 const same = (p, n) => { const a = new Uint8Array(x.memory.buffer, p, n); for (let i = 0; i < n; i++) if (a[i] !== want[w + i]) { w += n; return false; } w += n; return true; };
 const t0 = Date.now();

@@ -2,7 +2,7 @@
 #define WEB_H
 /* See web.c. The order of INFO_ is also in js/machine.js, and their number in js/worklet.js */
 #include "dm.h"
-enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_POS, INFO_REC, INFO_FM, INFO_THROWN, INFO_N };
+enum { INFO_PLAYING, INFO_BPM10, INFO_PATTERN, INFO_TRACK, INFO_VOICES, INFO_PROJECT, INFO_GHOSTS, INFO_MUTE, INFO_STEP, INFO_POS, INFO_REC, INFO_FM, INFO_THROWN, INFO_SINCE, INFO_N };
 void web_init(u32 fs);
 int  web_open_last(u32 ms);
 int  web_new_project(u32 ms);
@@ -41,4 +41,9 @@ void web_note(int trk, int note, int pitch, int vel);
 int  web_param(int trk, int id);
 int  web_lock(int trk, int step, int id);
 int  web_trig(int trk, int step);
+int  web_fx(int id);
+u8  *web_where(void);
+char *web_path(void);
+u8  *web_wav_at(void);
+u32  web_wav(void);
 #endif
