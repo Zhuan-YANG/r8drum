@@ -121,7 +121,7 @@ export class Performer {
         for (let i = 0; i < 4 && this.where().oct !== c.b; i++) this.tap(this.where().oct < c.b ? k.UP : k.DOWN);
       }]];
       case 'keep': case 'back': case 'undo': return [[C - 16, () => { this.key(k.RHYTHM, 1); this.tap({ keep: k.F4, back: k.F3, undo: k.F2 }[c.act]); this.key(k.RHYTHM, 0); }]];
-      case 'clear': return [[C - 16, () => { this.key(k.MASTER, 1); this.hit(c.track); this.tap(k.PLAY); this.key(k.MASTER, 0); }]];
+      case 'clear': return [[C - 16, () => { this.key(k.MASTER, 1); this.hit(c.track); this.tap(k.STOP); this.key(k.MASTER, 0); }]];
       case 'metro': return [[C - 8, () => { this.x.web_metro_phones(1); this.metro = 1; this.key(k.MASTER, 1); this.tap(k.TEMPO); this.key(k.MASTER, 0); }]];
       case 'pattern': return [[early, () => this.pattern(c.a)]];
       case 'line': return [[early, () => this.line(c.track, c.a)]];                // from the same boundary as a pattern

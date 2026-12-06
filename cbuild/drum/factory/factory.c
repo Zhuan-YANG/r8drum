@@ -474,7 +474,7 @@ static char *gesture(char *d, size_t n, const piece_t *pc, const ev_t *e, char *
     case A_BACK: snprintf(d, n, "Hold RHYTHM, press F3: back to the checkpoint, at once."); snprintf(keys, kn, "RHYTHM F3"); break;
     case A_UNDO: snprintf(d, n, "Hold RHYTHM, press F2: undo."); snprintf(keys, kn, "RHYTHM F2"); break;
     case A_SONG: snprintf(d, n, "FUNC + RHYTHM opens the SONG page; PLAY there plays the song."); snprintf(keys, kn, "MASTER RHYTHM PLAY"); break;
-    case A_CLEAR: snprintf(d, n, "FUNC + pad %d to select it, then FUNC + PLAY: track %d is empty.", e->trk + 1, e->trk + 1); snprintf(keys, kn, "MASTER PAD%d PLAY", e->trk + 1); break;
+    case A_CLEAR: snprintf(d, n, "FUNC + pad %d to select it, then FUNC + STOP: track %d is empty.", e->trk + 1, e->trk + 1); snprintf(keys, kn, "MASTER PAD%d STOP", e->trk + 1); break;
     case A_METRO: snprintf(d, n, "FUNC + TEMPO: the metronome."); snprintf(keys, kn, "MASTER TEMPO"); break;
     case A_SAY: case A_END: break;
     }
@@ -692,7 +692,7 @@ static int matrix_keys(const ev_t *e, int *k)
     switch (e->act) {
     case A_FILL: k[n++] = KEY_F1; break; case A_PATTERN: k[n++] = KEY_RHYTHM; if (e->a / 8) k[n++] = KEY_ST1; break; case A_MUTE: k[n++] = KEY_REPEAT; break;
     case A_THROW: k[n++] = KEY_EFFECT; break; case A_KEEP: k[n++] = KEY_RHYTHM; k[n++] = KEY_F4; break; case A_BACK: k[n++] = KEY_RHYTHM; k[n++] = KEY_F3; break;
-    case A_UNDO: k[n++] = KEY_RHYTHM; k[n++] = KEY_F2; break; case A_CLEAR: k[n++] = KEY_MASTER; k[n++] = KEY_PLAY; break; case A_SONG: k[n++] = KEY_MASTER; k[n++] = KEY_RHYTHM; break;
+    case A_UNDO: k[n++] = KEY_RHYTHM; k[n++] = KEY_F2; break; case A_CLEAR: k[n++] = KEY_MASTER; k[n++] = KEY_STOP; break; case A_SONG: k[n++] = KEY_MASTER; k[n++] = KEY_RHYTHM; break;
     case A_METRO: k[n++] = KEY_MASTER; break; case A_KEYS: k[n++] = KEY_F2; break; case A_LINE: k[n++] = KEY_TRACK; k[n++] = KEY_RHYTHM; break;
     }
     return n;

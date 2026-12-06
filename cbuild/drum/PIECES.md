@@ -469,8 +469,8 @@ Cold IDM at 100 in D minor: loops of 13, 11, 7, 5, 9 and 3 steps over two lines 
 | 13 | Hold REPEAT/STOP, hit pads 6 and 7, let go. | Bass and keys: D minor 7, B flat minor 7, each swelling in backwards and ringing out forwards, dark and far away. The bass is almost a sine and holds each root for two bars. |
 | 21 | Hold REPEAT/STOP, hit pad 8, let go. | Clicks of noise, three steps. |
 | 24:4 | Hold RHYTHM, press F4: a checkpoint of the pattern as it is. | This is good: keep a checkpoint of the pattern, sound and all. |
-| 25 | FUNC + pad 3 to select it, then FUNC + PLAY: track 3 is empty. | Now break it. Clear the hats ... |
-| 27 | FUNC + pad 2 to select it, then FUNC + PLAY: track 2 is empty. | ... and the snare ... |
+| 25 | FUNC + pad 3 to select it, then FUNC + STOP: track 3 is empty. | Now break it. Clear the hats ... |
+| 27 | FUNC + pad 2 to select it, then FUNC + STOP: track 2 is empty. | ... and the snare ... |
 | 27:2 | FUNC + pad 1, then FX (a key under the display): fader 3 (SRR) from 0 to 80 by bar 31. | ... and crush the kick's sample rate. |
 | 32:4 | Hold RHYTHM, press F3: back to the checkpoint, at once. | Back to the checkpoint, at once: the hats, the snare and the clean kick. |
 | 36:4 | Hold RHYTHM, press F2: undo. | Undo: the broken one again. |

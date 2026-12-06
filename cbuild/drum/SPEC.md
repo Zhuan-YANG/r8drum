@@ -144,7 +144,7 @@ A track may play its own track of any of the 64 patterns instead of the one of t
 - **RHYTHM + pad** changes the main pattern and takes every track along. Asking for the one that plays while tracks come from elsewhere brings them all back at the next boundary.
 - **What is edited is what is heard.** Faders, steps, the wheel, copy and paste of a track, live recording and quantize work on the track's line in the pattern it comes from. The bar shows that pattern after the track's number: `T6<A3 SOURCE`.
 - **While RHYTHM is held** the display shows each track's pattern, its sound's name and whether it is muted, and what a pad will do. With TRACK too, the selected track is inverted.
-- RHYTHM + F4, F3 and F2 keep, bring back and undo what is heard: the main pattern, and the line of every track that comes from another one (section 6). Copying, clearing and pasting a pattern (RHYTHM + REC, PLAY, STOP) is the main pattern's own tracks.
+- RHYTHM + F4, F3 and F2 keep, bring back and undo what is heard: the main pattern, and the line of every track that comes from another one (section 6). Copying, pasting and clearing a pattern (RHYTHM + REC, PLAY, STOP) is the main pattern's own tracks.
 - STOP forgets a line that waits, as it forgets a pattern that waits. PLAY keeps the tracks' patterns. They are kept in the project's state; a state from before them reads as every track following.
 - A track that changes its line starts its passes again (conditions 1ST, A:B).
 
@@ -226,7 +226,7 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 
 | Control | Function |
 | --- | --- |
-| Status keys 1–8 | The eight steps of the current page. Press: add or remove a trig. Hold: edit that step |
+| Status keys 1–8 | The eight steps of the current page. Press: add or remove a trig. Hold: edit that step. Held for half a second the display says STEP EDIT, and a trig held that long stays when it is let go, even if nothing was changed |
 | Status LEDs | Green: trig. Orange: trig with locks, a condition, a probability or a repeat. Red: the playing step. Off: empty |
 | Pads 1–8 | Play and select a track. The light flashes on every trigger |
 | Faders 1–8 | In the mixer (TRACK, and at power-on): the eight track levels. Else the current parameter page of the selected track. Both with pickup |
@@ -244,9 +244,9 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | FUNC + step | Make that step the track's last |
 | FUNC + pad | Select a track without playing it |
 | FUNC + SRC | Change the track between SAMPLE and FM |
-| Hold step + REC, PLAY, STOP | Copy, clear, paste that step |
-| FUNC + REC, PLAY, STOP | Copy, clear, paste the track |
-| RHYTHM + REC, PLAY, STOP | Copy, clear, paste the pattern. Clearing removes the steps and keeps the sounds |
+| Hold step + REC, PLAY, STOP | Copy, paste, clear that step |
+| FUNC + REC, PLAY, STOP | Copy, paste, clear the track |
+| RHYTHM + REC, PLAY, STOP | Copy, paste, clear the pattern. Clearing removes the steps and keeps the sounds |
 | PLAY, STOP, REC | Play from step 1 (also while playing), stop (again: silence all voices and tails), live recording |
 | REPEAT/STOP + pad | Mute or unmute the track. Pad lights show the unmuted tracks while held |
 | FUNC + REPEAT/STOP + pad | Solo: only that track plays. On another pad the solo moves there; on the only one left, the mutes from before come back. REPEAT/STOP + pad adds tracks to it. It is the mutes, so it shows and goes into a song row like them |
@@ -262,8 +262,8 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 | EFFECT | The last effect and view (at power-on the delay's sends), and back to where it was pressed. It acts when it is released within half a second, so that it can be held |
 | Keys under the display, in the effects | Chorus, delay, reverb, compressor. The first press shows its **sends**, a fader per track with pickup, the same key again its **sound**. The compressor has only a sound. With a step held: the FX page with that step's sends |
 | Hold EFFECT + pad | Throw that track into the current effect (section 4). With the compressor: into the last of the others |
-| Hold EFFECT + REC, PLAY, STOP | Copy, set to the defaults, paste the sound of that effect. RHYTHM + F2 undoes it |
-| Hold TRACK + REC, PLAY, STOP | **Planned, not built.** Copy, reset, paste the selected track's sound: the engine, sample or FM preset, every page's parameters, level, pan and sends. Reset gives what a new pattern has on that track. Its steps, notes, length and locks stay, except the SRC locks when the engine changes (as with FUNC + SRC). RHYTHM + F2 undoes it. TRACK + PLAY then no longer starts playback |
+| Hold EFFECT + REC, PLAY, STOP | Copy, paste, set to the defaults the sound of that effect. RHYTHM + F2 undoes it |
+| Hold TRACK + REC, PLAY, STOP | **Planned, not built.** Copy, paste, reset the selected track's sound: the engine, sample or FM preset, every page's parameters, level, pan and sends. Reset gives what a new pattern has on that track. Its steps, notes, length and locks stay, except the SRC locks when the engine changes (as with FUNC + SRC). RHYTHM + F2 undoes it. TRACK + PLAY then no longer starts playback |
 | FUNC + TEMPO | Metronome on and off |
 | PROJECT | The PROJECT page, and back (section 6) |
 | RHYTHM + F4, F3, F2 | Keep a checkpoint of what is heard, go back to it, undo (section 6) |
@@ -307,7 +307,7 @@ The entries are made in the browser (`web/`), by choosing a target and moving th
 **Held keys** (**hardware**, 2026-12-03). A held status key does not disturb the faders, the wheel or other keys, and four keys held in one matrix row report correctly. Three held keys on the corners of a matrix rectangle report the fourth as well: status 1 + 2 + 5 gives 6, MASTER status + status 5 + REC gives REW, RHYTHM + status 3 + 4 gives TRACK, so TRACK + RHYTHM + status 3 or 4 (or 7, 8) gives the other one. The phantom often arrives first, and nothing tells it from the real key (appendix A of the writeup). So:
 
 - The app ignores every press that makes three corners of a rectangle, the real one and the phantom, and shows TOO MANY KEYS HELD.
-- No function may need three keys that make such corners. That is why copying a held step has no FUNC: with step 8 and FUNC held, REC and PLAY (copy and clear) look the same.
+- No function may need three keys that make such corners. That is why copying a held step has no FUNC: with step 8 and FUNC held, REC and PLAY (copy and paste) look the same.
 - Pads and TEMPO are outside the matrix and combine with anything.
 
 Pads that strike in the same scan arrive as one message with one shared velocity (**hardware**).

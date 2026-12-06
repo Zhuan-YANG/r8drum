@@ -139,8 +139,8 @@ export class SoundLesson {
     if (!P.steps.length) return { say: [`${what[0]}：没有要做的音色，只有步骤上的 lock。`, `${what[1]}: no sound to make here, only locks on its steps.`], why: this.locks(), point: [] };
     if (!this.started) {                                    // what Start does, and that it is the page's: the R8 has no key that resets only a sound
       const k = P.steps.length, wipe = P.kind === 'fx'
-        ? [`下面的 ${btn('开始')} 按钮先把四个效果都恢复成默认。在 R8 上要一个一个来：按住 ${b('EFFECTS')}，按屏幕下这个效果的键，再按 ${b('PLAY')}。`,
-          `The ${btn('Start')} button below first puts all four effects back to their defaults. On the R8 that goes one effect at a time: hold ${b('EFFECTS')}, press the effect's key under the display, then ${b('PLAY')}.`]
+        ? [`下面的 ${btn('开始')} 按钮先把四个效果都恢复成默认。在 R8 上要一个一个来：按住 ${b('EFFECTS')}，按屏幕下这个效果的键，再按 ${b('STOP')}。`,
+          `The ${btn('Start')} button below first puts all four effects back to their defaults. On the R8 that goes one effect at a time: hold ${b('EFFECTS')}, press the effect's key under the display, then ${b('STOP')}.`]
         : P.start < 0 ? [`下面的 ${btn('开始')} 按钮先把第 ${n} 轨的声音清空，变回新 pattern 里第 ${n} 轨的样子：一个原样的 ${KIT[P.trk]} 采样。音符和 lock 不动。R8 上没有只清空声音的键，这个按钮是课程自己的。`,
           `The ${btn('Start')} button below first wipes track ${n}'s sound: it becomes what a new pattern has on track ${n}, the plain ${KIT[P.trk]} sample. Its notes and locks stay. The R8 has no key that wipes only a sound; this button is the lesson's own.`]
         : [`下面的 ${btn('开始')} 按钮先把第 ${n} 轨的声音换回它在 ${P.from} 里的样子。音符和 lock 不动。R8 上没有只换声音的键，这个按钮是课程自己的。`,

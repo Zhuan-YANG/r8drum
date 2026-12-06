@@ -65,4 +65,6 @@ for k in range(14):
     if not ok: print('   round', k, 'cut', cut, 'result', r); break
 check(f'14 power cuts while saving: the pattern is whole, the old one ({lost} times) or the new one', ok and lost > 2); fsck('after the power cuts')
 check('and the project goes on', call('pj_next_name', NAME) == 0 and sim.read(NAME, 4) == b'P01\0' and call('pj_create', NAME, ST, 0) == 0 and call('pj_flush', 0, ST, CLK) == 0); check('no card protocol errors', not C.errors); fsck('with two projects')
+F2 = fat32img.Fat32(spc=8); F2.mkdir('R8DRUM'); F2.mkdir('R8DRUM/PROJECTS'); F2.add('R8DRUM/PROJECTS/._FACTORY.R8D', b'\0\x05\x16\x07' + bytes(4092)); power_on(F2.image()[0])
+check("the Finder's ._FACTORY.R8D beside the projects is not one", call('pio_list', 0xC0D03000, 99) == 0 and call('pj_next_name', NAME) == 0 and sim.read(NAME, 5) == b'INIT\0')
 print('FAILURES:', fails or 'none'); sys.exit(1 if fails else 0)

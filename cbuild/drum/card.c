@@ -26,7 +26,7 @@ static void file83(char *d, const char *n) { int i = 0; for (; n[i] && i < 8; i+
 static int is_project(const fat_ent *e, char *n)        /* NAME.R8D: its name */
 {
     int i = 0;
-    if (e->attr & 0x18) return 0;
+    if (e->name[0] == '.' || e->attr & 0x1E) return 0;  /* "._NAME.R8D" of the Mac's Finder, hidden, system, folders, labels */
     while (e->name83[i] && e->name83[i] != '.') i++;
     if (!i || i > 8 || e->name83[i] != '.' || e->name83[i + 1] != 'R' || e->name83[i + 2] != '8' || e->name83[i + 3] != 'D' || e->name83[i + 4]) return 0;
     for (int k = 0; k < i; k++) n[k] = e->name83[k];

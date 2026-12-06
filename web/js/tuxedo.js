@@ -24,7 +24,7 @@ const MOUTH = new T.Vector3(0, -0.13, 0.24);                // in the head
 const STOP = P.byName.STOP;
 
 // What a paw at x, z presses: the pads under its soft part, and STOP. STOP only while no key is held, so that it is always a plain stop: held
-// together with a step, FUNC, RHYTHM or EFFECT it would paste. Nor while a piece plays itself (m.perf), which holds EFFECT or F1 for a while
+// together with a step, FUNC, RHYTHM or EFFECT it would clear. Nor while a piece plays itself (m.perf), which holds EFFECT or F1 for a while
 // inside the instrument, where m.down does not see it.
 export const under = (m, x, z) => P.controls.filter(c => (c.kind === 'pad' || c === STOP && !m.down.size && !m.perf) && Math.hypot(Math.max(0, Math.abs(P.wx(c.x) - x) - c.w / 200) / 0.85, Math.max(0, Math.abs(P.wz(c.y) - z) - c.h / 200) / 0.7) < 1);
 

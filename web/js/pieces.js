@@ -42,7 +42,7 @@ export function todo(c) {
     case 'keep': return [`按住 ${b('PATTERN')}，按 ${b('F4')}：存一个检查点。`, `Hold ${b('PATTERN')}, press ${b('F4')}: a checkpoint.`];
     case 'back': return [`按住 ${b('PATTERN')}，按 ${b('F3')}：立刻回到检查点。`, `Hold ${b('PATTERN')}, press ${b('F3')}: back to the checkpoint at once.`];
     case 'undo': return [`按住 ${b('PATTERN')}，按 ${b('F2')}：撤销。`, `Hold ${b('PATTERN')}, press ${b('F2')}: undo.`];
-    case 'clear': return [`${b('FUNC')} + ${b('PAD ' + n)} 选中它，再 ${b('FUNC')} + ${b('PLAY')}：第 ${n} 轨清空。`, `${b('FUNC')} + ${b('PAD ' + n)} to select it, then ${b('FUNC')} + ${b('PLAY')}: track ${n} is empty.`];
+    case 'clear': return [`${b('FUNC')} + ${b('PAD ' + n)} 选中它，再 ${b('FUNC')} + ${b('STOP')}：第 ${n} 轨清空。`, `${b('FUNC')} + ${b('PAD ' + n)} to select it, then ${b('FUNC')} + ${b('STOP')}: track ${n} is empty.`];
     case 'metro': return [`${b('FUNC')} + ${b('TAP')}：节拍器。`, `${b('FUNC')} + ${b('TAP')}: the metronome.`];
     // while stopped, the pattern and a line change at once (js/perform.js)
     case 'pattern': { const p = c.a; return [`按住 ${b('PATTERN')} 敲 ${b('PAD ' + (p % 8 + 1))}：${c.stopped ? '马上换（现在停着）' : 'pattern 走完以后换'}。`, `Hold ${b('PATTERN')} and hit ${b('PAD ' + (p % 8 + 1))}: it changes ${c.stopped ? 'at once (it is stopped)' : 'at the end of the pattern'}.`]; }
@@ -103,7 +103,7 @@ export class PieceLesson {
       case 'pattern': return i[INFO.PATTERN] === c.a || all(['RHYTHM', 'PAD' + (c.a % 8 + 1)]);
       case 'line': return sel && all(['TRACK', 'RHYTHM', 'PAD' + (c.a % 8 + 1)]);
       case 'keys': return all(['F2']);
-      case 'clear': return sel && all(['MASTER', 'PLAY']);
+      case 'clear': return sel && all(['MASTER', 'STOP']);
       case 'hit': return all(['PAD' + (c.c + 1)]);
       default: return all(points(c));                       // keep, back, undo, metro
     }

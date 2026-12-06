@@ -13,6 +13,7 @@ static pattern_t *pats; static int npat, cur, queued = -1;                /* all
 static int trk, pgsel, page, mode_mix;                  /* selected track; parameter page; step page; 1 the mixer, 2 the pan view, 3-5 what all tracks send to chorus, delay, reverb */
 static int step_key = -1, note_sel;                     /* held step (absolute 0-63) and the selected note on it */
 static int step_new, step_edit;                         /* this press added the trig; something was edited while held */
+static u32 step_ms; static int step_told;                /* when the step was pressed; STEP EDIT shown */
 static u8 fpos[8], fknown, picked;                      /* faders: position, known, controlling their parameter */
 static int wf = -1;                                     /* the wheel: -1 the page's list, else it refines this fader's parameter */
 static int lsel[PG_N];                                     /* per page: which of its lists */
@@ -607,18 +608,18 @@ static void keys_note(int pitch, int vel)                /* a pad with a step he
     ui_message(t, ui_ms);
 }
 
-static void clip_key(int id, u32 ms)                     /* REC, PLAY, STOP = copy, clear, paste: the held step, the pattern (RHYTHM held) or the track (FUNC held) */
+static void clip_key(int id, u32 ms)                     /* REC, PLAY, STOP = copy, paste, clear: the held step, the pattern (RHYTHM held), an effect (EFFECT held) or the track (FUNC held) */
 {
     static const char *const what[8] = { "", "STEP", "TRACK", "PATTERN", "CHORUS", "DELAY", "REVERB", "COMPRESSOR" };
     static const u8 f0[4] = { FXH_RATE, FXD_FDBK, FXR_PRE, FXC_THR }, f1[4] = { FXH_RSV, FXD_RSV, FXR_RSV, FXC_RSV2 };
     int k = step_key >= 0 ? 1 : ui_held(KEY_RHYTHM) ? 3 : ui_held(KEY_EFFECT) ? 4 + eff : 2; char t[40];
     step_edit = 1;
-    if (k > 1 && (id == KEY_PLAY || (id == KEY_STOP && clip.kind == k))) pj_keep(k == 2 ? src_of(trk) : cur);               /* RHYTHM + F2 brings it back */
+    if (k > 1 && (id == KEY_STOP || (id == KEY_PLAY && clip.kind == k))) pj_keep(k == 2 ? src_of(trk) : cur);               /* RHYTHM + F2 brings it back */
     if (id == KEY_REC) {
         clip.kind = k;
         if (k == 1) clip.step = T()->step[step_key]; else if (k == 2) clip.trk = *T(); else if (k == 3) clip.pat = *E->pat; else for (int i = 0; i < FX_N; i++) clip.fx[i] = E->pat->fx[i];
         cat(cat(t, what[k]), " COPIED");
-    } else if (id == KEY_PLAY) {
+    } else if (id == KEY_STOP) {
         if (k == 1) step_clear(&T()->step[step_key]);
         else if (k == 2) for (int i = 0; i < DM_STEPS; i++) step_clear(&T()->step[i]);
         else if (k == 3) for (int tr = 0; tr < DM_TRACKS; tr++) for (int i = 0; i < DM_STEPS; i++) step_clear(&E->pat->trk[tr].step[i]);          /* the sounds stay */
@@ -642,7 +643,7 @@ static void step_press(int s, int func, u32 ms)
     }
     if (a >= T()->len) { ui_message("BEYOND THE LENGTH", ms); return; }
     step_t *st = &T()->step[a];
-    step_key = a; step_edit = 0; step_new = !step_on(st); pop_on = 0;
+    step_key = a; step_edit = 0; step_new = !step_on(st); pop_on = 0; step_ms = ms; step_told = 0;
     if (step_new) step_add(st, 0, 100, 0, 0);
     first_note(); wheel_end(); inf_on = 0;
     for (int k = KEY_UP; k <= KEY_LEFT; k++) if (ui_held(k)) { wk = k; wk_from = note_value(k); stale = 0; }
@@ -875,6 +876,9 @@ void ui_service(u32 ms)
 {
     ui_ms = ms;
     if (msg_on && ms - msg_t > 1500) msg_on = 0;
+    if (step_key >= 0 && !step_told && !step_edit && ms - step_ms >= 500) {         /* held, not tapped: it is being edited, and stays */
+        step_told = 1; if (!step_new) step_edit = 1; ui_message("STEP EDIT", ms);
+    }
     if (inf_on && ms - inf_t > 1500) inf_on = 0;
     if (pop_on && ms - pop_t > 1500) pop_on = 0;
     keys_service();
