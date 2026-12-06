@@ -182,6 +182,16 @@ Press **ENTER** to open it, again to go back. Then hold a step:
 
 `4/2` means 4 strikes in 2 steps. Repeats follow the tempo, and the track's next note ends them.
 
+### FILL: a second version of the pattern under F1
+
+FILL is not a pattern of its own but a switch that steps listen to. While F1 is held, steps with the condition `FILL` play and steps with `!FILL` are silent; once it is let go, the other way round. Steps without a condition play either way.
+
+- **Making one:** on the STEP page (ENTER), hold a step and turn the wheel to `FILL` or `!FILL`. Usually the track's normal hits get `!FILL` and the fill's hits get `FILL`, side by side on the same track. Probability, repeats, locks and notes work on FILL steps as on any other, so a fill can be a roll (repeats with a rising ramp), a rise in pitch (pitch locks) or never the same twice (probability).
+- **Timing:** each step is decided half a step before it sounds. Press F1 a little before the first step of the fill, and let go a little before the first step after it, as a drummer moves before the bar line. Repeats that have begun play to their end.
+- **One switch for everything:** all tracks at once, in every pattern and in songs, also a track playing its line from another pattern. It lasts exactly as long as F1 is held; nothing is armed or latched.
+- **In the demo:** the kick has `!FILL` on beats 2, 3 and 4 and `FILL` on three steps between them, so F1 turns four on the floor into a breakbeat; the snare's 32 steps carry a roll of `FILL` steps that grow louder and higher.
+- **Not yet:** a fill that comes by itself every so many bars (designed, together with RANDOM).
+
 ### KEYS: the pads as a keyboard
 
 | What | How |

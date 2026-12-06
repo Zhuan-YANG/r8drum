@@ -122,6 +122,8 @@ A step plays when its condition is true **and** its probability (1–100%) succe
 
 Each except `A:B` has an inverse (`!1ST`, `!FILL`, `!PRE`, `!NEI`). A step with only a probability counts as conditional for `PRE` and `NEI`. Steps that use `PRE` or `NEI` themselves don't count, so several of them in a row follow the same step.
 
+**FILL** is one switch for the whole sequencer: the state of F1 (or of a MIDI map entry for that key), with no latch and no automatic timing yet (the planned automatic fill sets it for the last of every so many bars). Like every condition it is read when a step is evaluated, half a step early (3.2), so a fill begins and ends with the steps evaluated while it is held; repeats already queued play out. A fill is therefore part of the pattern: the same track holds `!FILL` steps for its normal hits and `FILL` steps for the fill, with their own notes, locks, probability and repeats.
+
 ### 3.5 Recording
 
 - **Step entry** works at any time, playing or stopped.
