@@ -4,7 +4,9 @@ A drum machine for the Zoom R8 multitrack recorder. It runs as an app on the R8 
 
 [cbuild/drum/SPEC.md](cbuild/drum/SPEC.md) describes version 1, and its section 10 lists the milestones.
 
-**Status (5 December 2026).** Milestones 1 to 5 and the effect pages run on an R8: sixteen FM voices with every effect and the compressor use 73% of the CPU without dropouts. Saving projects to the card has so far been tested on a computer and in the simulator only.
+It also runs in a web browser: [zhuan-yang.github.io/r8drum](https://zhuan-yang.github.io/r8drum/) is a playable R8 with the same engine and a lesson for each demo piece, and its Install page puts the launcher, R8DRUM and the demo pieces on a card.
+
+**Status (7 December 2026).** Milestones 1 to 6 run on an R8. Sixteen FM voices with every effect and the compressor use 73% of the CPU without dropouts. Projects with their samples, the sample browser, recording from the inputs and songs are tested on an R8, and the card passes `fsck_msdos` after saving; interrupted saves are tested in the simulator only. Milestone 7, optimisation and battery behaviour, has not started.
 
 ## Built on Andrew Turley's work
 
