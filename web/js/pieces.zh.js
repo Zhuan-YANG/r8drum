@@ -1,7 +1,6 @@
-// The factory pieces in Chinese: their titles, what they are, what is heard at each cue, and the words of their sound lessons. The English
-// is made from cbuild/drum/factory/pieces (out/factory/factory.json); a line that is not here is shown in English, and test/pieces.mjs says
-// which ones are missing.
-export const title = { 1: 'Techno', 2: 'House', 3: 'Lo-fi 嘻哈', 4: 'Trap', 5: 'Dubstep', 6: '鼓打贝斯', 7: 'IDM', 8: 'Braindance' };
+// The factory pieces in Chinese: what they are, what is heard at each cue, and the words of their sound lessons; their titles, Demo 1-8,
+// are the same in both languages. The English is made from cbuild/drum/factory/pieces (out/factory/factory.json); a line that is not here
+// is shown in English, and test/pieces.mjs says which ones are missing.
 
 export const about = {
   1: '仓库 Techno，130 BPM：深沉的底鼓和它身后的 rumble，没有哪两小节完全一样的镲，还有两条五步和七步的短循环，跟小节线错着转。压缩器听的是第 8 轨，一个谁也听不见的底鼓，所以 break 里把真底鼓静音以后，rumble 和 stab 还在一起一伏地呼吸。四个 pattern：A1 是律动，A2 是 stab 弹四小节的和弦，A3 是带升起噪声的 break，A4 是加了一条 acid 的高潮。stab 先自己换到 A2，其他的再跟上；高潮下面，金属声又回来了。',

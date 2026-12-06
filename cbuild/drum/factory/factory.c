@@ -534,7 +534,7 @@ static meter_t play_piece(const piece_t *pc, const char *out)
 {
     static pattern_t pl[NPAT], kept[NPAT], undo[NPAT], swap[NPAT]; int has_undo = 0;      /* undo: all patterns before the last BACK or CLEAR */
     memcpy(pl, pats, sizeof pl); memcpy(kept, ckpt, sizeof kept);
-    eng_init(&E, 44100); load_sounds(); eng_fx(&E, fxm); E.cue = E.cue_t = 1; E.metro_lev = 0.35f; E.metro_ph = 1;     /* the guide asks for the METRONOME switch at PHONES ONLY */
+    eng_init(&E, 44100); load_sounds(); eng_fx(&E, fxm); E.cue = E.cue_t = 1; E.metro_lev = 0.5f; E.metro_ph = 1;     /* the guide asks for the METRONOME switch at PHONES ONLY; 0.5 is MID, the level a fresh R8 has */
     E.pat = &pl[pc->first]; seq_tempo(&E.seq, pattern_tempo(E.pat) ? pattern_tempo(E.pat) : 1200); E.bpm10 = E.seq.bpm10;
     u32 total = 0; { double st = 0, bpm = E.seq.bpm10 / 10.0; for (int i = 0; i < pc->nev; i++) if (pc->ev[i].act == A_TEMPO) bpm = pc->ev[i].a / 10.0 < bpm ? pc->ev[i].a / 10.0 : bpm; st = 44100.0 * 15 / bpm; total = (u32)(st * (pc->bars * 16 + 2) + 3 * 44100); }
     total = total / DM_BLK * DM_BLK;
@@ -969,7 +969,7 @@ static void write_json(const char *path)
     fprintf(f, "{\"pieces\": [\n");
     for (int i = 0; i < npieces; i++) {
         const piece_t *pc = &pieces[i]; char p[4]; pat_text(p, pc->first);
-        fprintf(f, "  {\"n\": %d, \"title\": ", pc->n); json_str(f, pc->title); fprintf(f, ", \"about\": "); json_str(f, pc->about);
+        fprintf(f, "  {\"n\": %d, \"title\": \"Demo %d\", \"about\": ", pc->n, pc->n);     /* the style is named in its about text, not in its name (D42) */ json_str(f, pc->about);
         fprintf(f, ", \"pattern\": \"%s\", \"index\": %d, \"bpm\": %.1f, \"bars\": %d, \"song\": %d, \"patterns\": [", p, pc->first, pattern_tempo(&pats[pc->first]) / 10.0, pc->bars, pc->song);
         for (int q = 0, k = 0; q < 4; q++) { if (!pat_owner[pc->first + q]) continue; char pn[4]; pat_text(pn, pc->first + q); fprintf(f, "%s{\"name\": \"%s\", \"about\": ", k++ ? ", " : "", pn); json_str(f, pc->pabout[q]);
             fprintf(f, ", \"parts\": {"); for (int t = 0, j = 0; t < 8; t++) { const char *nm = q ? pc->xname[q][t] : pc->tname[t]; if (!nm[0]) continue; fprintf(f, "%s\"%d\": ", j++ ? ", " : "", t + 1); json_str(f, nm); } fprintf(f, "}}"); }
@@ -1005,7 +1005,7 @@ static void write_md(const char *path)
         const piece_t *pc = &pieces[i]; char p[4]; pat_text(p, pc->first); u32 b = pattern_tempo(&pats[pc->first]);
         double secs = pc->bars * 16 * 15.0 / (b ? b / 10.0 : 120);
         int lastp = pc->first; for (int q = pc->first; q <= pc->last; q++) if (pat_owner[q]) lastp = q; char pl2[4]; pat_text(pl2, lastp);
-        fprintf(f, "## %d. %s\n\n%s %s%s%s, %u.%u BPM, %d bars, about %d:%02d.\n\n%s\n\n", pc->n, pc->title, lastp > pc->first ? "Patterns" : "Pattern", p, lastp > pc->first ? "-" : "", lastp > pc->first ? pl2 : "",
+        fprintf(f, "## Demo %d\n\n%s %s%s%s, %u.%u BPM, %d bars, about %d:%02d.\n\n%s\n\n", pc->n, lastp > pc->first ? "Patterns" : "Pattern", p, lastp > pc->first ? "-" : "", lastp > pc->first ? pl2 : "",
                 b / 10, b % 10, pc->bars, (int)secs / 60, (int)secs % 60, pc->about);
         fprintf(f, "| Track | | What it is for |\n| --- | --- | --- |\n");
         for (int t = 0; t < 8; t++) if (pc->tname[t][0]) fprintf(f, "| %d | %s | %s |\n", t + 1, pc->tname[t], pw[pc->first].t[t].idea ? txt[pw[pc->first].t[t].idea] : "");

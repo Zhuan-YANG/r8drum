@@ -167,7 +167,7 @@ Their settings belong to the pattern, like its sounds, and are saved with it. A 
 - **Throw.** While EFFECT and a track's pad are held, that track goes into the current effect at full level, whatever its send says. The pad plays nothing then. It ends with the pad.
 - An effect that nothing is sent to sleeps after its tail has ended and costs nothing.
 - **Soft limit.** The last thing before both outputs: nothing below 0.7 of full scale is touched, nothing passes full scale.
-- **Metronome.** FUNC + TEMPO turns it on and off, SETUP has its level. A click on every beat of the pattern, a higher one on the bar. It is always on the PHONES bus, so BALANCE fades it as printed, and on MAIN too unless the METRONOME switch is at PHONES ONLY (GP8[10] is 1 there, **hardware**, 2026-12-03). The compressor does not touch it.
+- **Metronome.** FUNC + TEMPO turns it on and off, SETUP has its level. A click on every beat of the pattern, a higher one on the bar, fading in about 30 ms. LOW, MID and HIGH put its peak at 0.25, 0.5 and 0.9 of full scale: about 8 LU under a factory piece, 2 under and 3 over, so that MID is heard over the music. It is always on the PHONES bus, so BALANCE fades it as printed, and on MAIN too unless the METRONOME switch is at PHONES ONLY (GP8[10] is 1 there, **hardware**, 2026-12-03). The compressor does not touch it.
 - **BALANCE knob** (panel message `C2`, 0–127, **hardware**). It blends the headphones between the MAIN bus (MASTER end) and the PHONES bus (CLICK end).
 - **PHONE JACK**, on SETUP, belongs to the project: `MON` is the monitor described so far. With `OUT2` the headphone jack is a second output: only the tracks on PHONES or BOTH, without effects and compressor, and BALANCE does nothing (turning it says so).
 

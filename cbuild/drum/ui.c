@@ -147,7 +147,7 @@ static void vset(int id, int v)
     case V_PHONE: E->out2 = v; return;
     case V_RLEN: r_len = v; return; case V_RTHR: r_thr = v; return; case V_RSRC: r_src = v; return; case V_RWHEN: r_when = v; return; case V_RNORM: r_norm = v; return;
     case V_PTEMPO: pattern_set_tempo(E->pat, v < 30 ? 0 : (u32)v * 10); if (v >= 30 && !ctl_cfg.clk_in) ctl_tempo((u32)v * 10); return;        /* heard at once */
-    case V_METRO: { static const float lev[4] = { 0, 0.12f, 0.35f, 1.0f }; E->metro = v > 0; if (v) { metro = v; E->metro_lev = lev[v]; } return; }
+    case V_METRO: { static const float lev[4] = { 0, 0.25f, 0.5f, 0.9f };     /* the click's peak: about 8 LU under a factory piece, 2 under, 3 over */ E->metro = v > 0; if (v) { metro = v; E->metro_lev = lev[v]; } return; }
     }
     if (step_key < 0) return;
     step_t *st = &T()->step[step_key]; note_t *n = &st->n[note_sel];

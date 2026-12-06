@@ -9,7 +9,7 @@ const BAR = 4096, BEAT = 1024;                              // score time: 1/256
 const EFF = ['CHO', 'DLY', 'REV', 'CMP'], PAGE = ['SRC', 'SRC', 'FLT', 'AMP', 'FX', 'FX'];
 const b = s => `<b>${s}</b>`, pads = m => [0, 1, 2, 3, 4, 5, 6, 7].filter(t => m >> t & 1).map(t => t + 1);
 
-export const title = p => [zh.title[p.n] || p.title, p.title];
+export const title = p => [p.title, p.title];             // Demo 1-8, in both languages (D42)
 export const about = p => [zh.about[p.n] || p.about, p.about];
 export const hear = c => c.hear ? [zh.hear[c.hear] || c.hear, c.hear] : ['', ''];
 // What to do, with the names this page gives the keys (MUTE for REPEAT/STOP, PATTERN for RHYTHM, FUNC for MASTER, TAP for TEMPO)

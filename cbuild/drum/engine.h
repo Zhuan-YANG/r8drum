@@ -62,7 +62,7 @@ typedef struct {
     fx_t fx; int fx_on; u32 bpm10;      /* effects (eng_fx gives them their memory); the tempo they go by */
     volatile u8 thrown[DM_TRACKS];      /* bit per send: this track goes into that effect at full level, whatever its send says */
     volatile int out2;                  /* the headphone jack: 0 = monitor, 1 = a second output (SPEC.md section 4) */
-    volatile int metro, metro_ph; float metro_lev; float mph, minc, menv;     /* metronome: on; to PHONES only; its level; the click that sounds */
+    volatile int metro, metro_ph; float metro_lev; float mph, minc, menv;     /* metronome: on; to PHONES only; its level (the peak); the click that sounds */
     void (*note_out)(int trk, const note_t *n, int frame);   /* optional: sequencer notes that start in this block (MIDI out) */
 } engine_t;
 /* What track t plays and edits: its own line from another pattern (SPEC.md 3.7), else the pattern's */

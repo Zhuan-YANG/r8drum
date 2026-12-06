@@ -107,6 +107,14 @@ int main(void)
     printf("  random parameters: peak %.1f, %u notes dropped, %u voices taken\n", top, E.seq.dropped, E.steals);
     CHECK("random parameters, locks and notes at 300 BPM: output stays finite and bounded", ok && E.seq.dropped == 0);
     CHECK("the built-in kit fits its memory", kit_make(kit, E.smp, 48000) <= KIT_WORDS);
+
+    fresh(); P.master = 16; E.metro = 1; E.metro_lev = 0.9f; seq_tempo(&E.seq, 1200); seq_play(&E.seq, &P); run((int)(s * 66)); ok = 1; int hi = 0;
+    for (int b = 0; b < 16; b++) {                           /* four rounds of a one-bar pattern: a click on every beat, the high one on the first */
+        int at = (int)(s * 4 * b); double f = freq(BUS_PL, at, 500);
+        if (!(peak(BUS_PL, at, 100) > 0.05f && peak(BUS_PL, at + 2 * (int)s, 200) < 1e-3f)) { printf("  beat %d: no click\n", b + 1); ok = 0; continue; }
+        if ((f > 1700) != (b % 4 == 0)) { printf("  beat %d: %.0f Hz\n", b + 1, f); ok = 0; } hi += f > 1700;
+    }
+    CHECK("the metronome clicks on every beat, also the first of each round of the pattern, high on the bar", ok && hi == 4);
     printf("  voice_t %lu bytes, engine_t %lu bytes\n", (unsigned long)sizeof(voice_t), (unsigned long)sizeof(engine_t));
     printf("FAILURES: %d\n", fails);
     return fails != 0;

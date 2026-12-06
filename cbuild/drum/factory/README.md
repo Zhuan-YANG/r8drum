@@ -23,7 +23,7 @@ The samples are made by `sounds.c` (D36), nothing is recorded: drums from sines,
 One file per piece in `pieces/`, read in the order of their names. `#` begins a comment. Values are written as the display shows them: `CUTOF=1.2k`, `DEC=300m` (ms), `PAN=20L`, `TUNE=-5`, `TYPE=LP24`, `LEVEL=90` (0–127), most others 0–100. `@64` is a fader position (0–127), `raw:8192` a stored value. LFO SPEED with SYNC may be given in steps per cycle: `SPEED=64st`. Parameter names are the display's, without spaces (`RATC` for RAT C); where a name means two parameters, put its group before it: `LFO.FADE`, `SRC.FADE`. A sample as a lock, and a choice with spaces in its name, are written with `_` for the spaces: `SMPL=BRK_170B`, `DEST=LEV_A`.
 
 ```
-piece 1 Techno                     # its number (1-16) and title
+piece 1 Techno                     # its number (1-16) and its style; players see "Demo 1", and the about text names the style
 about One paragraph for the guide: what it is and what it shows.
 
 pattern A1 | The groove.           # one of the piece's own four; after | what it is, for the guide

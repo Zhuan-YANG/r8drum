@@ -414,14 +414,17 @@ void eng_on(engine_t *e, int trk, int note, int pitch, int vel, int frame)
 }
 DM_SLOW(eng_fx)
 void eng_fx(engine_t *e, float *mem) { for (int i = 0; i < SENDS; i++) e->sres[i][0] = e->sres[i][1] = 0.0f; e->fx_on = mem != 0; if (mem) fx_init(&e->fx, mem, (float)e->fs); }
-static void metronome(engine_t *e, float out[BUSES][DM_BLK], u64 from)      /* a short click on every beat of the pattern, a higher one on the bar */
+static void metronome(engine_t *e, float out[BUSES][DM_BLK], u64 from)      /* a click on every beat of the pattern, a higher one on the bar */
 {
     if (e->metro && e->seq.running && e->seq.pat) {
-        u64 a = from - e->seq.start, b = a + e->seq.inc * DM_BLK;
-        if (from >= e->seq.start && ((b >> 42) != (a >> 42) || a == 0)) { u32 beat = a == 0 ? 0 : (u32)(b >> 42); e->minc = (beat & 3 ? 1200.0f : 2100.0f) * dm_rcp((float)e->fs); e->menv = 0.45f * e->metro_lev; e->mph = 0.0f; }
+        u64 a = from - e->seq.start, b = a + e->seq.inc * DM_BLK;           /* the sequencer moves to the next round half a step early: then a has */
+        if (a == 0 || ((b >> 42) != (a >> 42) && b)) {                      /* wrapped below 0, and b is the new round's when it begins in this block */
+            u32 beat = (u32)(b >> 42); e->minc = (beat & 3 ? 1200.0f : 2100.0f) * dm_rcp((float)e->fs); e->menv = e->metro_lev; e->mph = 0.0f;
+        }
     }
     if (e->menv < 1e-4f) return;
-    const float k = 0.9972f; float *pl = out[BUS_PL], *pr = out[BUS_PR], *ml = out[BUS_ML], *mr = out[BUS_MR];
+    const float k = 1.0f - 33.3f * dm_rcp((float)e->fs);                     /* it fades in about 30 ms */
+    float *pl = out[BUS_PL], *pr = out[BUS_PR], *ml = out[BUS_ML], *mr = out[BUS_MR];
     for (int j = 0; j < DM_BLK; j++) { float y = dm_sin(e->mph) * e->menv; e->mph += e->minc; if (e->mph >= 1.0f) e->mph -= 1.0f; e->menv *= k; pl[j] += y; pr[j] += y; if (!e->metro_ph) { ml[j] += y; mr[j] += y; } }
 }
 void eng_off(engine_t *e, int trk, int note)

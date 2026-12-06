@@ -28,9 +28,9 @@ str(x.web_name(), 'FACTORY', 9);
 check('the project FACTORY opens, with the factory samples on its tracks', x.web_open(1) === 1 && text(x.web_project()) === 'FACTORY' && text(x.web_sample_name(8)) !== '');
 const perf = new Performer(x), known = new Set(ACTS);
 check('the performer knows every action of the scores', score.pieces.every(p => p.cues.every(c => known.has(c.act))));
-{ // the lessons speak Chinese too: every title, what each piece is, and every line of what is heard (js/pieces.zh.js)
+{ // the lessons speak Chinese too: what each piece is, and every line of what is heard (js/pieces.zh.js). The titles, Demo 1-8, are the same in both
   const said = p => (p.sound || []).flatMap(P => [...P.tracks.flatMap(t => [['name', t.name], ['idea', t.idea], ...[...t.steps, ...t.locks].map(s => ['why', s.why])]), ...P.effects.map(e => ['why', e.why])]).filter(([, s]) => s);
-  const miss = score.pieces.flatMap(p => [...(zh.title[p.n] ? [] : [`title ${p.n}`]), ...(zh.about[p.n] ? [] : [`about ${p.n}`]), ...p.cues.filter(c => c.hear && !zh.hear[c.hear]).map(c => `${p.n}: ${c.hear}`),
+  const miss = score.pieces.flatMap(p => [...(zh.about[p.n]?.startsWith(`${p.bpm} BPM`) || zh.about[p.n]?.includes(`，${p.bpm} BPM`) ? [] : [`about ${p.n} (with its tempo)`]), ...p.cues.filter(c => c.hear && !zh.hear[c.hear]).map(c => `${p.n}: ${c.hear}`),
     ...said(p).filter(([k, s]) => !zh[k][s]).map(([k, s]) => `${p.n} ${k}: ${s}`)]);
   check(`every text of the pieces is in Chinese too${miss.length ? ': missing ' + miss.slice(0, 3).join(' | ') + (miss.length > 3 ? ` and ${miss.length - 3} more` : '') : ''}`, !miss.length);
 }

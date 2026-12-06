@@ -4,7 +4,7 @@ Made by `factory/factory.c build` from `factory/pieces/`: change those, not this
 
 Each piece is a pattern (later four) of the project FACTORY and a score: what to press when, and what is heard. Times are bar:beat; press a little before the bar line, as on a drum. A piece's song (FUNC + RHYTHM, PLAY) plays its arrangement without the moves. To get a pattern back as it came, hold RHYTHM and press F3; RHYTHM + F2 undoes that.
 
-## 1. Techno
+## Demo 1
 
 Patterns A1-A4, 130.0 BPM, 96 bars, about 2:57.
 
@@ -75,7 +75,7 @@ Warehouse techno at 130: a deep kick, the rumble behind it, hats that never play
 | 93 | Hold REPEAT/STOP, hit pad 1, let go. | Only the hats. |
 | 96:4 | Press STOP. |  |
 
-## 2. House
+## Demo 2
 
 Patterns A5-A8, 123.0 BPM, 96 bars, about 3:07.
 
@@ -148,7 +148,7 @@ Deep house at 123 in C minor, with a long swing: organ chords that leave the bea
 | 93 | Hold REPEAT/STOP, hit pads 2 and 5, let go. | Only the kick. |
 | 96:4 | Press STOP. |  |
 
-## 3. Lofi hip hop
+## Demo 3
 
 Patterns B1-B4, 82.0 BPM, 63 bars, about 3:04.
 
@@ -216,7 +216,7 @@ Lofi hip hop at 82: dusty drums through fewer bits and a lower rate, a snare lik
 | 61 | Hold REPEAT/STOP, hit pads 3, 4 and 6, let go. | Only the record. |
 | 63:4 | Press STOP. |  |
 
-## 4. Trap
+## Demo 4
 
 Patterns B5-B8, 140.0 BPM, 72 bars, about 2:03.
 
@@ -286,7 +286,7 @@ Trap at 140, felt at half the speed: the snare on beat three, an 808 bass that s
 | 69 | Hold REPEAT/STOP, hit pads 3, 4 and 5, let go. | Only kick and 808. |
 | 72:4 | Press STOP. |  |
 
-## 5. Dubstep
+## Demo 5
 
 Patterns C1-C4, 140.0 BPM, 71 bars, about 2:01.
 
@@ -355,7 +355,7 @@ Dubstep at 140, half time: the snare on beat three with a long, late reverb, a s
 | 69 | Hold REPEAT/STOP, hit pads 3, 4 and 7, let go. | Only the pad and the sub. |
 | 71:4 | Press STOP. |  |
 
-## 6. Drum & bass
+## Demo 6
 
 Patterns C5-C8, 174.0 BPM, 99 bars, about 2:16.
 
@@ -419,7 +419,7 @@ Drum and bass at 174 in E minor: a two-bar break of our own, cut into four piece
 | 97 | Hold REPEAT/STOP, hit pads 4 and 7, let go. | The pad alone. |
 | 99:4 | Press STOP. |  |
 
-## 7. IDM
+## Demo 7
 
 Patterns D1-D4, 100.0 BPM, 87 bars, about 3:28.
 
@@ -492,7 +492,7 @@ Cold IDM at 100 in D minor: loops of 13, 11, 7, 5, 9 and 3 steps over two lines 
 | 85 | Hold REPEAT/STOP, hit pads 3, 4, 5 and 8, let go. | Only the keys. |
 | 87:4 | Press STOP. |  |
 
-## 8. Braindance
+## Demo 8
 
 Patterns D5-D8, 165.0 BPM, 88 bars, about 2:08.
 
