@@ -77,7 +77,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/files.js` | Projects as files, out of the browser and into it |
 | `js/install.js` | The Install page: the steps, the launcher firmware made from the visitor's own `R8SYS.BIN` and checked against what `tools/utilmenu.py` makes, a zip or a direct write to the card (only the three files, and never onto a card with a boot loader or panel file on it) |
 | `js/midi.js` | The MIDI page: the player's own assignment of a controller (`midimap.h`), learnt by moving a control, eight in a row if wished. Web MIDI where the browser has it, a controller drawn on the page everywhere |
-| `js/strings.js` | Chinese and English |
+| `js/strings.js` | English, and Chinese for those who ask for it (the 中文 button or `?lang=zh`), whatever the browser speaks |
 | `vendor/three` | three.js 0.187.0, MIT, unchanged |
 
 - **One thread.** The worklet calls everything in C, so the queues between the panel and the engine need no locks, and the page needs no `SharedArrayBuffer` and no special headers.

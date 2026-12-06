@@ -66,6 +66,14 @@ def t_fresh(c, p):
         p.open(keep=False); p.click('PAD2'); c.sleep(0.15)
         check('opened again, it is as new, and the browser holds nothing more than before', led() == was and not c.js('r8.decor.dressed("xmas")') and (c.js(IDB % ''), c.js('localStorage.getItem("desk")')) == had, had)
     finally: c.js(IDB % 's.delete("OLD/0")'); c.js('localStorage.removeItem("nails")')
+def t_lang(c, p):
+    # English unless the visitor asks for Chinese, whatever the browser's own language
+    c.cmd('Emulation.setLocaleOverride', locale='zh-CN')
+    try:
+        c.open(p.url + '/?test'); c.until('!!window.r8'); zh = c.js('navigator.language')
+        check('a browser in Chinese gets the page in English, with a button for Chinese', zh.startswith('zh') and c.js('document.documentElement.lang') == 'en' and c.js('document.querySelector("#lang").textContent') == '中文', zh)
+        c.js('document.querySelector("#lang").click()'); check('one click and it is in Chinese', c.js('document.documentElement.lang') == 'zh-CN' and c.js('document.querySelector("#lang").textContent') == 'English')
+    finally: c.cmd('Emulation.setLocaleOverride', locale='')
 def t_lesson(c, p):
     p.open(); c.js('document.querySelectorAll(".lessons button")[1].click()'); n = lambda: c.js('r8.coach.i')
     p.click('RHYTHM', 'right'); p.click('PAD2'); p.click('RHYTHM', 'right'); c.sleep(0.1); a = n() == 1; p.click('PAD1'); c.sleep(0.1); p.click('ST1'); p.click('ST4'); c.sleep(0.1); p.click('PLAY'); c.sleep(0.1); a &= n() == 4; p.shot('lesson')
