@@ -1,6 +1,6 @@
 # Factory pieces
 
-The factory content of R8DRUM (decisions D34–D38): sixteen pieces of four patterns, and each piece has a **score**. The score says what to press and when, so that the patterns become a piece of music. One project, `FACTORY`, holds them all: piece *n* uses patterns 4(*n*−1)+1 to 4*n* (piece 1 is A1–A4, piece 2 is A5–A8, and so on). Pieces 1–8 also have songs 1–8, which play their arrangement without the live moves.
+The factory content of R8DRUM (decisions D34–D38 in [DESIGN.md](../DESIGN.md)): sixteen pieces of four patterns, and each piece has a **score**. The score says what to press and when, so that the patterns become a piece of music. One project, `FACTORY`, holds them all: piece *n* uses patterns 4(*n*−1)+1 to 4*n* (piece 1 is A1–A4, piece 2 is A5–A8, and so on). Pieces 1–8 also have songs 1–8, which play their arrangement without the live moves.
 
 ```sh
 ./build.sh          # the tool, out/factory
