@@ -53,23 +53,23 @@ export class Machine extends EventTarget {
   }
 
   // ---- the panel. A key that two fingers hold is down until both have gone, like a real one
-  key(id, down) {
+  key(id, down, by) {                                       // by: who, if not the player (the cat)
     const n = (this.down.get(id) || 0) + (down ? 1 : -1);
     if (n < 0) return;
     if (n) this.down.set(id, n); else this.down.delete(id);
-    if (down ? n === 1 : n === 0) { this.send({ t: 'key', id, down: down ? 1 : 0 }); this.tell('key', { id, down }); }
+    if (down ? n === 1 : n === 0) { this.send({ t: 'key', id, down: down ? 1 : 0 }); this.tell('key', { id, down, by }); }
   }
-  pad(pad, vel) {                                           // vel as the panel reports it: soft 8, normal 65, hard 108; 0 = released
+  pad(pad, vel, by) {                                       // vel as the panel reports it: soft 8, normal 65, hard 108; 0 = released
     const n = (this.pads.get(pad) || 0) + (vel ? 1 : -1);
     if (n < 0) return;
     if (n) this.pads.set(pad, n); else this.pads.delete(pad);
-    if (vel ? n === 1 : n === 0) { this.send({ t: 'pad', pad, vel }); this.tell('pad', { pad, vel }); }
+    if (vel ? n === 1 : n === 0) { this.send({ t: 'pad', pad, vel }); this.tell('pad', { pad, vel, by }); }
   }
   fader(f, v) { v = Math.max(0, Math.min(127, Math.round(v))); if (v !== this.faders[f]) { this.faders[f] = v; this.send({ t: 'fader', fader: f, v }); this.tell('fader', { f, v }); } }
   wheel(d) { if (d) { this.turned = (this.turned || 0) + d; this.send({ t: 'wheel', d }); this.tell('wheel', d); } }
   setBalance(v) { this.balance = Math.max(0, Math.min(127, Math.round(v))); this.send({ t: 'balance', v: this.balance }); }
   setMetro(v) { this.metro = v; this.send({ t: 'metro', v }); }
   // one control of js/panel.js, pressed or let go
-  press(c, down, vel = 65) { if (c.kind === 'key') this.key(c.id, down); else if (c.kind === 'pad') this.pad(c.pad, down ? vel : 0); }
+  press(c, down, vel = 65, by) { if (c.kind === 'key') this.key(c.id, down, by); else if (c.kind === 'pad') this.pad(c.pad, down ? vel : 0, by); }
   held(c) { return c.kind === 'key' ? this.down.has(c.id) : c.kind === 'pad' && this.pads.has(c.pad); }
 }

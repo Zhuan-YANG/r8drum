@@ -58,10 +58,11 @@ export const lessons = [
 export class Coach {
   constructor(el, machine, scene) {
     this.el = el; this.m = machine; this.s = scene; this.n = 0; this.i = 0; this.seen();
-    machine.addEventListener('key', e => { if (e.detail.down) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel) { this.e.pads.add(e.detail.pad); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });
+    machine.addEventListener('key', e => { if (e.detail.down && !e.detail.by) this.e.keys.add(e.detail.id); }); machine.addEventListener('pad', e => { if (e.detail.vel && !e.detail.by) { this.e.pads.add(e.detail.pad); if (machine.down.has(K.EFFECT)) this.e.thrown.add(e.detail.pad); } });          // what the cat does is not the player's
     machine.addEventListener('fader', e => this.e.faders.add(e.detail.f));
     machine.addEventListener('state', () => this.tick()); machine.addEventListener('power', () => this.tick()); onLang(() => this.build());
   }
+  get busy() { const l = lessons[this.n]; return !!l.steps && !l.steps[this.i].end; }           // in the middle of a lesson
   seen() { this.e = { keys: new Set(), pads: new Set(), faders: new Set(), thrown: new Set() }; }
   build() {
     this.el.innerHTML = `<div class="lessons">${lessons.map((l, i) => `<button type="button" value="${i}">${pick(l.name)}</button>`).join('')}</div><p class="say" aria-live="polite"></p><div class="track"></div><button type="button" class="go">${t('开机', 'Switch it on')}</button>`;

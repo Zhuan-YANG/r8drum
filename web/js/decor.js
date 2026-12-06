@@ -1,8 +1,10 @@
 // The desk under the R8, and what stands on it. The surfaces are painted once by the graphics card; the things are made of simple shapes, can be
-// pushed about with the mouse, and listen: the coffee trembles, the plant nods, the cat waves in time, the lights run with the steps. 1 unit is 16 mm, as on the panel.
+// pushed about with the mouse, and listen: the coffee trembles, the plant nods, the cat waves in time, the lights run with the steps. The black cat comes
+// and goes on its own (js/tuxedo.js). 1 unit is 16 mm, as on the panel.
 import * as T from '../vendor/three/three.module.js';
 import { INFO } from './machine.js';
 import * as P from './panel.js';
+import { tuxedo } from './tuxedo.js';
 
 export const FLOOR = -1.55, SIZE = [44, 33];                // the desk's height and the part of it that is painted
 const NOISE = `
@@ -160,16 +162,19 @@ function card() {                                           // the one that ever
 }
 export const THINGS = {
   coffee: { name: ['咖啡', 'Coffee'], make: coffee, size: 0.68, at: [10.9, 2.6] }, plant: { name: ['盆栽', 'Plant'], make: plant, size: 0.66, at: [11.1, -2.6] }, cat: { name: ['招财猫', 'Lucky cat'], make: cat, size: 0.74, at: [-10.6, 1.6] }, card: { name: ['SD 卡', 'SD card'], make: card, size: 1, at: [-9.6, 4.6] },
+  tuxedo: { name: ['奶牛猫', 'Tuxedo cat'], make: d => tuxedo(d, FLOOR), size: 1, at: [0, 0] },          // it comes and goes: see js/tuxedo.js
   tree: { name: ['圣诞树', 'Christmas tree'], make: tree, size: 0.66, at: [-10.3, -2.7] }, gifts: { name: ['礼物', 'Presents'], make: gifts, size: 0.72, at: [-10.4, 2.0] }, lights: { name: ['彩灯', 'Fairy lights'], make: lights, size: 1, at: [0, 0] }, snow: { name: ['下雪', 'Snow'], make: snow, size: 1, at: [0, 0] },
 };
 const SPOTS = [[-10.3, -2.7], [-10.3, 1.9], [11, -2.6], [10.9, 2.6], [-10.6, 5.4], [10.6, 5.6], [-12.6, -0.4], [12.8, 0]];              // where else a thing can go if its place is taken
 export const SETS = {                                       // a whole desk with one click
-  plain: { name: ['平时', 'Everyday'], surface: 'mat', on: ['coffee', 'plant', 'cat'] }, xmas: { name: ['圣诞', 'Christmas'], surface: 'knit', on: ['tree', 'gifts', 'plant', 'coffee', 'lights', 'snow'] }, spring: { name: ['新年', 'New Year'], surface: 'walnut', on: ['cat', 'plant', 'coffee', 'lights'] },
+  plain: { name: ['平时', 'Everyday'], surface: 'mat', on: ['coffee', 'plant', 'cat', 'tuxedo'] }, xmas: { name: ['圣诞', 'Christmas'], surface: 'knit', on: ['tree', 'gifts', 'plant', 'coffee', 'lights', 'snow', 'tuxedo'] }, spring: { name: ['新年', 'New Year'], surface: 'walnut', on: ['cat', 'plant', 'coffee', 'lights', 'tuxedo'] },
 };
 
 export class Decor {
   constructor(scene, machine) {
-    this.s = scene; this.m = machine; this.time = 0; this.low = 0; this.beat = 0; this.wait = 0; this.things = {}; this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.store = { surface: 'mat', on: { coffee: 1, plant: 1, cat: 1, tree: 1 }, at: {} };
+    this.s = scene; this.m = machine; this.time = 0; this.low = 0; this.beat = 0; this.wait = 0; this.things = {}; this.still = matchMedia('(prefers-reduced-motion: reduce)').matches; this.store = { surface: 'mat', on: { coffee: 1, plant: 1, cat: 1, tree: 1, tuxedo: 1 }, at: {} };
+    this.touched = performance.now(); this.calm = null; this.hands = null; this.play = false;          // when the player last did something; whether the cat should wait; the rubber hands, if they are out
+    for (const n of ['key', 'pad', 'fader', 'wheel']) machine.addEventListener(n, e => { if (!e.detail?.by) this.touched = performance.now(); });
     try { const s = JSON.parse(localStorage.getItem('desk')); if (s) this.store = { ...this.store, ...s, on: { ...this.store.on, ...s.on } }; } catch { /* as new */ }
     this.mat = new T.MeshStandardMaterial({ color: 0xffffff }); this.plane = new T.Mesh(new T.PlaneGeometry(...SIZE).rotateX(-Math.PI / 2), this.mat); this.plane.position.y = FLOOR; this.plane.receiveShadow = true; scene.s.add(this.plane); this.painted = {};
     this.dark = matchMedia('(prefers-color-scheme: dark)'); this.dark.addEventListener('change', () => { delete this.painted.mat; if (this.store.surface === 'mat') this.surface('mat'); });
@@ -188,13 +193,14 @@ export class Decor {
   }
   put(name, on) {
     this.store.on[name] = on ? 1 : 0; let t = this.things[name];
-    if (on && !t) { t = this.things[name] = THINGS[name].make(); t.name = name; t.o.scale.setScalar(THINGS[name].size); t.r *= THINGS[name].size; this.s.s.add(t.o); t.o.traverse(o => { o.thing = t; }); }
-    if (!on) delete this.store.at[name]; else { const [x, z] = this.store.at[name] || this.spot(t, THINGS[name].at); t.o.position.set(x, FLOOR, z); }          // put away and fetched again: where it was at first
-    if (t) t.o.visible = !!on; this.s.dirty = true; this.save();
+    if (on && !t) { t = this.things[name] = THINGS[name].make(this); t.name = name; t.o.scale.setScalar(THINGS[name].size); t.r *= THINGS[name].size; this.s.s.add(t.o); t.o.traverse(o => { o.thing = t; }); }
+    if (!on) delete this.store.at[name]; else { const [x, z] = (!t.fixed && this.store.at[name]) || this.spot(t, THINGS[name].at); t.o.position.set(x, FLOOR, z); }          // put away and fetched again: where it was at first
+    if (t && !on) t.away?.(); if (t) t.o.visible = !!on; this.s.dirty = true; this.save();
   }
   spot(t, at) {                                             // its own place, or the one with the most room round it
     if (t.fixed) return at; const room = ([x, z]) => Math.min(9, ...Object.values(this.things).filter(q => q !== t && q.o.visible && !q.fixed).map(q => Math.hypot(q.o.position.x - x, q.o.position.z - z) - q.r - t.r)); return room(at) > -0.3 ? at : SPOTS.reduce((a, b) => room(b) > room(a) + 0.01 ? b : a);
   }
+  release() { for (const t of Object.values(this.things)) t.release?.(); }      // the page is left: nothing stays pressed
   dress(name) { const s = SETS[name]; for (const k in THINGS) this.put(k, false); this.surface(s.surface); for (const k of s.on) this.put(k, true); }
   dressed(name) { const s = SETS[name]; return this.store.surface === s.surface && Object.keys(THINGS).every(k => !!this.store.on[k] === s.on.includes(k)); }
   cables() {                                                // out of the jacks at the back and away
@@ -222,6 +228,6 @@ export class Decor {
     const i = this.m.state.info, play = this.play = this.m.on && i[INFO.PLAYING] > 0;
     if (play) { this.beat += dt * i[INFO.BPM10] / 600; const p = i[INFO.POS] / 4, d = p - Math.floor(p) - (this.beat - Math.floor(this.beat)), e = d - Math.round(d); if (i[INFO.POS] >= 0 && Math.abs(e) > 0.26) this.beat += e; }          // the panel says which step it is, the clock what lies between
     if (this.still) return; const l = Math.max(...this.m.state.level); this.time += dt; this.low = Math.max(l * (play || l > 0.02 ? 1 : 0), this.low * Math.exp(-dt * 9));
-    this.wait += dt; if (!this.s.dirty && this.wait < 1 / 31) return; const e = { time: this.time, low: this.low, beat: this.beat, play }; let any = false; for (const t of Object.values(this.things)) if (t.o.visible) { t.go(this.wait, e); any = true; } this.wait = 0; if (any) this.s.dirty = true;
+    this.wait += dt; if (!this.s.dirty && this.wait < 1 / 31 && !Object.values(this.things).some(t => t.busy && t.o.visible)) return; const e = { time: this.time, low: this.low, beat: this.beat, play }; let any = false; for (const t of Object.values(this.things)) if (t.o.visible) { t.go(this.wait, e); any = true; } this.wait = 0; if (any) this.s.dirty = true;          // 31 times a second is enough, but not for a cat that walks
   }
 }

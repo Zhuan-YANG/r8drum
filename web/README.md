@@ -34,6 +34,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 - Put two fingers down and move the stick round and round them.
 - A shake flicks the whole hand, and the rubber fingers whip after it. Held, it shakes on every beat while the music plays, and on and on while it doesn't.
 - The nails of the pink hands take a colour from the row under **Hands**, or one of your own.
+- Now and then a black cat as big as a real one comes over the desk, when nobody has touched the R8 for a while, or at once when it is let onto the desk. It walks over the R8, so mostly its legs and belly are in the picture. Its paws play the pads they come down on, and nothing else, so it can change the music for a moment but not what has been made. It may knead the pads, or bite a rubber finger and tug at it until that hand is shaken.
 
 ## How it works
 
@@ -47,6 +48,7 @@ Connect a gamepad and press a button, or choose a look under **Hands**.
 | `js/panel.js` | One table of every control: place, key ID, what it does in R8DRUM, which computer key works it |
 | `js/scene.js` | The model, made from that table |
 | `js/decor.js` | The desk: six surfaces painted once by the graphics card, things to push about, and whole sets (everyday, Christmas, New Year). The coffee trembles with the level, the plant nods, the cat waves once a beat, the fairy lights run with the steps |
+| `js/tuxedo.js` | The black cat that comes by: its way over the R8, its gait, its paws on the pads, kneading and biting |
 | `js/input.js` | Mouse, touch, keyboard |
 | `js/hands.js` | Two rubber hands: which fingers are down on what, and how they stretch, twist and spring back. No drawing, so `test/hands.mjs` can play with them |
 | `js/handmesh.js` | What they look like: one hand sculpted as a distance field, in three looks, whose skin follows the fingers |

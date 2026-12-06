@@ -81,10 +81,10 @@ const favourite = () => { let n; try { n = localStorage.getItem('hands'); } catc
 for (const [k, l] of Object.entries(LOOKS)) look.add(new Option('', k)); onLang(() => { [...look.options].forEach(o => { o.text = o.value ? pick(LOOKS[o.value].name) : t('不用', 'Off'); }); });
 look.onchange = () => { wear(look.value); look.blur(); };
 addEventListener('gamepadconnected', () => { if (!view.o.visible && here) wear(favourite()); });
-addEventListener('blur', () => pads.clear()); addEventListener('page', e => { here = e.detail === 'play'; input.enabled = here; if (!here) { pads.clear(); input.release(); } });
+addEventListener('blur', () => { pads.clear(); decor.release(); }); addEventListener('page', e => { here = e.detail === 'play'; input.enabled = here; if (!here) { pads.clear(); input.release(); decor.release(); } });
 $('#projects').onclick = () => files.show();
-coach.hands = hands; coach.wear = () => { if (!view.o.visible) wear(favourite()); };
-hands.beat = () => decor.play ? decor.beat : null;           // the hands shake with the music
+coach.hands = hands; coach.wear = () => { if (!view.o.visible) wear(favourite()); }; decor.calm = () => test || coach.busy;          // the cat does not walk over a lesson
+hands.beat = () => decor.play ? decor.beat : null; decor.hands = () => view.o.visible ? hands : null;           // the hands shake with the music; the cat bites them
 function label(h, e) {                                      // beside the ring: what the finger would press, or what it moves
   const c = h.on, f = h.stack.at(-1), moving = f && f.pin.c && /fader|knob|wheel/.test(f.pin.c.kind), s = !h.next ? t('手指用完了', 'No finger left') : c && P.fn(c, lang) ? P.fn(c, lang) + (moving && c === f.pin.c && c.kind === 'fader' ? ' ' + m.faders[c.fader] : '') : '';
   e.hidden = !s; if (!s) return; if (e.textContent !== s) e.textContent = s;
@@ -105,7 +105,7 @@ $('#tape').onchange = e => scene.reprint({ tape: e.target.checked }); $('#letter
 const sets = $('#sets'), table = $('#table'), things = $('#things');
 for (const k in SETS) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.onclick = () => { decor.dress(k); desk(); }; sets.append(b); }
 for (const [k, s] of Object.entries(SURFACES)) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.innerHTML = `<i style="background: ${s.chip}"></i><span></span>`; b.onclick = () => { decor.surface(k); desk(); }; table.append(b); }
-for (const k in THINGS) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.onclick = () => { decor.put(k, !decor.store.on[k]); desk(); }; things.append(b); }
+for (const k in THINGS) { const b = document.createElement('button'); b.type = 'button'; b.value = k; b.onclick = () => { decor.put(k, !decor.store.on[k]); if (decor.store.on[k]) decor.things[k].arrive?.(); desk(); }; things.append(b); }          // a cat that is let in comes by at once
 function desk() { for (const b of sets.children) { b.setAttribute('aria-pressed', decor.dressed(b.value)); b.textContent = pick(SETS[b.value].name); } for (const b of table.children) { b.setAttribute('aria-pressed', b.value === decor.store.surface); b.lastChild.textContent = pick(SURFACES[b.value].name); } for (const b of things.children) { b.setAttribute('aria-pressed', !!decor.store.on[b.value]); b.textContent = pick(THINGS[b.value].name); } }
 onLang(desk);
 
