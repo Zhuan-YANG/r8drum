@@ -1,5 +1,5 @@
 piece 8 Braindance
-about Braindance at 165 in A minor: a break cut into new orders, snares that drill eight times in half a step, rising, and an acid bass whose filter you open by hand, over a sweet, detuned pad and a simple tune. Its tempo is part of the piece: in the middle you take it down to 120 with the wheel, and back up.
+about Braindance at 165 in A minor: a break cut into new orders, snares that drill eight times in half a step, rising, and an acid bass whose filter you open by hand, over a sweet, detuned pad and a simple tune. Its tempo is part of the piece: in the first part you take it down to 120 with the wheel and back up; later D7 slows to 120 by itself, with a tempo of its own.
 
 about Four patterns: D5 the drill, D6 a second part in D minor and G, D7 a slower part with its own tempo of 120, D8 the peak. The tempo jumps with the patterns, and under the peak the break borrows D6's order.
 pattern D5 | The drill: the break cut up, snares drilling, the acid over F major 7 and E minor 7.

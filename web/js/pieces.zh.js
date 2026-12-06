@@ -10,7 +10,7 @@ export const about = {
   5: 'Dubstep，140 BPM，半速：第三拍的军鼓带着又长又晚的混响；最低处只有一条 sub 贝斯；wobble 贝斯的 FM 由 LFO 调得一会儿亮一会儿暗，每个音都让 LFO 重新开始，速度一步一步锁住，再经过失真和更少的位数。break 里只有你的耳机里有节拍声；一次 STOP 加一次 PLAY，就是 drop 前的那一下安静。四个 pattern：C1 是第一个 drop，C3 是 break，C4 是 build，C2 是第二个 drop。一段旋律把它们串起来：主旋律在前奏（放 C3 里的那一条）和 break 里唱它，第二个 drop 里 wobble 也低两个八度弹它。',
   6: '鼓打贝斯，174 BPM，E 小调：我们自己做的两小节 break，切成四块，每块准时重新开始；第二小节来自另一段 break；还有一个倒放的军鼓涌进下一拍。下面是一条在 E 小调里滚动的 Reese 贝斯，两个走了音的声音互相拍打；一个 pad，每个和弦都让它的滤波器打开一次。break 调高了 40 音分，让 170 BPM 演奏的 break 配上 174；它的空间收窄了，两边留给 pad 和回声。一个柔和的低通去掉它的镲和叮叮镲上面的空气声：清脆，但不嘶嘶响。四个 pattern：C5 是 roller，C6 是 A 小调和 B 七上的第二部分，break 有新的剪法，C7 是半速，C8 是最后一个 drop。break 会自己换：C6 的剪法垫在 C5 的贝斯下面，C5 的垫在最后一个 drop 下面。',
   7: '冷的 IDM，100 BPM，D 小调：13、11、7、5、9、3 步的循环，加上两条 64 步的长线，总长度设成 INF，所以它们再也不会对齐。有的步靠运气决定响不响，另一些步跟着这些决定走，跟着自己这条轨，或者前一条轨。四个音的 flam，半步之内消失的 glitch，倒放的采样，每个音都落在别处的陷波滤波器。一切都冷冷的，彼此离得很远：敲击的管子代替旋律，噪声的咔嗒声，几乎是正弦波、每个音按住两小节的贝斯，电钢琴又暗又远，在一个又大又闷的房间里。你存一个检查点，故意把 pattern 弄坏，再把它找回来。四个 pattern：D1 和 D2 是同一台机器的两种状态，D3 几乎只有街道的声音，D4 是最密的鼓，下面只有贝斯。D1 一条轨一条轨地变成 D2：贝斯、键盘、镲、底鼓、军鼓。',
-  8: 'Braindance，165 BPM，A 小调：一段 break 被切开重新排列，军鼓在半步里连打八下，越来越高；一条 acid 贝斯，滤波器由你亲手打开；下面是甜美、略走音的 pad 和一段简单的旋律。速度也是曲子的一部分：中间你用转轮把它降到 120，再升回来。四个 pattern：D5 是连打，D6 是 D 小调和 G 上的第二部分，D7 是更慢的一段，有自己的速度 120，D8 是高潮。速度跟着 pattern 跳，高潮下面，break 借用 D6 的顺序。',
+  8: 'Braindance，165 BPM，A 小调：一段 break 被切开重新排列，军鼓在半步里连打八下，越来越高；一条 acid 贝斯，滤波器由你亲手打开；下面是甜美、略走音的 pad 和一段简单的旋律。速度也是曲子的一部分：前一部分你用转轮把它降到 120 再升回来；后来 D7 自己慢到 120，它有自己的速度。四个 pattern：D5 是连打，D6 是 D 小调和 G 上的第二部分，D7 是更慢的一段，有自己的速度 120，D8 是高潮。速度跟着 pattern 跳，高潮下面，break 借用 D6 的顺序。',
 };
 
 export const hear = {
@@ -121,7 +121,7 @@ export const hear = {
   'The kick.': '底鼓。',
   'Track 7 goes back to C1, where it is a crash: a track that changes its line starts counting its rounds again, so the crash plays on the drop.': '第 7 轨回到 C1，那里它是吊镲：一条轨换了它的那一条，就重新数圈，所以吊镲在 drop 上响。',
   'FILL: the snare rolls, faster and higher, to the drop.': 'FILL：军鼓滚向 drop，越来越快，越来越高。',
-  'The drop, with the crash. The sub alone below 60 Hz; the wobble above it, wide through the chorus. Each note starts the LFO again, and each step has its own LFO speed: it opens and closes the FM, so the sound itself gets brighter and darke': 'Drop，带着吊镲。60 Hz 以下只有 sub；wobble 在它上面，经过合唱效果变宽。每个音都让 LFO 重新开始，每一步都有自己的 LFO 速度：它把 FM 打开又关上，所以声音本身一会儿亮一会儿暗。',
+  'The drop, with the crash. The sub alone below 60 Hz; the wobble above it, wide through the chorus. Each note starts the LFO again, and each step has its own LFO speed: it opens and closes the FM, so the sound itself gets brighter and darker.': 'Drop，带着吊镲。60 Hz 以下只有 sub；wobble 在它上面，经过合唱效果变宽。每个音都让 LFO 重新开始，每一步都有自己的 LFO 速度：它把 FM 打开又关上，所以声音本身一会儿亮一会儿暗。',
   'More resonance: the wobble growls.': '共振加大：wobble 开始咆哮。',
   'The break, from bar 33: no kick, no wobble. The sub holds, the snare is far away, and the lead sings its melody again over the pad.': 'Break，从第 33 小节起：没有底鼓，没有 wobble。sub 撑着，军鼓很远，主旋律在 pad 上面再唱一遍。',
   'The click on track 8: on every beat, in your headphones only (track 8 goes to PHONES, the audience does not hear it).': '第 8 轨的节拍声：每拍一声，只在你的耳机里（第 8 轨只进 PHONES，观众听不到）。',

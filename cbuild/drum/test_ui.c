@@ -95,7 +95,7 @@ int main(void)
     CHECK("status keys add trigs, a second press removes them, LEDs are green", a && !on(0, 5) && on(0, 0) && led(5) == 0);
     lcd("start");
     fresh(); ui_pad(3, 100, ms); press(st(2)); CHECK("a pad selects its track", ui_track() == 3 && on(3, 2) && !on(0, 2));
-    { ui_where_t w[5]; fresh(); press(KEY_SOFT1 + 1); ui_where(&w[0]); press(KEY_SOFT1); press(KEY_SOFT1); ui_where(&w[1]); press(KEY_EFFECT); press(KEY_SOFT1 + 2); press(KEY_SOFT1 + 2); ui_where(&w[2]);
+    { ui_where_t w[5]; fresh(); ui_where(&w[0]); a = w[0].refine == -1 && w[0].list >= 0; ui_fader(0, 60); ui_fader(0, 64); ui_fader(0, 80); ui_where(&w[0]); CHECK("ui_where: the wheel refines the fader just moved, else it works the list", a && w[0].refine >= 0); fresh(); press(KEY_SOFT1 + 1); ui_where(&w[0]); press(KEY_SOFT1); press(KEY_SOFT1); ui_where(&w[1]); press(KEY_EFFECT); press(KEY_SOFT1 + 2); press(KEY_SOFT1 + 2); ui_where(&w[2]);
       press(KEY_EFFECT); press(KEY_TRACK); ui_where(&w[3]); press(KEY_TRACK); dn(KEY_F1 + 1); turn(3, 0); up(KEY_F1 + 1); press(KEY_DOWN); dn(KEY_RHYTHM); press(st(2)); ui_where(&w[4]); up(KEY_RHYTHM); dn(KEY_F1 + 1); turn(-9, 0); up(KEY_F1 + 1); press(KEY_F1 + 1);
       CHECK("where the panel is: page, mixer, effect and its sound, the one to throw into, KEYS, scale, octave, bank", w[0].page == PG_FLT && !w[0].mix && w[1].page == PG_SRC2 && w[2].page == PG_EFF && w[2].eff == 2 && w[2].eff_sound && !w[2].mix
             && w[3].mix == 1 && !w[3].keys && w[4].keys && w[4].scale == 3 && w[4].oct == -1 && w[4].bank == 2 && w[0].send == 1 && w[2].send == 2); }
@@ -211,6 +211,8 @@ int main(void)
     turn(1, 200); static track_t t2; pattern_clear(&PS[60]); fm_preset(&PS[60].trk[0], 1); t2 = PS[60].trk[0]; b = !memcmp(P.trk[0].param, t2.param, 24); dn(st(0)); turn(1, 200); up(st(0)); a &= !step_locks(&P.trk[0].step[0]); press(KEY_RIGHT); dn(st(0)); turn(3, 200); up(st(0)); a &= param_enum(1, F_ALGO, P.trk[0].step[0].lock[F_ALGO]) == 7; lcd("fm_algo");
     CHECK("FUNC + SRC makes the track FM with a preset; the wheel chooses presets, a held step locks the algorithm, not the preset", a && b);
     static track_t tf; tf = P.trk[0]; press(st(2)); dn(KEY_MASTER); press(KEY_SOFT1); up(KEY_MASTER); ts.step[2] = P.trk[0].step[2]; a = !memcmp(&P.trk[0], &ts, sizeof ts) && on(0, 2); dn(KEY_MASTER); press(KEY_SOFT1); up(KEY_MASTER); tf.step[2] = P.trk[0].step[2]; CHECK("again: the sample track as it was, with the steps of now; and back", a && !memcmp(&P.trk[0], &tf, sizeof tf));
+    dn(KEY_MASTER); press(KEY_SOFT1); up(KEY_MASTER); ui_forget(0); dn(KEY_MASTER); press(KEY_SOFT1); up(KEY_MASTER); pattern_clear(&PS[61]); fm_preset(&PS[61].trk[0], 0);
+    CHECK("ui_forget: FUNC + SRC starts the other engine afresh, with the track's first preset", P.trk[0].engine == ENG_FM && !memcmp(P.trk[0].param, PS[61].trk[0].param, 24) && memcmp(P.trk[0].param, tf.param, 24)); P.trk[0] = tf;
     press(KEY_SOFT1 + 3); press(KEY_SOFT1 + 3); turn(99, 200); a = param_enum(1, P_LDEST, P.trk[0].param[P_LDEST]) == lfo_dests(ENG_FM) - 1; turn(-99, 200); turn(2, 200); for (int i = 0; i < 3; i++) press(KEY_RIGHT); turn(1, 200); a &= param_enum(1, P_LSYNC, P.trk[0].param[P_LSYNC]) == 1; ui_fader(0, 63); ui_fader(0, 64); ui_fader(0, 63); turn(1, 200); turn(1, 200); lcd("lfo_sync"); CHECK("LFO page: destinations end where the list ends, a synced speed goes by note lengths", a && lfo_rate(P.trk[0].param[P_LSPEED]) == 9);
     /* ---- the pan view */
     fresh(); press(KEY_PAN); for (int f = 0; f < 8; f++) ui_fader(f, 63); lcd("pan"); ui_fader(2, 127); ui_fader(2, 0); ui_fader(5, 120); lcd("pan_move"); ms += 2000; ui_service(ms); a = param_value(0, P_PAN, P.trk[2].param[P_PAN]) == -1.0f && param_value(0, P_PAN, P.trk[5].param[P_PAN]) > 0.8f && P.trk[2].param[P_LEVEL] != 0; lcd("pan_done");
@@ -296,6 +298,12 @@ int main(void)
     b = ui_load("P01", ms); lcd(0); CHECK("a project names its samples and loads them again", a && b && named(smp_of(0), "BD1") && named(smp_of(1), "BD2") && pool_has(8) && pool_has(9) && E.smp[9].ch == 2 && !strcmp(ui_top, "PROJECT P01"));
     for (int i = 0; i < nsf; i++) if (!strcmp(SF[i].p, "KICKS/BD2.WAV")) strcpy(SF[i].p, "KICKS/BD3.WAV"); pj_close(); pool_reset(); b = ui_load("P01", ms); lcd("smp_missing");
     CHECK("a missing file is counted; its name stays in the project", b && !strcmp(ui_top, "P01: 1 MISSING") && pool_has(8) && !pool_has(9) && named(pool_name(9), "BD2") && named(ui_state()->smp[9], "KICKS/BD2.WAV"));
+    {   /* a state from another version, or a bug: songs that point past the patterns */
+        pj_state_t *w = (pj_state_t *)ui_state(); w->song[3].n = 99; w->song[3].row[5].pat = 99; w->rsrc[3][5][2] = 200; w->rsrc[3][6][2] = 64; ((u32 *)w->map)[7] = 0x1234;
+        for (int i = 0; i < 9000; i++) { ms++; ui_service(ms); pj_service(ms, ui_pattern_now(), ui_state()); }
+        pj_close(); pool_reset(); b = ui_load("P01", ms); w = (pj_state_t *)ui_state();
+        CHECK("opening a project keeps its songs within the patterns, and the browser's MIDI map as it came", b && w->song[3].n == PJ_ROWS && w->song[3].row[5].pat == 0 && w->rsrc[3][5][2] == 0 && w->rsrc[3][6][2] == 64 && ((u32 *)w->map)[7] == 0x1234);
+    }
     pj_close(); while (nf) free(F[--nf].b); sfclear();
     /* ---- recording */
     fresh(); press(KEY_ON1); press(KEY_SOFT1 + 1); lcd("smp_rec"); rrun(10, 1); a = rec.peak[0] > 0.24f && rec.peak[1] > 0.12f && rec.peak[1] < 0.13f; press(KEY_REC); a &= rec.state == REC_WAIT && rec.src == RS_IN12 && rec.when == RT_KEY && rec.steps == 16; rrun(1, 1); ui_lights(&L, ms); a &= rec.state == REC_ON && (L.leds[4] & 4);

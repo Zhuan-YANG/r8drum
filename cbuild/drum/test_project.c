@@ -15,17 +15,25 @@ static void run(int t) { for (int e = (int)ms + t; (int)ms < e; ms++) pj_service
 static u32 clk(void) { return ms++; }
 static void edit(int p) { step_t *st = &P[p].trk[rnd() % 8].step[rnd() % 64]; if (rnd() % 4 == 0 && step_on(st)) step_clear(st); else step_add(st, (int)(rnd() % 49) - 24, 1 + rnd() % 127, (int)(rnd() % 255) - 127, rnd() % 20); if (rnd() % 3 == 0) st->lock[rnd() % 48] = (u16)(rnd() & 16383); }
 static int same(const pattern_t *a, const pattern_t *b) { return !memcmp(a, b, sizeof *a); }
-static u32 crc(const u8 *b, u32 n) { u32 c = ~0u; while (n--) { c ^= *b++; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1)); } return ~c; }
+static u32 tcrc(const u8 *b, u32 n) { u32 c = ~0u; while (n--) { c ^= *b++; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1)); } return ~c; }
 static void shorten(u8 *head, u8 *data, u32 n)           /* a saved thing as a version would have written it that knew only its first n bytes */
 {
-    u32 *h = (u32 *)head; h[6] = n; h[7] = crc(data, n); for (u32 i = n; i < 1024; i++) data[i] = (u8)rnd(); h[127] = crc(head, 508);
+    u32 *h = (u32 *)head; h[6] = n; h[7] = tcrc(data, n); for (u32 i = n; i < 1024; i++) data[i] = (u8)rnd(); h[127] = tcrc(head, 508);
 }
 static void old_state(file_t *f)                       /* the state on the card as a version before milestone 6 wrote it: 40 bytes */
 {
     for (int side = 0; side < 2; side++) {
         u8 *h = f->b + (128 + side * 16384) * 512; u32 *w = (u32 *)h;
         if (w[0] != 0x50443852u || w[4] != 0 || !w[6]) continue;
-        w[6] = 40; w[7] = crc(h + 512, 40); w[127] = crc(h, 508);
+        w[6] = 40; w[7] = tcrc(h + 512, 40); w[127] = tcrc(h, 508);
+    }
+}
+static void new_state(file_t *f, u32 more)              /* the state as a later version with more fields would write it */
+{
+    for (int side = 0; side < 2; side++) {
+        u8 *h = f->b + (128 + side * 16384) * 512; u32 *w = (u32 *)h;
+        if (w[0] != 0x50443852u || w[4] != 0 || !w[6]) continue;
+        memset(h + 512 + w[6], 0x5A, more); w[6] += more; w[7] = tcrc(h + 512, w[6]); w[127] = tcrc(h, 508);
     }
 }
 
@@ -52,6 +60,9 @@ int main(void)
     pj_flush(S.cur, &S, clk); old_state(&F[0]); boot(); pj_last(n); pj_open(n, &S, 0);
     CHECK("a state saved before them is read, and what it lacks is empty", S.bpm10 == 1111 && !S.smp[9][0] && !S.song[2].n);
     run(6000); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("and is written in the new size afterwards", S.bpm10 == 1111 && pj_status() != PJ_ERROR);
+    ((u32 *)S.map)[5] = 0x12345678u; pj_flush(S.cur, &S, clk); new_state(&F[0], 1024); boot(); pj_last(n); memset(&S, 0, sizeof S); ok = pj_open(n, &S, 0) == PJ_OK;
+    CHECK("a longer state from a newer version is read as far as this version knows it", ok && S.bpm10 == 1111 && ((u32 *)S.map)[5] == 0x12345678u);
+    run(6000); boot(); pj_last(n); pj_open(n, &S, 0); CHECK("and is written in this version's size afterwards", S.bpm10 == 1111 && ((u32 *)S.map)[5] == 0x12345678u && pj_status() != PJ_ERROR);
 
     /* ---- checkpoints and undo */
     S.cur = 2; run(6000); for (int i = 0; i < 9; i++) edit(2); pattern_t good = P[2]; pj_checkpoint(2); for (int i = 0; i < 9; i++) edit(2); pattern_t bad = P[2]; ok = pj_back(2) && same(&P[2], &good); ok &= pj_undo(&p) == 1 && p == 2 && same(&P[2], &bad); ok &= pj_undo(&p) == 1 && same(&P[2], &good); CHECK("back to the checkpoint, undo, and again", ok); CHECK("no checkpoint, no way back", !pj_back(60));

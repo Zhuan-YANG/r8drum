@@ -41,10 +41,12 @@ void ui_message(const char *s, u32 ms);                               /* on the 
 int  ui_held(int id);
 int  ui_track(void);
 const char *ui_name(int engine, int id);                              /* a parameter's full name; from DM_PARAMS on the effects' */
-typedef struct { u8 page, mix, eff, eff_sound, keys, scale, bank; s8 oct; u8 send; } ui_where_t;
+typedef struct { u8 page, mix, eff, eff_sound, keys, scale, bank; s8 oct; u8 send; s16 list, refine; } ui_where_t;
 /* Where the panel is, for a host that shows a player what to press. page: PG_; mix: 0, 1 the mixer, 2 the pan view, 3-5 the sends to chorus,
    delay, reverb; eff: what EFFECT shows (0 chorus .. 3 compressor), and eff_sound 1 if its own sound; keys 1: the pads play notes, in scale
-   (0 chromatic ..) and oct octaves up; bank: the patterns RHYTHM shows; send: the effect EFFECT + pad throws into (0-2) */
+   (0 chromatic ..) and oct octaves up; bank: the patterns RHYTHM shows; send: the effect EFFECT + pad throws into (0-2); list: the item
+   the page's list is on; refine: the item the wheel refines after a fader moved, -1 while the wheel works the list */
 void ui_where(ui_where_t *w);
+void ui_forget(int trk);                                               /* the track's other engine and FM preset are forgotten: FUNC + SRC then starts afresh */
 u32  ui_ghosts(void);                                                 /* key presses ignored as phantoms */
 #endif

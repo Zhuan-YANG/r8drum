@@ -17,6 +17,8 @@ static u32 pjwork[PJ_WORK / 4];
 static float fx[FX_MEM];
 #define SAMPLE_WORDS (KIT_WORDS + (8u << 20))      /* the kit, then 16 MB for the projects' samples */
 static s16 samples[SAMPLE_WORDS];
+_Static_assert(sizeof(((pj_state_t *)0)->map) == 512, "the R8 keeps 512 bytes for the MIDI map: the two versions read each other's projects whole");
+_Static_assert(sizeof(ui_where_t) == 14 && __builtin_offsetof(ui_where_t, list) == 10 && __builtin_offsetof(ui_where_t, refine) == 12, "js/perform.js reads ui_where_t so");
 _Static_assert(sizeof(sio_ent) == 88 && __builtin_offsetof(sio_ent, n83) == 64 && __builtin_offsetof(sio_ent, size) == 80 && __builtin_offsetof(sio_ent, dir) == 84, "js/disk.js reads sio_ent so");
 static float out[BUSES][DM_BLK];
 static u8 fb[1024];
@@ -125,7 +127,7 @@ int  EXPORT(web_param)(int trk, int id) { return eng_trk(&E, trk & 7)->param[id 
 int  EXPORT(web_lock)(int trk, int step, int id) { return eng_trk(&E, trk & 7)->step[step & 63].lock[id % DM_PARAMS]; }          /* LOCK_NONE: none */
 int  EXPORT(web_trig)(int trk, int step) { return step_on(&eng_trk(&E, trk & 7)->step[step & 63]); }
 int  EXPORT(web_fx)(int id) { return id >= 0 && id < FX_N ? E.pat->fx[id] : 0; }
-u8  *EXPORT(web_where)(void) { static ui_where_t w; ui_where(&w); return (u8 *)&w; }       /* ui_where_t: page, mix, eff, eff_sound, keys, scale, bank, oct */
+u8  *EXPORT(web_where)(void) { static ui_where_t w; ui_where(&w); return (u8 *)&w; }       /* ui_where_t: page, mix, eff, eff_sound, keys, scale, bank, oct, send, -, list, refine */
 
 /* ---- the card's samples (pool.h). The factory's are made here when they are read (factory/sounds.h): the same bits as on a computer,
    and nothing to download. The rest are files of js/disk.js. */

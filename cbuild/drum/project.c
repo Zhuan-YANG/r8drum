@@ -83,8 +83,8 @@ static int ident(u32 *pid)                              /* block 0: is it a proj
 static int load_slot(int slot, void *dst, u32 size, u32 nblk)
 {
     u32 g[2];
-    int grow = slot == SLOT_ST;                         /* a state from an older version is shorter */
-    for (int s = 0; s < 2; s++) { if (pio_read(slot_blk(slot, s), 1, H)) return -1; g[s] = valid(H, slot, id) && (H->size == size || !H->size || (grow && H->size < size)) ? H->gen : 0; }
+    int grow = slot == SLOT_ST;                         /* a state from an older version is shorter, from a newer one longer: its beginning is read */
+    for (int s = 0; s < 2; s++) { if (pio_read(slot_blk(slot, s), 1, H)) return -1; g[s] = valid(H, slot, id) && (H->size == size || !H->size || (grow && H->size <= STB * BLK)) ? H->gen : 0; }
     for (int t = 0; t < 2; t++) {
         int s = t ? !(g[1] > g[0]) : g[1] > g[0];        /* the newer one first */
         if (!g[s]) continue;

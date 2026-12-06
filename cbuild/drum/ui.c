@@ -283,6 +283,10 @@ int ui_load(const char *name, u32 ms)
     E->out2 = ST.phone & 1; E->quant = ST.quant > 100 ? 100 : ST.quant; E->mute = ST.mute; scale = ST.scale; oct = ST.oct; shift = ST.shift;
     if (ST.bpm10 >= 300 && ST.bpm10 <= 3000) { if (E->fs && !E->seq.running) seq_tempo(&E->seq, ST.bpm10); ctl_bpm10 = ST.bpm10; }
     queued = -1; forget(); show_pattern(ST.cur);
+    for (int s = 0; s < PJ_SONGS; s++) {                /* a file from another version, or a bug, must not send a song past the patterns */
+        pj_song_t *g = &ST.song[s]; if (g->n > PJ_ROWS) g->n = PJ_ROWS;
+        for (int r = 0; r < PJ_ROWS; r++) { if (g->row[r].pat >= npat) g->row[r].pat = 0; for (int t = 0; t < DM_TRACKS; t++) if (ST.rsrc[s][r][t] > npat) ST.rsrc[s][r][t] = 0; }
+    }
     for (int t = 0; t < DM_TRACKS; t++) seq_track(&E->seq, t, ST.src[t] && ST.src[t] <= npat && ST.src[t] - 1 != cur ? &pats[ST.src[t] - 1] : 0);     /* nothing plays while a project opens */
     retrack();
     int miss = pool_on ? load_samples(ms) : 0;
@@ -1376,6 +1380,7 @@ void ui_lights(ui_lights_t *l, u32 ms)
 int ui_pattern_now(void) { return cur; }
 int ui_pattern_edited(void) { return src_of(trk); }
 static void forget(void) { for (int i = 0; i < DM_TRACKS; i++) other[i].pat = -1; }
+void ui_forget(int t) { if (t >= 0 && t < DM_TRACKS) { other[t].pat = -1; preset[t] = 0; } }
 void ui_pattern(void) { forget(); step_key = -1; page = 0; E->mute = 0; wheel_end(); pickup(); }
 void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, int now)
 {
@@ -1390,4 +1395,4 @@ void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, 
     sview = 0; sn = -1; ssel = 0; stried = -1; sdir[0] = 0; pv_slot = -1; sg = 0; srow = -1; scol = 0;
     for (int i = 0; i < 8; i++) { flash_seen[i] = e->trigs[i]; flash_t[i] = 0u - 1000u; }
 }
-void ui_where(ui_where_t *w) { w->page = (u8)pgsel; w->mix = (u8)(mix() ? mode_mix : 0); w->eff = (u8)eff; w->eff_sound = (u8)eff_snd; w->keys = (u8)keys; w->scale = (u8)scale; w->bank = (u8)bank; w->oct = (s8)oct; w->send = (u8)eff_send; }
+void ui_where(ui_where_t *w) { w->page = (u8)pgsel; w->mix = (u8)(mix() ? mode_mix : 0); w->eff = (u8)eff; w->eff_sound = (u8)eff_snd; w->keys = (u8)keys; w->scale = (u8)scale; w->bank = (u8)bank; w->oct = (s8)oct; w->send = (u8)eff_send; w->list = (s16)list_now(); w->refine = (s16)wf; }

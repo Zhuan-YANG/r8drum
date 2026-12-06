@@ -35,8 +35,8 @@ typedef struct {
     pj_song_t song[PJ_SONGS];
     u8 src[DM_TRACKS];                                  /* the pattern each track plays its line from (SPEC.md 3.7): 0 = the main one (cur), else pattern + 1 */
     u8 rsrc[PJ_SONGS][PJ_ROWS][DM_TRACKS];              /* the same for every song row: 0 = the row's pattern */
-    midimap_t map[MIDIMAPS];                            /* what a MIDI controller does. After what the R8 writes, which has no MIDI map yet, so that a
-                                                           project from the R8 reads here as it is */
+    midimap_t map[MIDIMAPS];                            /* what a MIDI controller does (512 bytes; the R8 keeps them as they came, so that
+                                                           both versions read each other's projects whole). New fields go after it */
 } pj_state_t;
 
 void pj_init(pattern_t *pats, int n, pattern_t *ckpts, const pattern_t *blank, u32 *work);          /* work: PJ_WORK bytes; blank: what an unused pattern is */

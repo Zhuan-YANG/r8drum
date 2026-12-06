@@ -40,16 +40,16 @@ typedef struct {
     int act, trk, a, b, c;                               /* what, on which track; its numbers (see apply()) */
     int src;                                             /* a ride: the pattern whose track is heard then (D39), for its engine */
     u32 mask;                                            /* tracks (mute) */
-    char hear[240], say[240];                            /* what is heard; for SAY and as an addition to the gesture: what to do */
+    char hear[600];                                      /* what is heard; for SAY what to do */
     int line;
 } ev_t;
 typedef struct {
-    int n; char title[48], about[1200], file[96];
+    int n; char title[48], about[2000], file[96];
     int first, last;                                     /* the patterns it may use */
     int song;                                            /* 0-7, or -1 */
     ev_t ev[MAXEV]; int nev, bars;
-    char tname[DM_TRACKS][48];                           /* names of the first pattern's tracks, for the guide */
-    char pabout[4][240], xname[4][DM_TRACKS][48];        /* each pattern: what it is; the parts that patterns 2-4 name anew */
+    char tname[DM_TRACKS][96];                           /* names of the first pattern's tracks, for the guide */
+    char pabout[4][600], xname[4][DM_TRACKS][96];        /* each pattern: what it is; the parts that patterns 2-4 name anew */
 } piece_t;
 static piece_t pieces[16]; static int npieces;
 static pattern_t pats[NPAT], blank, ckpt[NPAT];
@@ -148,6 +148,7 @@ static piece_t *P_; static int cur_pat = -1, cur_trk = -1, in_score, song_n;
 static int heard[DM_TRACKS];                             /* while reading a score: the pattern each track plays its line from (pattern and line actions) */
 static void defined(int p, const char *s) { if (p < P_->first || p > P_->last) BAD("this piece's patterns are its own four", s); if (pat_owner[p] != P_->n) BAD("this pattern is not defined before the score", s); }
 static track_t *T_(void) { if (cur_pat < 0 || cur_trk < 0) BAD("no track chosen", 0); return &pats[cur_pat].trk[cur_trk]; }
+static void put(char *d, size_t n, const char *s) { if (strlen(s) >= n) BAD("this text is too long for the tool: make it shorter or the tool's room larger", 0); strcpy(d, s); }
 static int split(char *s, char **tok, int max) { int n = 0; for (char *t = strtok(s, " \t"); t && n < max; t = strtok(0, " \t")) tok[n++] = t; return n; }
 static int pos_of(const char *s)                         /* "9", "9:3", "9:3:2" -> steps from the start */
 {
@@ -227,7 +228,7 @@ static void do_event(char *ln, char *hear)
     if (P_->nev == MAXEV) BAD("too many cues", 0);
     ev_t *e = &P_->ev[P_->nev++]; memset(e, 0, sizeof *e); e->at = pos_of(tok[0]); e->until = -1; e->line = line;
     if (P_->nev > 1 && e->at < P_->ev[P_->nev - 2].at) BAD("the score goes back in time", tok[0]);
-    if (hear) snprintf(e->hear, sizeof e->hear, "%s", hear);
+    if (hear) put(e->hear, sizeof e->hear, hear);
     int a = -1; for (int i = 0; i < A_N; i++) if (!strcasecmp(tok[1], act_name[i])) a = i;
     if (a < 0) BAD("no such action", tok[1]); e->act = a;
     char **x = tok + 2; int nx = nt - 2;
@@ -275,7 +276,7 @@ static void read_piece(const char *path)
     cur_pat = cur_trk = -1; in_score = 0; song_n = -1; kst.on = 0;
     char buf[1024];
     while (fgets(buf, sizeof buf, f)) {
-        line++;
+        line++; if (!strchr(buf, '\n') && !feof(f)) BAD("a line longer than the tool reads", 0);
         char *hash = strchr(buf, '#'); if (hash) *hash = 0;
         char *bar = strstr(buf, " | "), *text = 0; if (bar) { *bar = 0; text = bar + 3; text[strcspn(text, "\r\n")] = 0; }
         buf[strcspn(buf, "\r\n")] = 0;
@@ -285,19 +286,19 @@ static void read_piece(const char *path)
         char copy[1024]; strcpy(copy, s);
         char *tok[64]; int nt = split(s, tok, 64); const char *k = tok[0];
         if (!strcasecmp(k, "piece")) { if (nt < 3) BAD("piece N Title", 0); P_->n = atoi(tok[1]); if (P_->n < 1 || P_->n > 16) BAD("piece 1-16", 0);
-                                       char *ti = strstr(copy, tok[2]); snprintf(P_->title, sizeof P_->title, "%s", ti); P_->first = 4 * (P_->n - 1); P_->last = P_->first + 3; if (P_->n <= 8) P_->song = P_->n - 1; }
-        else if (!strcasecmp(k, "about")) { if (!text && nt > 1) { char *ab = strstr(copy, tok[1]); strncat(P_->about, ab, sizeof P_->about - strlen(P_->about) - 2); strcat(P_->about, " "); } }
+                                       char *ti = strstr(copy, tok[2]); put(P_->title, sizeof P_->title, ti); P_->first = 4 * (P_->n - 1); P_->last = P_->first + 3; if (P_->n <= 8) P_->song = P_->n - 1; }
+        else if (!strcasecmp(k, "about")) { if (!text && nt > 1) { char *ab = strstr(copy, tok[1]); if (strlen(P_->about) + strlen(ab) + 2 > sizeof P_->about) BAD("the about text is too long for the tool", 0); strcat(P_->about, ab); strcat(P_->about, " "); } }
         else if (!strcasecmp(k, "pattern")) {
             if (nt < 2 || (cur_pat = pat_index(tok[1])) < P_->first || cur_pat > P_->last) BAD("this piece's patterns are its own four", tok[1]);
             if (pat_owner[cur_pat]) BAD("pattern defined twice", tok[1]);
-            pat_owner[cur_pat] = P_->n; pats[cur_pat] = blank; cur_trk = -1; if (text) snprintf(P_->pabout[cur_pat - P_->first], sizeof P_->pabout[0], "%s", text);
+            pat_owner[cur_pat] = P_->n; pats[cur_pat] = blank; cur_trk = -1; if (text) put(P_->pabout[cur_pat - P_->first], sizeof P_->pabout[0], text);
             if (nt >= 4 && !strcasecmp(tok[2], "from")) { int src = pat_index(tok[3]); if (src < 0 || !pat_owner[src]) BAD("copy from a pattern defined before", tok[3]); pats[cur_pat] = pats[src]; }
         }
         else if (cur_pat < 0) BAD("a pattern first", k);
         else if (!strcasecmp(k, "tempo")) pattern_set_tempo(&pats[cur_pat], (u32)lrintf(10 * strtof(tok[1], 0)));
         else if (!strcasecmp(k, "swing")) pats[cur_pat].swing = (u8)atoi(tok[1]);
         else if (!strcasecmp(k, "master")) pats[cur_pat].master = (u16)(!strcasecmp(tok[1], "INF") ? 0 : atoi(tok[1]));
-        else if (!strcasecmp(k, "track")) { cur_trk = atoi(tok[1]) - 1; if (cur_trk < 0 || cur_trk > 7) BAD("track 1-8", 0); if (nt > 2) snprintf(cur_pat == P_->first ? P_->tname[cur_trk] : P_->xname[cur_pat - P_->first][cur_trk], sizeof P_->tname[0], "%s", strstr(copy, tok[2])); }
+        else if (!strcasecmp(k, "track")) { cur_trk = atoi(tok[1]) - 1; if (cur_trk < 0 || cur_trk > 7) BAD("track 1-8", 0); if (nt > 2) put(cur_pat == P_->first ? P_->tname[cur_trk] : P_->xname[cur_pat - P_->first][cur_trk], sizeof P_->tname[0], strstr(copy, tok[2])); }
         else if (!strcasecmp(k, "fm")) { char *pn = strstr(copy, tok[1]); int i = -1; for (int q = 0; q < FM_PRESETS; q++) if (!strcasecmp(pn, fm_preset_name[q])) i = q; if (i < 0) BAD("no such FM preset", pn); fm_preset(T_(), i); }
         else if (!strcasecmp(k, "engine")) { track_t *t = T_(); int e = !strcasecmp(tok[1], "fm") ? ENG_FM : ENG_SAMPLE; if (t->engine != e) { u16 keep[32]; memcpy(keep, t->param + 16, sizeof keep); params_default(t->param, e); memcpy(t->param + 16, keep, sizeof keep); t->engine = (u8)e; } }
         else if (!strcasecmp(k, "sample")) { track_t *t = T_(); int i = snd_find(strstr(copy, tok[1])); if (i < 0) BAD("no such sample", tok[1]);
@@ -405,18 +406,23 @@ static void ride_place(const piece_t *pc, const ev_t *e, int *pg, int *f, int *e
     int two, g = group_of(e->a); *f = fader_of(pats[e->src].trk[e->trk].engine, e->a, &two); (void)pc;
     *pg = g == 0 ? (two ? PG_SRC2 : PG_SRC1) : g == 1 ? PG_FLT : g == 2 ? PG_AMP : g == 3 ? PG_FX : PG_LFO;
 }
+static int stopped(const piece_t *pc, const ev_t *e)     /* nothing plays when this cue comes: a pattern or a line changes at once */
+{
+    int s = 1; for (const ev_t *f = pc->ev; f < e; f++) if (f->act == A_PLAY || f->act == A_SONG) s = 0; else if (f->act == A_STOP) s = 1;
+    return s;
+}
 static char *gesture(char *d, size_t n, const piece_t *pc, const ev_t *e, char *keys, size_t kn)
 {
-    char p[4]; keys[0] = 0; d[0] = 0;
+    char p[4]; keys[0] = 0; d[0] = 0; const char *when = stopped(pc, e) ? "is there at once (it is stopped)" : "comes at the end of the pattern";
     switch (e->act) {
     case A_PLAY: snprintf(d, n, "Press PLAY."); snprintf(keys, kn, "PLAY"); break;
     case A_STOP: snprintf(d, n, "Press STOP."); snprintf(keys, kn, "STOP"); break;
     case A_PATTERN: pat_text(p, e->a);
-        if (e->a / 8 == pc->first / 8) snprintf(d, n, "Hold RHYTHM, hit pad %d: %s comes at the end of the pattern.", e->a % 8 + 1, p);
-        else snprintf(d, n, "Hold RHYTHM, press step key %d (bank %c) and hit pad %d: %s comes at the end of the pattern.", e->a / 8 + 1, 'A' + e->a / 8, e->a % 8 + 1, p);
+        if (e->a / 8 == pc->first / 8) snprintf(d, n, "Hold RHYTHM, hit pad %d: %s %s.", e->a % 8 + 1, p, when);
+        else snprintf(d, n, "Hold RHYTHM, press step key %d (bank %c) and hit pad %d: %s %s.", e->a / 8 + 1, 'A' + e->a / 8, e->a % 8 + 1, p, when);
         snprintf(keys, kn, "RHYTHM PAD%d", e->a % 8 + 1); break;
     case A_LINE: pat_text(p, e->a);
-        snprintf(d, n, "FUNC + pad %d selects track %d; hold TRACK and RHYTHM, hit pad %d: track %d plays its line from %s at the end of the pattern.", e->trk + 1, e->trk + 1, e->a % 8 + 1, e->trk + 1, p);
+        snprintf(d, n, "FUNC + pad %d selects track %d; hold TRACK and RHYTHM, hit pad %d: track %d plays its line from %s, %s.", e->trk + 1, e->trk + 1, e->a % 8 + 1, e->trk + 1, p, stopped(pc, e) ? "at once (it is stopped)" : "from the end of the pattern");
         snprintf(keys, kn, "MASTER PAD%d TRACK RHYTHM PAD%d", e->trk + 1, e->a % 8 + 1); break;
     case A_MUTE: { char l[32] = "", k[64] = "REPEAT"; int c = 0; for (int t = 0; t < 8; t++) if (e->mask >> t & 1) c++;
         for (int t = 0, i = 0; t < 8; t++) if (e->mask >> t & 1) { char x[12]; snprintf(x, sizeof x, "%s%d", i == 0 ? "" : i == c - 1 ? " and " : ", ", t + 1); strcat(l, x); snprintf(x, sizeof x, " PAD%d", t + 1); strcat(k, x); i++; }
@@ -447,7 +453,6 @@ static char *gesture(char *d, size_t n, const piece_t *pc, const ev_t *e, char *
     case A_METRO: snprintf(d, n, "FUNC + TEMPO: the metronome."); snprintf(keys, kn, "MASTER TEMPO"); break;
     case A_SAY: case A_END: break;
     }
-    if (e->say[0]) { size_t l = strlen(d); snprintf(d + l, n - l, "%s%s", l ? " " : "", e->say); }
     return d;
 }
 
@@ -691,7 +696,7 @@ static int check_hands(const piece_t *pc)
 
 /* A ride holds the panel: its track selected and its page shown until it ends. What selects another track or shows another page meanwhile takes
    the fader away from it, and a player would first have to go back; so a score must not ask for it. A plain pad selects its track; a throw into
-   another effect than the last one shows that effect (the panel starts with the delay). */
+   another effect than the current one shows that effect (the panel starts with the delay; a throw or an effect ride makes its effect the current one). */
 static int check_rides(const piece_t *pc)
 {
     int bad = 0, send = 1, keys = 0;
@@ -708,6 +713,7 @@ static int check_rides(const piece_t *pc)
                 fprintf(stderr, "%s:%d: at bar %d: the ride of line %d still needs its track and its page\n", pc->file, f->line, f->at / 16 + 1, e->line); bad++; break;
             }
         }
+        if (f->act == A_RIDE && f->trk < 0) { int pg, fd, eff; ride_place(pc, f, &pg, &fd, &eff); send = eff; }   /* the effect it rides is the current one now */
     }
     return bad;
 }

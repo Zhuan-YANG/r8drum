@@ -282,7 +282,7 @@ score
 60:4 line 6 A8 | And the bass of A8 comes in under the chords, four bars before the peak.
 64:4 pattern A8 | The peak, from bar 65: the organ plays the whole round of four chords in its rhythm, the bass follows, the voice once a bar.
 65 ride fx CHO.DEP 60 100 69 | The chorus deeper: the organ swims.
-73 ride fx CHO.DEP 100 60 77 | And back.
+73 ride fx CHO.DEP 100 60 76:3 | And back.
 76:4 throw 8 delay 77:3 | The voice thrown into the delay.
 80:4 pattern A5 | Back to A5 for the end, from bar 81.
 81 mute 7,8 | Organ and voice leave.
