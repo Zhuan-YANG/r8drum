@@ -9,7 +9,7 @@ const on = (s, k) => led.status(s.lights, k) !== 0, orange = (s, k) => led.statu
 const K = { MUTE: 0x27, PATTERN: 0x07, EFFECT: 0x01, F1: 0x0A, STEP: k => k < 4 ? 0x0F + k : 0x15 + k };
 const DROP = [0, 2, 5], DROPMASK = 0x25;
 
-// The performance of GUIDE.zh.md: what to do depends on where the music is
+// The performance of cbuild/drum/GUIDE.md: what to do depends on where the music is
 function demo(m) {
   const s = m.state, i = s.info, bar = i[INFO.POS] / 16, mute = i[INFO.MUTE] & DROPMASK, play = i[INFO.PLAYING] > 0;
   if (i[INFO.PATTERN] > 0) return { say: ['这个教程用第一个 pattern。按住 <b>PATTERN</b> 敲 <b>PAD 1</b> 回到 A1。', 'This one uses the first pattern. Hold <b>PATTERN</b> and hit <b>PAD 1</b> to go back to A1.'], point: m.down.has(K.PATTERN) ? ['PAD1'] : ['RHYTHM'] };

@@ -1,4 +1,4 @@
-// The engine in the browser build (jsc, or any shell with readFile): the performance of GUIDE.zh.md plus a lock, an FM track and effects must
+// The engine in the browser build (jsc, or any shell with readFile): the performance of cbuild/drum/GUIDE.md plus a lock, an FM track and effects must
 // come out exactly as from test/native.c. Then: a project is saved, read back by a fresh machine, and its file is what project.c expects.
 import { Disk } from '../js/disk.js';
 const wasm = readFile('out/drum.wasm', 'binary'), script = readFile('test/perform.txt').trim().split('\n'), want = readFile('out/native.bin', 'binary');

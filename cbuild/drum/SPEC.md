@@ -420,7 +420,7 @@ DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, more tha
 | M4 | FM and the complete voice strip | Section 2 works on the R8 | Runs on the R8 since 2026-12-04; not yet judged by the player |
 | M5 | Effects and routing | Section 4 works, and a PHONES-only track is absent from the line out | Runs on the R8 since 2026-12-04, worst case 73% CPU without underruns; not yet played |
 | M6 | Projects, sample browser, recording, songs | Section 6 works, and the card passes `fsck_msdos` after interrupted saves | Tested on the R8, 2026-12-06: browsing and previews, recording MAIN from the next bar and IN 1+2, IN 1, IN 2 at once and on a level, projects with their samples, songs, `fsck_msdos` after saving; interrupted saves in the simulator only; not yet played |
-| M7 | Optimisation, battery behaviour, user guide | One hour at full load with no underruns | Not started |
+| M7 | Optimisation, battery behaviour, user guide | One hour at full load with no underruns | Not started; the player's guide (GUIDE.md) exists |
 
 ### Testing with an audio interface
 
