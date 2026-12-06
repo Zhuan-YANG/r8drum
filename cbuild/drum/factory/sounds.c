@@ -1,6 +1,5 @@
-/* The factory samples (sounds.h). Only dmath.h is used for sines and exponentials, so that a computer and a browser make the same bits. */
-#include <string.h>
-#include <stdlib.h>
+/* The factory samples (sounds.h). Only dmath.h is used for sines and exponentials, so that a computer and a browser make the same bits.
+   No C library: the browser and the R8 have none. */
 #include "sounds.h"
 #include "../dmath.h"
 #include "../kit.h"
@@ -23,7 +22,8 @@ static const struct { const char *name, *folder; float secs; } S[N_SND] = {
 int snd_count(void) { return N_SND; }
 int snd_channels(int i) { return i == EP_CHORD || i == BRK_A || i == BRK_B ? 2 : 1; }
 const char *snd_name(int i) { return S[i].name; }
-const char *snd_path(int i) { static char p[64]; strcpy(p, "FACTORY/"); strcat(p, S[i].folder); strcat(p, "/"); strcat(p, S[i].name); strcat(p, ".WAV"); return p; }
+static char *cat(char *d, const char *s) { while (*s) *d++ = *s++; *d = 0; return d; }
+const char *snd_path(int i) { static char p[64]; cat(cat(cat(cat(cat(p, "FACTORY/"), S[i].folder), "/"), S[i].name), ".WAV"); return p; }
 static int same(const char *a, const char *b) { for (; *a && *b; a++, b++) { int x = *a >= 'a' && *a <= 'z' ? *a - 32 : *a, y = *b >= 'a' && *b <= 'z' ? *b - 32 : *b; if (x != y) return 0; } return !*a && !*b; }
 int snd_find(const char *name) { for (int i = 0; i < N_SND; i++) if (same(name, S[i].name)) return i; return -1; }
 u32 snd_frames(int i, u32 fs)
@@ -118,12 +118,10 @@ static void drum(int i, float *x, u32 n, float fs)
 
 /* ---- what the engine plays: a chord on its FM E PIANO, and the breaks from the drums above */
 static engine_t E; static pattern_t P; static float fxm[FX_MEM];
-static s16 *made[N_SND];                                 /* drums made so far, with SMP_GUARD silent frames each side */
-static void need(int i, u32 fs)
-{
-    if (made[i]) return;
-    u32 n = snd_frames(i, fs); made[i] = calloc(n + 2 * SMP_GUARD, sizeof(s16)); snd_make(i, made[i] + SMP_GUARD, fs);
-}
+static const u8 kit[6] = { BD_BREAK, SD_TIGHT, HH_CLOSED, HH_OPEN, SD_TIGHT, RIDE };      /* a break's tracks; 5: the ghost snare, quieter and darker */
+static const u8 drums[5] = { BD_BREAK, SD_TIGHT, HH_CLOSED, HH_OPEN, RIDE };           /* each of them once */
+static u32 even(u32 words) { return (words + 1) & ~1u; }                               /* s16 words, so that floats can follow */
+static int breaks(int i) { return i == BRK_A || i == BRK_B; }
 static void render(float *x, u32 n, void (*events)(u32 blk))   /* x: n stereo frames */
 {
     float o[BUSES][DM_BLK];
@@ -140,15 +138,25 @@ static void chord_on(u32 blk)                           /* E G B D over nothing:
     if (blk == 2400) for (int k = 0; k < 4; k++) eng_off(&E, 0, k);
 }
 static void put(int t, int s, int vel, int micro) { step_add(&P.trk[t].step[s], 0, vel, micro, 0); }
-static void engine_sound(int i, float *x, u32 n, u32 fs)
+static void engine_sound(int i, float *x, u32 n, u32 fs, s16 *mem)       /* mem: a break's drums, made here (snd_work) */
 {
+    s16 *made[N_SND] = { 0 };
+    if (breaks(i)) {
+        float *work = 0; u32 at = 0;
+        for (int k = 0; k < 5; k++) at += even(snd_frames(drums[k], fs) + 2 * SMP_GUARD);
+        work = (float *)(mem + at); at = 0;
+        for (int k = 0; k < 5; k++) {
+            u32 f = snd_frames(drums[k], fs); made[drums[k]] = mem + at;
+            for (u32 g = 0; g < SMP_GUARD; g++) mem[at + g] = mem[at + SMP_GUARD + f + g] = 0;
+            snd_make(drums[k], mem + at + SMP_GUARD, fs, work); at += even(f + 2 * SMP_GUARD);
+        }
+    }
     eng_init(&E, fs); eng_fx(&E, fxm); pattern_clear(&P); E.pat = &P; E.cue = E.cue_t = 1;
     if (i == EP_CHORD) {
         fm_preset(&P.trk[0], 11); P.trk[0].param[P_REL] = FADER_RAW(70); P.trk[0].param[P_REV] = FADER_RAW(40); P.trk[0].param[P_CHO] = FADER_RAW(60);
         render(x, n, chord_on); return;
     }
-    static const u8 kit[6] = { BD_BREAK, SD_TIGHT, HH_CLOSED, HH_OPEN, SD_TIGHT, RIDE };      /* track 5: the ghost snare, quieter and darker */
-    for (int t = 0; t < 6; t++) { need(kit[t], fs); E.smp[t].data = made[kit[t]] + SMP_GUARD; E.smp[t].frames = snd_frames(kit[t], fs); E.smp[t].rate = fs; E.smp[t].ch = 1;
+    for (int t = 0; t < 6; t++) { E.smp[t].data = made[kit[t]] + SMP_GUARD; E.smp[t].frames = snd_frames(kit[t], fs); E.smp[t].rate = fs; E.smp[t].ch = 1;
                                   P.trk[t].param[S_SAMPLE] = param_raw_enum(t, 128); P.trk[t].len = 32; P.trk[t].param[P_REV] = FADER_RAW(t == 0 ? 10 : 30); }
     P.trk[2].param[P_CHOKE] = P.trk[3].param[P_CHOKE] = param_raw_enum(1, 5); P.trk[4].param[P_CUTOFF] = FADER_RAW(80); P.trk[4].param[P_LEVEL] = FADER_RAW(70);
     P.trk[2].param[P_PAN] = P.trk[3].param[P_PAN] = 8192 + 2400; P.trk[4].param[P_PAN] = 8192 - 1600; P.trk[5].param[P_PAN] = 8192 - 3200;      /* hats right, ghosts and ride left, as a kit is heard */
@@ -166,14 +174,19 @@ static void engine_sound(int i, float *x, u32 n, u32 fs)
     render(x, n, 0);
 }
 
-void snd_make(int i, s16 *dst, u32 fs)
+u32 snd_work(int i, u32 fs)
+{
+    u32 b = snd_frames(i, fs) * (u32)snd_channels(i) * (u32)sizeof(float), d = 0, w = 0;
+    if (breaks(i)) for (int k = 0; k < 5; k++) { u32 f = snd_frames(drums[k], fs); d += even(f + 2 * SMP_GUARD) * (u32)sizeof(s16); if (f * sizeof(float) > w) w = f * (u32)sizeof(float); }
+    return b + d + w;
+}
+void snd_make(int i, s16 *dst, u32 fs, void *work)
 {
     u32 n = snd_frames(i, fs) * (u32)snd_channels(i);
-    float *x = malloc(n * sizeof(float));
+    float *x = (float *)work;
     seed = 12345u + 977u * (u32)i;
-    if (snd_channels(i) == 2) engine_sound(i, x, n / 2, fs); else drum(i, x, n, (float)fs);
+    if (snd_channels(i) == 2) engine_sound(i, x, n / 2, fs, (s16 *)(x + n)); else drum(i, x, n, (float)fs);
     float pk = 1e-9f; for (u32 s = 0; s < n; s++) { float a = x[s] < 0 ? -x[s] : x[s]; if (a > pk) pk = a; }
     float g = 0.891f / pk;                               /* -1 dB at the peak */
     for (u32 s = 0; s < n; s++) { float v = x[s] * g * 32767.0f; dst[s] = (s16)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
-    free(x);
 }

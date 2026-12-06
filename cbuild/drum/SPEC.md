@@ -4,7 +4,7 @@ A drum machine for the Zoom R8: eight tracks, each a sample player or an FM voic
 
 R8DRUM is an app (`R8APPS/DRUM.BIN`) started by the launcher firmware. It is built on the Forth core (`cbuild/forth`), so `RELOAD`, USB storage and the Forth prompt keep working. It never writes the flash.
 
-**Status of this document.** This is the design for version 1. Milestones 0 to 5 and the saving of milestone 6 are built (section 10). Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
+**Status of this document.** This is the design for version 1. Milestones 0 to 6 are built; section 10 says where each one stands. Values marked *(M1)* or *(M2)* are to be settled by a hardware test or a measurement in that milestone. Hardware facts follow the repository's labels: **hardware**, **firmware** or **inferred**.
 
 ## 1. Terms
 
@@ -394,16 +394,16 @@ DIN MIDI and analog clock, MIDI over anything but USB, per-track speed, more tha
 
 ## 10. Milestones
 
-| | Content | Accepted when |
-| --- | --- | --- |
-| M0 | The repository's own firmware and apps run on this unit | Done, 2026-12-03 |
-| M1 | This document; panel tests | Done, 2026-12-03, except pads struck while a status key is held |
-| M2 | First playable version: eight sample tracks, steps, pads, LEDs, **USB MIDI**; cycle benchmarks for FM and reverb | It plays in time on the R8 without underruns, notes and clock work over USB MIDI, and the voice count is fixed |
-| M3 | The complete sequencer | Section 3 works on the R8 |
-| M4 | FM and the complete voice strip | Section 2 works on the R8 |
-| M5 | Effects and routing | Section 4 works, and a PHONES-only track is absent from the line out |
-| M6 | Projects, sample browser, recording, songs | Section 6 works, and the card passes `fsck_msdos` after interrupted saves |
-| M7 | Optimisation, battery behaviour, user guide | One hour at full load with no underruns |
+| | Content | Accepted when | Where it stands |
+| --- | --- | --- | --- |
+| M0 | The repository's own firmware and apps run on this unit | They start and play on the R8 | Done, 2026-12-03 |
+| M1 | This document; panel tests | Held keys, pads and switches are measured | Done, 2026-12-03, except pads struck while a status key is held |
+| M2 | First playable version: eight sample tracks, steps, pads, LEDs, **USB MIDI**; cycle benchmarks for FM and reverb | It plays in time on the R8 without underruns, notes and clock work over USB MIDI, and the voice count is fixed | Accepted by the player, 2026-12-03 |
+| M3 | The complete sequencer | Section 3 works on the R8 | Runs on the R8 since 2026-12-04; not yet judged by the player |
+| M4 | FM and the complete voice strip | Section 2 works on the R8 | Runs on the R8 since 2026-12-04; not yet judged by the player |
+| M5 | Effects and routing | Section 4 works, and a PHONES-only track is absent from the line out | Runs on the R8 since 2026-12-04, worst case 73% CPU without underruns; not yet played |
+| M6 | Projects, sample browser, recording, songs | Section 6 works, and the card passes `fsck_msdos` after interrupted saves | Tested on the R8, 2026-12-06: browsing and previews, recording MAIN from the next bar and IN 1+2, IN 1, IN 2 at once and on a level, projects with their samples, songs, `fsck_msdos` after saving; interrupted saves in the simulator only; not yet played |
+| M7 | Optimisation, battery behaviour, user guide | One hour at full load with no underruns | Not started |
 
 ### Testing with an audio interface
 

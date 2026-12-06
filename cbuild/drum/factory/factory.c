@@ -13,6 +13,7 @@
 #include <dirent.h>
 #include "../kit.h"
 #include "../params.h"
+#include "../ui.h"
 #include "../project.h"
 #include "../fx.h"
 #include "../ui.h"                                     /* the key IDs */
@@ -360,7 +361,6 @@ static void wav(const char *path, const s16 *d, u32 n, int ch)
 }
 
 /* ---- the gestures: what to press for each action, said in words and as the controls to point at */
-static const char *const page_of[6] = { "SRC", "FLT", "AMP", "FX", "LFO", "" };
 static int fader_of(int engine, int id, int *page2)       /* which fader works a parameter on its page (ui.c's tables, the shared groups and the first source pages) */
 {
     static const s8 shared[32] = { 0, 1, 2, 3, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 0, 0, 1, 2, 0, 0, 0, 3, 0, 4 };
@@ -373,6 +373,22 @@ static int fader_of(int engine, int id, int *page2)       /* which fader works a
 }
 static const char *note_name(int p) { static char t[12]; static const char *const nm[12] = { "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B" }; if (p) snprintf(t, sizeof t, "%s %+d", nm[((p % 12) + 12) % 12], p); else snprintf(t, sizeof t, "C");    /* the name, and the pitch as the display shows it */
     return t; }
+/* Where a ride is done: the page (PG_ of params.h and ui.h; PG_EFF for an effect, -1 for the mixer), the fader 1-8, and for an effect which one
+   (0 chorus, 1 delay, 2 reverb, 3 compressor, as EFFECT's keys under the display) */
+static void ride_place(const piece_t *pc, const ev_t *e, int *pg, int *f, int *eff)
+{
+    *eff = -1;
+    if (e->trk < 0) {
+        static const u8 fxf[4][8] = { { FXH_RATE, FXH_DEPTH, FXH_FDBK, FXH_WIDTH, FXH_LOCUT, FX_N, FXH_REV, FXH_LEVEL }, { FXD_FDBK, FXD_WIDTH, FX_N, FX_N, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL },
+                                      { FXR_DEC, FXR_SIZE, FXR_PRE, FXR_MOD, FXR_LOCUT, FXR_HICUT, FX_N, FXR_LEVEL }, { FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_HPF, FX_N, FXC_MAKE, FXC_MIX } };
+        int g = fx_group(e->a); *eff = g == 2 ? 0 : g == 1 ? 1 : g == 0 ? 2 : 3; *f = 0; *pg = PG_EFF;
+        for (int i = 0; i < 8; i++) if (fxf[*eff][i] == e->a) *f = i + 1;
+        return;
+    }
+    if (e->a == P_LEVEL) { *pg = -1; *f = e->trk + 1; return; }
+    int two, g = group_of(e->a); *f = fader_of(pats[pc->first].trk[e->trk].engine, e->a, &two);
+    *pg = g == 0 ? (two ? PG_SRC2 : PG_SRC1) : g == 1 ? PG_FLT : g == 2 ? PG_AMP : g == 3 ? PG_FX : PG_LFO;
+}
 static char *gesture(char *d, size_t n, const piece_t *pc, const ev_t *e, char *keys, size_t kn)
 {
     char p[4]; keys[0] = 0; d[0] = 0;
@@ -389,17 +405,14 @@ static char *gesture(char *d, size_t n, const piece_t *pc, const ev_t *e, char *
     case A_FILL: snprintf(d, n, "Hold F1 (FILL) until bar %d.", e->until / 16 + 1); snprintf(keys, kn, "F1"); break;
     case A_THROW: { static const char *const w[3] = { "chorus (CHO)", "delay (DLY)", "reverb (REV)" };
         snprintf(d, n, "Hold EFFECT and pad %d, with the %s as the current effect; let go of the pad after it.", e->trk + 1, w[e->a]); snprintf(keys, kn, "EFFECT PAD%d", e->trk + 1); } break;
-    case A_RIDE: if (e->trk < 0) { int g = fx_group(e->a); static const char *const w[4] = { "REV", "DLY", "CHO", "CMP" }; int f = 0;
-            static const u8 fxf[4][8] = { { FXH_RATE, FXH_DEPTH, FXH_FDBK, FXH_WIDTH, FXH_LOCUT, FX_N, FXH_REV, FXH_LEVEL }, { FXD_FDBK, FXD_WIDTH, FX_N, FX_N, FXD_LOCUT, FXD_HICUT, FXD_REV, FXD_LEVEL },
-                                          { FXR_DEC, FXR_SIZE, FXR_PRE, FXR_MOD, FXR_LOCUT, FXR_HICUT, FX_N, FXR_LEVEL }, { FXC_THR, FXC_RATIO, FXC_ATK, FXC_REL, FXC_HPF, FX_N, FXC_MAKE, FXC_MIX } };
-            int row = g == 2 ? 0 : g == 1 ? 1 : g == 0 ? 2 : 3; for (int i = 0; i < 8; i++) if (fxf[row][i] == e->a) f = i + 1;
-            char a[16], b[16]; fx_text(a, e->a, e->b); fx_text(b, e->a, e->c);
-            snprintf(d, n, "EFFECT, then %s (a key under the display) twice for its sound: fader %d (%s) from %s to %s by bar %d.", w[g], f, fx_info(e->a)->name, a, b, e->until / 16 + 1); snprintf(keys, kn, "EFFECT SOFT%d FADER%d", g == 2 ? 1 : g == 1 ? 2 : g == 0 ? 3 : 4, f); }
-        else { const track_t *t = &pats[pc->first].trk[e->trk]; int two, f = fader_of(t->engine, e->a, &two), g = group_of(e->a); char a[16], b[16];
+    case A_RIDE: { int pg, f, eff; char a[16], b[16]; ride_place(pc, e, &pg, &f, &eff);
+        if (e->trk < 0) { static const char *const w[4] = { "CHO", "DLY", "REV", "CMP" }; fx_text(a, e->a, e->b); fx_text(b, e->a, e->c);
+            snprintf(d, n, "EFFECT, then %s (a key under the display)%s: fader %d (%s) from %s to %s by bar %d.", w[eff], eff < 3 ? " twice for its sound" : "", f, fx_info(e->a)->name, a, b, e->until / 16 + 1); snprintf(keys, kn, "EFFECT SOFT%d FADER%d", eff + 1, f); }
+        else { const track_t *t = &pats[pc->first].trk[e->trk]; static const char *const key[6] = { "SRC", "SRC twice", "FLT", "AMP", "FX", "FX twice" };
             param_text(a, t->engine, e->a, e->b); param_text(b, t->engine, e->a, e->c);
-            if (e->a == P_LEVEL) snprintf(d, n, "TRACK (the mixer): fader %d from %s to %s by bar %d.", e->trk + 1, a, b, e->until / 16 + 1);
-            else snprintf(d, n, "FUNC + pad %d, then %s%s (a key under the display): fader %d (%s) from %s to %s by bar %d.", e->trk + 1, page_of[g], two ? " twice" : "", f, param_info(t->engine, e->a)->name, a, b, e->until / 16 + 1);
-            snprintf(keys, kn, "FADER%d", e->a == P_LEVEL ? e->trk + 1 : f); }
+            if (e->a == P_LEVEL) snprintf(d, n, "TRACK (the mixer): fader %d from %s to %s by bar %d.", f, a, b, e->until / 16 + 1);
+            else snprintf(d, n, "FUNC + pad %d, then %s (a key under the display): fader %d (%s) from %s to %s by bar %d.", e->trk + 1, key[pg], f, param_info(t->engine, e->a)->name, a, b, e->until / 16 + 1);
+            snprintf(keys, kn, "FADER%d", f); } }
         break;
     case A_TEMPO: snprintf(d, n, "Hold TEMPO and turn the wheel to %d.%d BPM.", e->a / 10, e->a % 10); snprintf(keys, kn, "TEMPO WHEEL"); break;
     case A_HIT: if (e->trk == e->c && !e->a) snprintf(d, n, "Hit pad %d.", e->c + 1); else snprintf(d, n, "Pad %d (%s).", e->c + 1, note_name(e->a)); snprintf(keys, kn, "PAD%d", e->c + 1); break;
@@ -426,7 +439,7 @@ static void load_sounds(void)
     u32 words = KIT_WORDS; for (int i = 0; i < snd_count(); i++) words += (snd_frames(i, 44100) + 2 * SMP_GUARD) * (u32)snd_channels(i);
     mem = calloc(words, sizeof(s16)); u32 used = kit_make(mem, E.smp, 44100);
     for (int i = 0; i < snd_count(); i++) {
-        u32 ch = (u32)snd_channels(i), n = snd_frames(i, 44100); s16 *d = mem + used + SMP_GUARD * ch; snd_make(i, d, 44100);
+        u32 ch = (u32)snd_channels(i), n = snd_frames(i, 44100); s16 *d = mem + used + SMP_GUARD * ch; void *w = malloc(snd_work(i, 44100)); snd_make(i, d, 44100, w); free(w);
         sample_t *s = &E.smp[FIRST_SLOT + i]; s->data = d; s->frames = n; s->rate = 44100; s->ch = (u8)ch; used += (n + 2 * SMP_GUARD) * ch;
     }
 }
@@ -665,7 +678,16 @@ static void write_json(const char *path)
         for (int j = 0, first = 1; j < pc->nev; j++) {
             const ev_t *e = &pc->ev[j]; char d[400], k[80]; gesture(d, sizeof d, pc, e, k, sizeof k);
             fprintf(f, "%s    {\"at\": %d, \"bar\": %d, \"act\": \"%s\", \"until\": %d, \"track\": %d, \"a\": %d, \"b\": %d, \"c\": %d, \"mask\": %u, \"do\": ", first ? "" : ",\n", e->at, e->at / 16 + 1, act_name[e->act], e->until, e->trk, e->a, e->b, e->c, e->mask);
-            json_str(f, d); fprintf(f, ", \"hear\": "); json_str(f, e->hear); fprintf(f, ", \"keys\": "); json_str(f, k); fprintf(f, "}"); first = 0;
+            json_str(f, d); fprintf(f, ", \"hear\": "); json_str(f, e->hear); fprintf(f, ", \"keys\": "); json_str(f, k);
+            if (e->act == A_RIDE) {                       /* where, and what the display calls it */
+                int pg, fd, eff; char a[16], b[16]; const char *nm; ride_place(pc, e, &pg, &fd, &eff);
+                if (e->trk < 0) { fx_text(a, e->a, e->b); fx_text(b, e->a, e->c); nm = fx_info(e->a)->name; }
+                else { const track_t *t = &pats[pc->first].trk[e->trk]; param_text(a, t->engine, e->a, e->b); param_text(b, t->engine, e->a, e->c); nm = param_info(t->engine, e->a)->name; }
+                fprintf(f, ", \"page\": %d, \"fader\": %d, \"eff\": %d, \"name\": ", pg, fd, eff); json_str(f, nm); fprintf(f, ", \"from\": "); json_str(f, a); fprintf(f, ", \"to\": "); json_str(f, b);
+            }
+            if (e->act == A_KEYS && e->a >= 0) { fprintf(f, ", \"scale\": "); json_str(f, scales[e->a].name); }
+            if (e->act == A_HIT) { fprintf(f, ", \"note\": "); json_str(f, note_name(e->a)); }
+            fprintf(f, "}"); first = 0;
         }
         fprintf(f, "\n  ]}%s\n", i + 1 < npieces ? "," : "");
     }
@@ -707,7 +729,7 @@ static void build(const char *out)
     char path[512];
     /* the samples */
     for (int i = 0; i < snd_count(); i++) {
-        u32 n = snd_frames(i, 44100); int ch = snd_channels(i); s16 *d = malloc(n * (u32)ch * sizeof(s16)); snd_make(i, d, 44100);
+        u32 n = snd_frames(i, 44100); int ch = snd_channels(i); s16 *d = malloc(n * (u32)ch * sizeof(s16)); void *w = malloc(snd_work(i, 44100)); snd_make(i, d, 44100, w); free(w);
         snprintf(path, sizeof path, "%s/card/R8DRUM/SAMPLES/%s", out, snd_path(i)); wav(path, d, n, ch); free(d);
         snprintf(ST.smp[FIRST_SLOT + i], PJ_PATH, "%s", snd_path(i));
     }

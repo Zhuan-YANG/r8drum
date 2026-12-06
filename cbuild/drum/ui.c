@@ -1308,3 +1308,4 @@ void ui_init(engine_t *e, const char *const *n, pattern_t *patterns, int count, 
     sview = 0; sn = -1; ssel = 0; stried = -1; sdir[0] = 0; pv_slot = -1; sg = 0; srow = -1; scol = 0;
     for (int i = 0; i < 8; i++) { flash_seen[i] = e->trigs[i]; flash_t[i] = 0u - 1000u; }
 }
+void ui_where(ui_where_t *w) { w->page = (u8)pgsel; w->mix = (u8)(mix() ? mode_mix : 0); w->eff = (u8)eff; w->eff_sound = (u8)eff_snd; w->keys = (u8)keys; w->scale = (u8)scale; w->bank = (u8)bank; w->oct = (s8)oct; }

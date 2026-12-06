@@ -9,6 +9,7 @@ const char *snd_name(int i);                     /* as the factory files call it
 const char *snd_path(int i);                     /* below R8DRUM/SAMPLES: "FACTORY/DRUMS/BD DEEP.WAV" */
 u32 snd_frames(int i, u32 fs);                   /* its length */
 int snd_channels(int i);                         /* 1 or 2 */
-void snd_make(int i, s16 *dst, u32 fs);          /* snd_frames of them, the channels of a frame one after the other */
+u32 snd_work(int i, u32 fs);                     /* bytes of working memory snd_make needs for it */
+void snd_make(int i, s16 *dst, u32 fs, void *work);      /* snd_frames of them, the channels of a frame one after the other. Main loop only */
 int snd_find(const char *name);                  /* by name, case ignored; -1 */
 #endif
