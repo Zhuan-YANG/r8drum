@@ -1025,6 +1025,7 @@ static const char *const lboth[32] = {
 static const char *const lfx[FX_N] = { "PRE-DELAY", "SIZE", "DECAY", "HIGH CUT", "MODULATION", "LOW CUT", "REVERB LEVEL", "-", "FEEDBACK", "WIDTH", "LOW CUT", "HIGH CUT", "DELAY>REVERB", "DELAY LEVEL", "DELAY TIME", "MODE", "-",
     "CHORUS SPEED", "DEPTH", "WIDTH", "FEEDBACK", "LOW CUT", "CHORUS>REVERB", "CHORUS LEVEL", "-", "THRESHOLD DB", "RATIO", "ATTACK", "RELEASE", "-", "MAKE-UP DB", "DRY/WET", "KEY LOW CUT", "LISTENS TO", "-" };
 const char *ui_name(int engine, int id) { return id >= DM_PARAMS ? lfx[id - DM_PARAMS] : id < 16 ? lname[engine == ENG_FM][id] : lboth[id - 16]; }
+#ifdef DM_WEB                    /* only in the browser build (web/build.sh), never in DRUM.BIN */
 /* For a host that teaches how a sound is made (web/js/sound.js): a value as the display writes it, with no step held. id < DM_PARAMS: of
    track trk as heard; DM_PARAMS + k: the pattern's effect k; -1: the FM preset the track's list shows. */
 int ui_text(char *d, int trk, int id)
@@ -1035,6 +1036,7 @@ int ui_text(char *d, int trk, int id)
     return id >= DM_PARAMS ? fx_text(d, id - DM_PARAMS, E->pat->fx[id - DM_PARAMS]) : value_text(d, t, 0, id, 1);
 }
 void ui_sound(int trk) { if (trk >= 0) ui_forget(trk); wheel_end(); pickup(); }     /* a track's sound (or with -1 the effects) was set from outside */
+#endif
 static const char *short_name(int id)
 {
     static const char *const s[2][16] = {

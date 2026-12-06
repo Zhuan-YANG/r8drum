@@ -15,7 +15,7 @@ mkdir -p out/obj; rm -f out/obj/*.bc
 SRC="c/web.c c/stock.c $D/factory/sounds.c"
 for f in $(cat "$D/core.files"); do SRC="$SRC $D/$f"; done
 for f in $SRC; do                               # contract=off: a*b+c is rounded twice everywhere, so that every build sounds the same to the last bit
-    $CC --target=wasm32-unknown-unknown -std=c99 -O2 -Wall -Wextra -Wno-misleading-indentation -ffreestanding -nostdinc -ffp-contract=off -mbulk-memory -flto -I"$D" -Ic \
+    $CC --target=wasm32-unknown-unknown -std=c99 -O2 -Wall -Wextra -Wno-misleading-indentation -ffreestanding -nostdinc -ffp-contract=off -mbulk-memory -flto -DDM_WEB -I"$D" -Ic \
         -c "$f" -o "out/obj/$(basename "$f" .c).bc"
 done
 "$LD" $FLAVOR --no-entry --stack-first -z stack-size=262144 --lto-O2 -O2 --strip-all --import-undefined -o out/drum.wasm out/obj/*.bc
