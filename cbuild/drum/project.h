@@ -8,7 +8,7 @@
 
 /* ---- the card */
 enum { PJ_OK, PJ_NOCARD, PJ_NOFILE, PJ_EXISTS, PJ_FULL, PJ_IO, PJ_OTHER, PJ_BAD, PJ_FORMAT };      /* PJ_OTHER: the file has another project's number; PJ_FORMAT: made by a newer version */
-#define PJ_NAME 9                                       /* "P01"; up to 8 characters and a 0 */
+#define PJ_NAME 9                                       /* "INIT", "P01"; up to 8 characters and a 0 */
 int pio_ready(void);                                    /* 1: there is a card and no computer is using it */
 int pio_open(const char *name);                         /* look the project up on the card that is in the slot now */
 int pio_create(const char *name, u32 blocks);           /* make the file (and its folders), then as pio_open */
@@ -45,7 +45,7 @@ int  pj_last(char *name);                               /* the project opened la
 int  pj_open(const char *name, pj_state_t *st, void (*poll)(int percent));     /* load: patterns, checkpoints, state. Nothing may be playing */
 int  pj_create(const char *name, pj_state_t *st, void (*poll)(int percent));   /* a new project with what is in memory */
 void pj_moved(void);                                    /* a computer has had the card: look the file up again before writing */
-int  pj_next_name(char *name);                          /* the first free P01..P99 */
+int  pj_next_name(char *name);                          /* INIT if the card has none, else the first free P01..P99 */
 void pj_close(void);
 const char *pj_name(void);                              /* "" when no project is open */
 

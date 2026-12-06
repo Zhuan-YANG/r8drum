@@ -114,8 +114,10 @@ const char *pj_name(void) { return name; }
 static void set_name(const char *n) { int i = 0; for (; n[i] && i < PJ_NAME - 1; i++) name[i] = n[i]; name[i] = 0; }
 int pj_next_name(char *n)
 {
-    static char l[99][PJ_NAME]; int k = pio_list(l, 99);
+    static char l[99][PJ_NAME]; int k = pio_list(l, 99), init = 0;
     if (k < 0) return PJ_NOCARD;
+    for (int j = 0; j < k; j++) init |= l[j][0] == 'I' && l[j][1] == 'N' && l[j][2] == 'I' && l[j][3] == 'T' && !l[j][4];
+    if (!init) { n[0] = 'I'; n[1] = 'N'; n[2] = 'I'; n[3] = 'T'; n[4] = 0; return PJ_OK; }          /* a card's first project: the player's own place to start */
     for (int i = 1; i < 100; i++) {
         int used = 0; n[0] = 'P'; n[1] = (char)('0' + i / 10); n[2] = (char)('0' + i % 10); n[3] = 0;
         for (int j = 0; j < k; j++) used |= l[j][0] == n[0] && l[j][1] == n[1] && l[j][2] == n[2] && !l[j][3];

@@ -98,10 +98,10 @@ def t_pieces(c, p):
     p.click('STOP'); c.sleep(0.3); say = c.js('document.querySelector(".coach .say").textContent')
     check(f'a STOP that the score does not have: the guide waits for PLAY where the round of the pattern began ({say[:60]})', 'Stopped' in say and c.js('r8.coach.lesson.piece.wait') == 0)
     p.open(); c.until('r8.m.state.project', 5)
-    check('the next time, the page starts in the player\'s own project, not in FACTORY', c.js('r8.m.state.project') == 'P01', c.js('r8.m.state.project'))
+    check('the next time, the page starts in the player\'s own project, not in FACTORY', c.js('r8.m.state.project') == 'INIT', c.js('r8.m.state.project'))
     c.js('[...document.querySelectorAll(".lessons button")].find(b => b.textContent === "Demo 1").click()'); c.sleep(0.2); c.js('document.querySelector(".coach .factory").click()'); c.until('r8.m.state.project === "FACTORY"', 5)
-    c.js('document.querySelectorAll(".lessons button")[0].click()'); c.until('r8.m.state.project === "P01"', 5)
-    check('Open FACTORY opens it; the 15 second set goes back to P01 and its demo', c.js('r8.m.state.project') == 'P01' and p.info(MUTE) == 0 and p.info(PATTERN) == 0)
+    c.js('document.querySelectorAll(".lessons button")[0].click()'); c.until('r8.m.state.project === "INIT"', 5)
+    check('Open FACTORY opens it; the 15 second set goes back to INIT and its demo', c.js('r8.m.state.project') == 'INIT' and p.info(MUTE) == 0 and p.info(PATTERN) == 0)
 
 # Playing a piece by hand: each cue is marked done or missed, and the guide's time goes with PLAY and STOP. Fast, at 300 BPM
 BARS = '(r8.coach.lesson.piece.T / 4096)'

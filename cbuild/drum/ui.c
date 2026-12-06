@@ -272,7 +272,20 @@ void ui_progress(int percent) { busy_pct = percent; }
 static void hook(int p) { if (ui_progress_hook) ui_progress_hook(p); else ui_progress(p); }
 static const char *why(int r) { static const char *const t[9] = { "", "NO CARD, OR IN USE", "NOT ON THE CARD", "EXISTS ALREADY", "THE CARD IS FULL", "CARD ERROR", "ANOTHER PROJECT", "NOT A PROJECT", "FROM A NEWER VERSION" }; return t[r < 0 || r > 8 ? PJ_IO : r]; }
 static int tell(int r, u32 ms) { busy_pct = -1; if (r) ui_message(why(r), ms); return !r; }
-static void look(void) { pn = pj_status() == PJ_NONE || pio_ready() ? pio_list(plist, 99) : 0; if (pn < 0) pn = 0; psel = 0; for (int i = 0; i < pn; i++) { int k = 0; const char *n = pj_name(); while (plist[i][k] && plist[i][k] == n[k]) k++; if (!plist[i][k] && !n[k]) psel = i; } pj_moved(); }
+static int rank(const char *a)                           /* FACTORY, INIT, then the others by name */
+{
+    static const char *const first[2] = { "FACTORY", "INIT" };
+    for (int f = 0; f < 2; f++) { int k = 0; while (a[k] && a[k] == first[f][k]) k++; if (!a[k] && !first[f][k]) return f; }
+    return 2;
+}
+static int before(const char *a, const char *b) { int x = rank(a), y = rank(b), k = 0; if (x != y) return x < y; while (a[k] && a[k] == b[k]) k++; return (u8)a[k] < (u8)b[k]; }
+static void look(void)
+{
+    pn = pj_status() == PJ_NONE || pio_ready() ? pio_list(plist, 99) : 0; if (pn < 0) pn = 0; psel = 0;
+    for (int i = 1; i < pn; i++) for (int j = i; j > 0 && before(plist[j], plist[j - 1]); j--) for (int c = 0; c < PJ_NAME; c++) { char x = plist[j][c]; plist[j][c] = plist[j - 1][c]; plist[j - 1][c] = x; }
+    for (int i = 0; i < pn; i++) { int k = 0; const char *n = pj_name(); while (plist[i][k] && plist[i][k] == n[k]) k++; if (!plist[i][k] && !n[k]) psel = i; }
+    pj_moved();
+}
 int ui_load(const char *name, u32 ms)
 {
     char t[32];
@@ -820,7 +833,8 @@ void ui_key(int id, int down, u32 ms)
         else { for (int i = 0; i < DM_PARAMS; i++) st->lock[i] = LOCK_NONE; ui_message("LOCKS REMOVED", ms); }
         } else if (pgsel == PG_SET && !mix()) quantize(ms);
         break;
-    case KEY_ENTER: if (step_key >= 0) step_edit = 1; side_page(PG_STEP); break;
+    case KEY_ENTER: if (pgsel == PG_PROJ && !mix() && step_key < 0) { project_key(0, ms); break; }         /* on the list of projects it loads, as on the stock R8 */
+        if (step_key >= 0) step_edit = 1; side_page(PG_STEP); break;
     case KEY_PAN: if (step_key < 0) mixer(2); break;
     case KEY_TOOL: side_page(PG_SET); break;
     case KEY_PROJECT: if (step_key < 0) { side_page(PG_PROJ); if (pgsel == PG_PROJ) look(); } break;
@@ -830,11 +844,19 @@ void ui_key(int id, int down, u32 ms)
     case KEY_SOFT1 + 3: set_page(PG_FX, PG_LFO); break;
     }
 }
+static int solo_t = -1; static u32 solo_was;            /* the track soloed, and the mutes from before */
+static void solo(int t)                                  /* FUNC + REPEAT/STOP + pad: only that track; again: the mutes from before */
+{
+    u32 only = 0xFFu & ~(1u << t); int ours = solo_t >= 0 && E->mute == (0xFFu & ~(1u << solo_t));
+    if (E->mute == only) { E->mute = ours ? solo_was : 0; solo_t = -1; return; }
+    if (!ours) solo_was = E->mute;                       /* moving the solo to another track keeps them */
+    E->mute = only; solo_t = t;
+}
 void ui_pad(int pad, int vel, u32 ms)                    /* the engine has had the strike already (ctl_pads) */
 {
     if (pad < 0 || pad > 7 || !vel) return;
     trk_used = 1;
-    if (ui_held(KEY_REPEAT)) E->mute ^= 1u << pad;
+    if (ui_held(KEY_REPEAT)) { if (ui_held(KEY_MASTER)) solo(pad); else E->mute ^= 1u << pad; }
     else if (ui_held(KEY_RHYTHM)) { trk_used = 1; if (ui_held(KEY_TRACK)) select_source(8 * bank + pad, ms); else select_pattern(8 * bank + pad, ms); }
     else if (ui_held(KEY_MASTER)) select_track(pad);
     else if (ui_held(KEY_EFFECT)) eff_used = 2;          /* thrown into the effect (ctl_pads) */

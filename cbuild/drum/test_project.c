@@ -43,8 +43,8 @@ int main(void)
     pattern_clear(&blank); kit_tracks(&blank); boot();
     edit(0); run(10000); CHECK("no project: nothing is written, and the display says so", nf == 0 && pj_status() == PJ_NONE && pj_last(n) == PJ_NOFILE);
     for (int i = 0; i < 20; i++) edit(3); pj_checkpoint(3); edit(3); S.mute = 5; memcpy(Q, P, sizeof P);
-    CHECK("a first project gets the name P01", pj_next_name(n) == PJ_OK && !strcmp(n, "P01") && pj_create(n, &S, 0) == PJ_OK && pj_status() == PJ_DIRTY); run(3000); CHECK("and then holds what was in memory", pj_status() == PJ_SAVED);
-    boot(); CHECK("after a restart it is found and loaded", pj_last(n) == PJ_OK && !strcmp(n, "P01") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, Q, sizeof P) && !same(&C[3], &blank) && S.mute == 5 && S.bpm10 == 1280); run(9000);
+    CHECK("a first project gets the name INIT", pj_next_name(n) == PJ_OK && !strcmp(n, "INIT") && pj_create(n, &S, 0) == PJ_OK && pj_status() == PJ_DIRTY); run(3000); CHECK("and then holds what was in memory", pj_status() == PJ_SAVED);
+    boot(); CHECK("after a restart it is found and loaded", pj_last(n) == PJ_OK && !strcmp(n, "INIT") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, Q, sizeof P) && !same(&C[3], &blank) && S.mute == 5 && S.bpm10 == 1280); run(9000);
 
     S.cur = 7; long w0 = writes; run(500); edit(7); run(600); long w1 = writes; run(2500); CHECK("a change is saved a second or two after the last one", writes > w0 && pj_status() == PJ_SAVED && w1 < writes); Q[7] = P[7];
     w0 = writes; run(20000); CHECK("nothing is written while nothing changes", writes == w0 || writes < w0 + (int)((sizeof S + 511) / 512) + 6);          /* the state, opened anew: its blocks and a header */
@@ -87,16 +87,16 @@ int main(void)
     }
 
     /* ---- several projects */
-    memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); edit(1); S.cur = 1; run(700); /* a save is under way */ pj_next_name(n); ok = !strcmp(n, "P02") && pj_create(n, &S, 0) == PJ_OK; edit(1); memcpy(D, P, sizeof P); pj_flush(S.cur, &S, clk); boot(); CHECK("saved under a new name, that one is opened next time", ok && pj_last(n) == PJ_OK && !strcmp(n, "P02") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, D, sizeof P));
-    run(6000); CHECK("the old one is as it was, and can be opened again", pj_open("P01", &S, 0) == PJ_OK && !memcmp(P, Q, sizeof(pattern_t)) && same(&P[2], &Q[2])); run(6000); edit(0); run(3000); memcpy(Q, P, sizeof P); boot(); CHECK("and is then the last one", pj_last(n) == PJ_OK && !strcmp(n, "P01"));
-    pj_open(n, &S, 0); run(6000); CHECK("a project that does not exist leaves the open one alone", pj_open("NIX", &S, 0) == PJ_NOFILE && !strcmp(pj_name(), "P01")); S.cur = 0; edit(0); Q[0] = P[0]; run(4000); ok = pj_status() == PJ_SAVED; boot(); pj_open("P01", &S, 0); CHECK("which goes on being saved", ok && same(&P[0], &Q[0]));
+    memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); edit(1); S.cur = 1; run(700); /* a save is under way */ pj_next_name(n); ok = !strcmp(n, "P01") && pj_create(n, &S, 0) == PJ_OK; edit(1); memcpy(D, P, sizeof P); pj_flush(S.cur, &S, clk); boot(); CHECK("saved under a new name, that one is opened next time", ok && pj_last(n) == PJ_OK && !strcmp(n, "P01") && pj_open(n, &S, 0) == PJ_OK && !memcmp(P, D, sizeof P));
+    run(6000); CHECK("the old one is as it was, and can be opened again", pj_open("INIT", &S, 0) == PJ_OK && !memcmp(P, Q, sizeof(pattern_t)) && same(&P[2], &Q[2])); run(6000); edit(0); run(3000); memcpy(Q, P, sizeof P); boot(); CHECK("and is then the last one", pj_last(n) == PJ_OK && !strcmp(n, "INIT"));
+    pj_open(n, &S, 0); run(6000); CHECK("a project that does not exist leaves the open one alone", pj_open("NIX", &S, 0) == PJ_NOFILE && !strcmp(pj_name(), "INIT")); S.cur = 0; edit(0); Q[0] = P[0]; run(4000); ok = pj_status() == PJ_SAVED; boot(); pj_open("INIT", &S, 0); CHECK("which goes on being saved", ok && same(&P[0], &Q[0]));
 
     /* ---- the state has grown since: a file from before the MIDI map */
-    { pj_flush(S.cur, &S, clk); run(2000); memset(S.map, 0x55, sizeof S.map); S.bpm10 = 1234; pj_flush(S.cur, &S, clk); run(6000); boot(); pj_open("P01", &S, 0); ok = S.bpm10 == 1234; for (u32 i = 0; i < sizeof S.map; i++) ok &= ((u8 *)S.map)[i] == 0x55; CHECK("the MIDI map is kept with the project", ok);
+    { pj_flush(S.cur, &S, clk); run(2000); memset(S.map, 0x55, sizeof S.map); S.bpm10 = 1234; pj_flush(S.cur, &S, clk); run(6000); boot(); pj_open("INIT", &S, 0); ok = S.bpm10 == 1234; for (u32 i = 0; i < sizeof S.map; i++) ok &= ((u8 *)S.map)[i] == 0x55; CHECK("the MIDI map is kept with the project", ok);
       u32 old = (u32)offsetof(pj_state_t, map); int cut_ = 0; run(6000);
       for (int s = 0; s < 2; s++) { u8 *h = F[0].b + (128 + 16384 * s) * 512; if (((u32 *)h)[6] == sizeof S) { shorten(h, h + 512, old); cut_++; } }
-      boot(); ok = pj_open("P01", &S, 0) == PJ_OK && S.bpm10 == 1234 && !strcmp(pj_name(), "P01"); for (u32 i = 0; i < sizeof S.map; i++) ok &= !((u8 *)S.map)[i]; CHECK("a state from an older version is read, and what it did not have is 0", ok && cut_ == 2);
-      run(9000); boot(); ok = pj_open("P01", &S, 0) == PJ_OK && S.bpm10 == 1234; CHECK("and is then written in the new length", ok); run(6000); Q[0] = P[0]; }
+      boot(); ok = pj_open("INIT", &S, 0) == PJ_OK && S.bpm10 == 1234 && !strcmp(pj_name(), "INIT"); for (u32 i = 0; i < sizeof S.map; i++) ok &= !((u8 *)S.map)[i]; CHECK("a state from an older version is read, and what it did not have is 0", ok && cut_ == 2);
+      run(9000); boot(); ok = pj_open("INIT", &S, 0) == PJ_OK && S.bpm10 == 1234; CHECK("and is then written in the new length", ok); run(6000); Q[0] = P[0]; }
 
     /* ---- card out, another card, a computer */
     S.cur = 0; run(6000); present = 0; edit(0); Q[0] = P[0]; run(8000); ok = pj_status() != PJ_SAVED; present = 1; run(8000); CHECK("the card was out for a while: saved when it is back", ok && pj_status() == PJ_SAVED);
@@ -105,7 +105,7 @@ int main(void)
     host = 1; edit(0); run(5000); ok = strays == 0; host = 0; { file_t g = F[0]; F[0].name[0] = 'X'; pj_moved(); w0 = writes; run(12000); CHECK("a file that the computer took away is not written to", ok && writes == w0 && pj_status() == PJ_ERROR); F[0] = g; run(8000); }
 
     /* ---- power cuts: whatever is being written, every pattern afterwards is whole, and no older than its last confirmed save */
-    static pattern_t conf[64], cconf[64]; static pattern_t ver[64][6], cver[4][6]; static int nv[64], ncv[4]; long cuts = 0, lost = 0; ok = 1; boot(); pj_open("P01", &S, 0); run(8000); memcpy(conf, P, sizeof P); memcpy(cconf, C, sizeof C);
+    static pattern_t conf[64], cconf[64]; static pattern_t ver[64][6], cver[4][6]; static int nv[64], ncv[4]; long cuts = 0, lost = 0; ok = 1; boot(); pj_open("INIT", &S, 0); run(8000); memcpy(conf, P, sizeof P); memcpy(cconf, C, sizeof C);
     for (int round = 0; round < 1500 && ok; round++) {
         for (int i = 0; i < 64; i++) nv[i] = 0; for (int i = 0; i < 4; i++) ncv[i] = 0;
         cut = writes + (long)(rnd() % 500); int steps = 1 + (int)(rnd() % 4);
@@ -116,13 +116,13 @@ int main(void)
         }
         if (rnd() % 3 == 0) pj_flush(S.cur, &S, clk); program();
         cuts += dead; int was_dead = dead; if (!was_dead) { run(9000); program(); was_dead = dead; cuts += dead; } if (!was_dead && pj_status() == PJ_SAVED) { memcpy(conf, P, sizeof conf); memcpy(cconf, C, sizeof cconf); }
-        boot(); if (pj_last(n) != PJ_OK || pj_open("P01", &S, 0) != PJ_OK) { ok = 0; printf("  round %d: the project is gone\n", round); break; }
+        boot(); if (pj_last(n) != PJ_OK || pj_open("INIT", &S, 0) != PJ_OK) { ok = 0; printf("  round %d: the project is gone\n", round); break; }
         for (int i = 0; i < 64 && ok; i++) { int f = same(&P[i], &conf[i]); lost += f && nv[i]; for (int k = 0; k < nv[i]; k++) f |= same(&P[i], &ver[i][k]); if (!f) { ok = 0; printf("  round %d: pattern %d is neither the saved one nor a newer one\n", round, i); } }
         for (int i = 0; i < 4 && ok; i++) { int f = same(&C[i], &cconf[i]); for (int k = 0; k < ncv[i]; k++) f |= same(&C[i], &cver[i][k]); if (!f) { ok = 0; printf("  round %d: checkpoint %d is wrong\n", round, i); } }
         memcpy(conf, P, sizeof P); memcpy(cconf, C, sizeof C); cut = -1;
     }
     printf("  %ld power cuts, %ld times the last change was lost\n", cuts, lost); CHECK("power cuts at any block: patterns and checkpoints are always whole, the last confirmed save or newer", ok && cuts > 300 && strays == 0);
     /* a cut while a project is being made */
-    ok = 1; for (int i = 0; i < 60; i++) { boot(); pj_open("P01", &S, 0); memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); while (nf > 2) free(F[--nf].b); cut = writes + i % 12; pj_next_name(n); pj_create(n, &S, 0); program(); boot(); ok &= pj_last(n) == PJ_OK && pj_open(n, &S, 0) == PJ_OK && (!strcmp(n, "P01") || !strcmp(n, "P03")); if (!strcmp(n, "P01")) ok &= !memcmp(P, Q, sizeof P); } CHECK("a cut while a project is being made leaves the others, and no half one", ok);
+    ok = 1; for (int i = 0; i < 60; i++) { boot(); pj_open("INIT", &S, 0); memcpy(Q, P, sizeof P); pj_flush(S.cur, &S, clk); while (nf > 2) free(F[--nf].b); cut = writes + i % 12; pj_next_name(n); pj_create(n, &S, 0); program(); boot(); ok &= pj_last(n) == PJ_OK && pj_open(n, &S, 0) == PJ_OK && (!strcmp(n, "INIT") || !strcmp(n, "P02")); if (!strcmp(n, "INIT")) ok &= !memcmp(P, Q, sizeof P); } CHECK("a cut while a project is being made leaves the others, and no half one", ok);
     printf("FAILURES: %d\n", fails); return fails != 0;
 }

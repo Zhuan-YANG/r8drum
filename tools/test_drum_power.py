@@ -47,12 +47,12 @@ m = power_on(image, first)
 for k in ('r0', 'r1', 'r2'): print('  ' + k + '  ' + getattr(m, k))
 print('   audio began after %.2f s; %d blocks written' % (m.started, m.C.blocks_written))
 check('started on a card without a project: the star says that nothing is safe, and nothing is written', m.r0 == 'A1*|T1 KICK|128.0' and m.quiet)
-check('PROJECT, SAVE: the first project', m.r1 == 'A1*|PROJECT|MEMORY' and m.r2 == 'SAVED AS P01'); check('the power switch turns the R8 off', m.off); check('no card protocol errors', not m.C.errors)
+check('PROJECT, SAVE: the first project', m.r1 == 'A1*|PROJECT|MEMORY' and m.r2 == 'SAVED AS INIT'); check('the power switch turns the R8 off', m.off); check('no card protocol errors', not m.C.errors)
 def second(m):
     while not m.u32('au_running'): yield
     m.started = m.now(); yield from m.wait(0.08); m.r0 = m.rows(); m.pat = m.sim.read(PAT, 62408); raise Stop
 n = power_on(m.C.image, second); print('  r0  ' + n.r0); print('   audio began after %.2f s' % n.started)
-check('on again: the project opens by itself, with the last step from just before the power went', n.pat == m.pat and m.pat.count(0) < len(m.pat)); check('and the display says which one', n.r0 == 'PROJECT P01'); check('no card protocol errors', not n.C.errors)
+check('on again: the project opens by itself, with the last step from just before the power went', n.pat == m.pat and m.pat.count(0) < len(m.pat)); check('and the display says which one', n.r0 == 'PROJECT INIT'); check('no card protocol errors', not n.C.errors)
 with tempfile.TemporaryDirectory() as td:
     p = os.path.join(td, 'part.img')
     with open(p, 'wb') as f:

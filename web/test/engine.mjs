@@ -28,18 +28,18 @@ let ms = 1000; const step = (m, n) => { for (let i = 0; i < n; i++) { ms += 1; m
 press(y, 0x04); press(y, 0x24); step(y, 3000);              // PROJECT, SAVE
 press(y, 0x04); const before = y.web_trig(0, 2); press(y, 0x11); step(y, 9000);           // a step more: saved by itself
 disk.flush(); const name = [...disk.files.keys()][0];
-check(`PROJECT, SAVE makes ${name}, ${saved.size} pieces changed`, name === 'P01' && saved.size > 0 && y.web_info && new Int32Array(y.memory.buffer, y.web_info(), 9)[5] === 1);
+check(`PROJECT, SAVE makes ${name}, ${saved.size} pieces changed`, name === 'INIT' && saved.size > 0 && y.web_info && new Int32Array(y.memory.buffer, y.web_info(), 9)[5] === 1);
 const again = new Disk(); for (const [n, blocks, i, d] of saved.values()) (again.files.get(n) || again.add(n, blocks)).pieces.set(i, d);
 const z = machine(again); check('a fresh machine opens the project that was used last, with the step in it', z.web_open_last(5) === 1 && z.web_trig(0, 2) === (before ? 0 : 1));
-const file = disk.get('P01'), other = new Disk(); other.put('P01', file); const q = machine(other);
+const file = disk.get('INIT'), other = new Disk(); other.put('INIT', file); const q = machine(other);
 check(`the file (${file.length} bytes) starts as on the R8's card and can be brought back whole`, String.fromCharCode(...file.slice(0, 4)) === 'R8DP' && q.web_open_last(5) === 1 && q.web_trig(0, 2) === (before ? 0 : 1));
 // the page puts a sound on a track: the steps stay, the undo key brings the old sound back; and it opens a project by its name
 {
   const d = new Disk(), m = machine(d); m.web_new_project(0); const trig = [0, 8, 16].map(k => m.web_trig(1, k)).join(), old = m.web_param(1, 0), lev = m.web_param(1, 28); m.web_put(1, 1, 9, 10);
   check('a sound is put on a track: FM, the same steps, the same level', m.web_algo(1) >= 0 && [0, 8, 16].map(k => m.web_trig(1, k)).join() === trig && m.web_param(1, 28) === lev);
   m.web_key(0x07, 1, 20); m.web_key(0x0B, 1, 21); m.web_key(0x0B, 0, 22); m.web_key(0x07, 0, 23); check('PATTERN + F2 takes it back', m.web_algo(1) === -1 && m.web_param(1, 0) === old);
-  m.web_put(1, 0, 7, 30); check('and a sample', m.web_algo(1) === -1 && m.web_param(1, 0) !== old); m.web_off(40); d.flush(); const whole = d.get('P01'); d.put('P02', whole); m.web_put(1, 1, 3, 50); const name = n => new Uint8Array(m.memory.buffer, m.web_name(), 9).set([...n.padEnd(9, '\0')].map(c => c.charCodeAt(0)));
-  name('P02'); check('another project is opened, and the one before it was saved', m.web_open(60) === 1 && m.web_algo(1) === -1); name('P01'); check('with its last change', m.web_open(70) === 1 && m.web_algo(1) >= 0); name('P55'); check('one that is not there is refused', m.web_open(80) === 0);
+  m.web_put(1, 0, 7, 30); check('and a sample', m.web_algo(1) === -1 && m.web_param(1, 0) !== old); m.web_off(40); d.flush(); const whole = d.get('INIT'); d.put('P02', whole); m.web_put(1, 1, 3, 50); const name = n => new Uint8Array(m.memory.buffer, m.web_name(), 9).set([...n.padEnd(9, '\0')].map(c => c.charCodeAt(0)));
+  name('P02'); check('another project is opened, and the one before it was saved', m.web_open(60) === 1 && m.web_algo(1) === -1); name('INIT'); check('with its last change', m.web_open(70) === 1 && m.web_algo(1) >= 0); name('P55'); check('one that is not there is refused', m.web_open(80) === 0);
 }
 // the first visit to the page: a project is made at power-on, and what is in memory must stay there
 const fresh = new Disk(), f = machine(fresh); check('at the first start a project is made and the demo still plays', f.web_open_last(0) === 0 && f.web_new_project(0) === 1);
