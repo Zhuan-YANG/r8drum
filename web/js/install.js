@@ -39,7 +39,9 @@ export class Install {
   constructor(el) { this.el = el; this.made = null; this.got = { }; this.load(); onLang(() => this.draw()); }
   async load() {                                            // what this copy of the site brings along
     const get = async (n, json) => { try { const r = await fetch(new URL(n, FILES)); return r.ok ? json ? r.json() : new Uint8Array(await r.arrayBuffer()) : null; } catch { return null; } };
-    [this.patch, this.drum, this.chooser] = await Promise.all([get('launcher.json', true), get('DRUM.BIN'), get('APP.BIN')]); this.ready = true; this.draw();
+    [this.patch, this.drum, this.chooser] = await Promise.all([get('launcher.json', true), get('DRUM.BIN'), get('APP.BIN')]);
+    this.sum = this.drum && crypto.subtle ? hex(await crypto.subtle.digest('SHA-256', this.drum)) : '';     // which firmware this is: the same sum as on the R8 it was tried on
+    this.ready = true; this.draw();
     this.has = (await fetch(new URL('card.txt', PIECES), { method: 'HEAD' }).catch(() => null))?.ok; this.draw();
   }
   pieces() { return this.factory ??= factory(); }         // fetched when the files are made, about 3 MB
@@ -82,7 +84,7 @@ export class Install {
         ${this.has ? `<li>${t(`示范曲目在项目 FACTORY 里：音乐停着时按 ${k('PROJECT')}，用转轮选 FACTORY，按 ${k('ENTER')}（或屏幕下的 LOAD）。`, `The demo pieces are in the project FACTORY: with the music stopped, press ${k('PROJECT')}, choose FACTORY with the wheel and press ${k('ENTER')} (or LOAD under the display).`)}</li>` : ''}</ol>
 
       <h2><span>6</span>${t('更新 R8DRUM', 'Update R8DRUM')}</h2>
-      <p>${t('不用再刷固件。只要把卡上的 <code>R8APPS/DRUM.BIN</code> 换成新的。', 'No flashing. Replace <code>R8APPS/DRUM.BIN</code> on the card with the new one.')} ${this.drum ? `<button type="button" class="drum">${t('下载 DRUM.BIN', 'Download DRUM.BIN')}</button>` : ''}</p>
+      <p>${t('不用再刷固件。只要把卡上的 <code>R8APPS/DRUM.BIN</code> 换成新的。', 'No flashing. Replace <code>R8APPS/DRUM.BIN</code> on the card with the new one.')} ${this.drum ? `<button type="button" class="drum">${t('下载 DRUM.BIN', 'Download DRUM.BIN')}</button>` : ''}${this.sum ? `<br><span class="sum">SHA-256 <code>${this.sum}</code></span>` : ''}</p>
       ${this.has ? `<p>${t('<b>示范曲目：</b>卡上没有 FACTORY（比如是以前装的），或者想把它恢复成出厂的样子，就只放 <code>R8DRUM</code> 这一部分。它会覆盖 FACTORY 和 <code>SAMPLES/FACTORY</code>：你在 FACTORY 里的改动会没有，你自己的项目和采样不受影响。', '<b>The demo pieces:</b> if the card has no FACTORY (it was set up before), or to get it back as it was made, put only the <code>R8DRUM</code> part on it. It replaces FACTORY and <code>SAMPLES/FACTORY</code>: changes you made in FACTORY are lost, your own projects and samples are not touched.')}
         <button type="button" class="pieces">${t('下载示范曲目（zip）', 'Download the demo pieces (zip)')}</button>${fsa ? `<button type="button" class="pieces-card">${t('写进 SD 卡…', 'Write them to the SD card…')}</button>` : ''}</p><ol class="checks more" role="status"></ol>` : ''}
 

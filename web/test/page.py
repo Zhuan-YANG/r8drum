@@ -237,6 +237,8 @@ def t_install(c, p):
     files = c.js('r8.install.files().then(f => Promise.all(f.map(async ([n, d]) => [n, [...new Uint8Array(await crypto.subtle.digest("SHA-256", d))].map(x => x.toString(16).padStart(2, "0")).join("")])))')
     names = [n for n, _ in files]; factory = dict(files[3:])
     check(f'the files: the three, then FACTORY and its {len(factory) - 1} samples, byte for byte as the factory build puts them on a card', names[:3] == ['R8SYS.BIN', 'APP.BIN', 'R8APPS/DRUM.BIN'] and factory == disk and files[0][1] == want, sorted(set(disk) ^ set(factory))[:4])
+    shown = c.js('document.querySelector("#install .sum code")?.textContent'); built = hashlib.sha256(open(os.path.join(root, 'cbuild', 'drum', 'out', 'DRUM.BIN'), 'rb').read()).hexdigest()
+    check(f'the page shows the SHA-256 of the DRUM.BIN it offers, the one built ({(shown or "")[:12]})', shown == files[2][1] == built, [shown, files[2][1], built])
     z = zipfile.ZipFile(io.BytesIO(base64.b64decode(c.js('r8.install.bundle().then(b => { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); })'))))
     check(f'the zip holds them all, whole ({len(z.namelist())} files)', z.namelist() == names and z.testzip() is None and hashlib.sha256(z.read('R8SYS.BIN')).hexdigest() == want)
     r = c.js('(async () => { window.card = { ZOOM_R8: {} }; const r = await r8.install.write(fake(card), await r8.install.files()); return [r.ok, Object.keys(card).sort().join(), Object.keys(card.R8APPS).join(), card["R8SYS.BIN"].length, Object.keys(card.R8DRUM).sort().join(), card.R8DRUM.PROJECTS["FACTORY.R8D"].length, r.lines.length]; })()')
