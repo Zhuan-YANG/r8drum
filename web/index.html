@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R8DRUM</title>
+<meta name="description" content="R8DRUM, a drum machine for the Zoom R8, playable in the browser: the real program, its display and its sounds.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b1c1e'/%3E%3Crect x='3' y='4' width='10' height='8' fill='%23ffb30a'/%3E%3Cpath d='M5 6h2v4H5zM9 6h2v2H9z' fill='%233b2200'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header>
+  <a class="mark" href="#play">R8DRUM</a>
+  <nav id="tabs">
+    <a href="#play" data-zh="演奏" data-en="Play"></a>
+    <a href="#sounds" data-zh="声音" data-en="Sounds"></a>
+    <a href="#midi">MIDI</a>
+    <a href="#install" data-zh="安装" data-en="Install"></a>
+  </nav>
+  <!-- R8DRUM's own repository: put its address in href; the link stays hidden while it is empty -->
+  <p class="credit"><span data-zh="基于 " data-en="Built on "></span><a href="https://github.com/aturley/zoom-r8-hardware-and-firmware" title="zoom-r8-hardware-and-firmware">Andrew Turley</a><span data-zh=" 的工作" data-en="’s work"></span><a id="source" href="" hidden>GitHub</a></p>
+  <button id="lang" type="button" aria-label="中文 / English"></button>
+</header>
+
+<main id="play" class="page">
+  <section id="stage">
+    <canvas id="panel" tabindex="0" aria-label="Zoom R8"></canvas>
+    <div id="tip" hidden></div>
+    <div id="atl" class="at" hidden></div><div id="atr" class="at" hidden></div>
+    <table id="legend" hidden>
+      <tr><td></td><th data-zh="左手" data-en="Left hand"></th><th data-zh="右手" data-en="Right hand"></th></tr>
+      <tr><th data-zh="移动" data-en="Move"></th><td><kbd data-zh="左摇杆" data-en="Left stick"></kbd><kbd>W A S D</kbd></td><td><kbd data-zh="右摇杆" data-en="Right stick"></kbd><kbd>I J K L</kbd></td></tr>
+      <tr><th data-zh="按下一根手指" data-en="Finger down"></th><td><kbd>LT</kbd><kbd>E</kbd></td><td><kbd>RT</kbd><kbd>U</kbd></td></tr>
+      <tr><th data-zh="抬起最后一根" data-en="Last one up"></th><td><kbd>LB</kbd><kbd>Q</kbd></td><td><kbd>RB</kbd><kbd>O</kbd></td></tr>
+      <tr><th data-zh="全部抬起" data-en="All up"></th><td colspan="2" data-zh="按住抬起键" data-en="Hold the same key"></td></tr>
+      <tr><th data-zh="甩手" data-en="Shake"></th><td><kbd>L3</kbd><kbd>R</kbd></td><td><kbd>R3</kbd><kbd>Y</kbd></td></tr>
+      <tr><th></th><td colspan="2" data-zh="按住：有音乐就跟着拍子甩" data-en="Held: on every beat while it plays"></td></tr>
+    </table>
+    <div id="fault" hidden></div>
+    <details id="arrange">
+      <summary data-zh="布置桌面" data-en="Arrange the desk"></summary>
+      <div id="sets"></div>
+      <div id="table"></div>
+      <div id="things"></div>
+      <p data-zh="摆件可以用鼠标拖着走。" data-en="Drag the things with the mouse."></p>
+    </details>
+  </section>
+  <section id="dock">
+    <div class="screen"><canvas id="lcd" width="396" height="204" aria-hidden="true"></canvas></div>
+    <div class="coach" id="coach"></div>
+    <div class="desk" id="desk">
+      <div class="row">
+        <span class="label" data-zh="监听" data-en="Listen to"></span>
+        <span class="seg" id="out"><button type="button" value="main" data-zh="线路输出" data-en="Line out"></button><button type="button" value="phones" data-zh="耳机" data-en="Phones"></button></span>
+      </div>
+      <label class="row"><span class="label" data-zh="音量" data-en="Volume"></span><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+      <label class="row"><span class="label" data-zh="橡皮手" data-en="Hands"></span><select id="look"><option value=""></option></select></label>
+      <div class="row" id="nailrow" hidden><span class="label" data-zh="指甲" data-en="Nails"></span><span id="nails"></span><small id="gloved" data-zh="这双手没有指甲" data-en="none on these hands" hidden></small></div>
+      <label class="row check"><input type="checkbox" id="tape" checked><span data-zh="功能标签" data-en="Labels for R8DRUM"></span></label>
+      <label class="row check"><input type="checkbox" id="letters"><span data-zh="电脑键盘对应的键" data-en="Computer keys"></span></label>
+      <label class="row check"><input type="checkbox" id="hold"><span data-zh="点一下就锁住按键" data-en="A click locks a key down"></span></label>
+      <button type="button" id="projects" data-zh="项目文件…" data-en="Project files…"></button>
+    </div>
+  </section>
+</main>
+<main id="sounds" class="page" hidden></main>
+<main id="midi" class="page" hidden></main>
+<main id="install" class="page" hidden></main>
+<dialog id="files"></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
